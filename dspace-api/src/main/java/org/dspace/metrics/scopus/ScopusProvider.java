@@ -67,9 +67,14 @@ public class ScopusProvider {
             String nextItemUrl = this.getNext(scopusResponse);
             // explore all linked items with next clause
             while (crisMetricList != null && !crisMetricList.isEmpty() && StringUtils.isNotEmpty(nextItemUrl)) {
-                scopusResponse = this.scopusRestConnector.getNextItem(nextItemUrl);
-                crisMetricList.addAll(mapToCrisMetricList(scopusResponse));
-                nextItemUrl = this.getNext(scopusResponse);
+                try {
+                    scopusResponse = this.scopusRestConnector.getNextItem(nextItemUrl);
+                    crisMetricList.addAll(mapToCrisMetricList(scopusResponse));
+                    nextItemUrl = this.getNext(scopusResponse);
+                } catch (Exception e) {
+                    logAndCache("Error processing next page " + nextItemUrl);
+                    logAndCache(e.getMessage());
+                }
             }
             return crisMetricList;
         }

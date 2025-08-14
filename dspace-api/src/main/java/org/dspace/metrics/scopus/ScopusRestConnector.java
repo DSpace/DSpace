@@ -79,9 +79,6 @@ public class ScopusRestConnector {
 
             HttpGet httpGet = new HttpGet(scopusUrl + URLEncoder.encode(id, Charset.defaultCharset()));
             mapCommonHeaders(httpGet);
-            httpGet.setHeader("X-ELS-APIKey", apiKey);
-            httpGet.setHeader("X-ELS-Insttoken", insttoken);
-
             return sendRequest(httpClient, httpGet);
         }
     }
@@ -90,6 +87,8 @@ public class ScopusRestConnector {
         httpGet.setHeader("Accept-Encoding", "gzip, deflate, br");
         httpGet.setHeader("Connection", "keep-alive");
         httpGet.setHeader("Accept", "application/xml");
+        httpGet.setHeader("X-ELS-APIKey", apiKey);
+        httpGet.setHeader("X-ELS-Insttoken", insttoken);
     }
 
     private String sendRequest(CloseableHttpClient httpClient, HttpGet httpGet)
