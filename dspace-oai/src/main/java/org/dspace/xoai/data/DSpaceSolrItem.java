@@ -55,6 +55,13 @@ public class DSpaceSolrItem extends DSpaceItem {
             }
         }
 
+        fieldValues = doc.getFieldValues("item.ddc");
+        if (null != fieldValues) {
+            for (Object obj : fieldValues) {
+                sets.add(DSpaceSet.newDSpaceDDCSet(obj.toString()));
+            }
+        }
+
         deleted = (Boolean) doc.getFieldValue("item.deleted");
     }
 

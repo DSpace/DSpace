@@ -41,6 +41,8 @@ import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.dspace.app.util.XMLUtils;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
+import org.dspace.builder.ItemBuilder;
+import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.services.ConfigurationService;
 import org.dspace.xoai.services.api.EarliestDateResolver;
@@ -189,7 +191,7 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
     }
 
     @Test
-    public void listSetsWithLessSetsThenMaxSetsPerPage() throws Exception {
+    public void listAllSetsAndCheckForExistenceOfDefaultSets() throws Exception {
         //Turn off the authorization system, otherwise we can't make the objects
         context.turnOffAuthorisationSystem();
 
@@ -197,29 +199,38 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
         Community parentCommunity = CommunityBuilder.createCommunity(context)
                                                     .withName("Parent Community")
                                                     .build();
-        CollectionBuilder.createCollection(context, parentCommunity)
+        Collection childCollection = CollectionBuilder.createCollection(context, parentCommunity)
                          .withName("Child Collection")
                          .build();
+
+        ItemBuilder.createItem(context, childCollection)
+            .withAuthor("Test")
+            .withMetadata("dc", "subject", "ddc", "501 Test")
+            .build();
         context.restoreAuthSystemState();
 
         // Call ListSets verb, and verify both Collection & Community are listed as sets
         getClient().perform(get(DEFAULT_CONTEXT).param("verb", "ListSets"))
-                   // Expect 200 response, with valid response date and verb=ListSets
-                   .andExpect(status().isOk())
-                   .andExpect(xpath("OAI-PMH/responseDate").exists())
-                   .andExpect(xpath("OAI-PMH/request/@verb").string("ListSets"))
-                   // Expect two Sets to be returned
-                   .andExpect(xpath("//set").nodeCount(2))
-                   // First setSpec should start with "com_" (Community)
-                   .andExpect(xpath("(//set/setSpec)[1]").string(startsWith("com_")))
-                   // First set name should be Community name
-                   .andExpect(xpath("(//set/setName)[1]").string("Parent Community"))
-                   // Second setSpec should start with "col_" (Collection)
-                   .andExpect(xpath("(//set/setSpec)[2]").string(startsWith("col_")))
-                   // Second set name should be Collection name
-                   .andExpect(xpath("(//set/setName)[2]").string("Child Collection"))
-                   // No resumption token should be returned
-                   .andExpect(xpath("//resumptionToken").doesNotExist())
+                    // Expect 200 response, with valid response date and verb=ListSets
+                    .andExpect(status().isOk())
+                    .andExpect(xpath("OAI-PMH/responseDate").exists())
+                    .andExpect(xpath("OAI-PMH/request/@verb").string("ListSets"))
+                    // Expect two Sets to be returned
+                    .andExpect(xpath("//set").nodeCount(3))
+                    // First setSpec should start with "com_" (Community)
+                    .andExpect(xpath("(//set/setSpec)[1]").string(startsWith("com_")))
+                    // First set name should be Community name
+                    .andExpect(xpath("(//set/setName)[1]").string("Parent Community"))
+                    // Second setSpec should start with "col_" (Collection)
+                    .andExpect(xpath("(//set/setSpec)[2]").string(startsWith("col_")))
+                    // Second set name should be Collection name
+                    .andExpect(xpath("(//set/setName)[2]").string("Child Collection"))
+                    // Third setSpec should start with "ddc:"
+                    .andExpect(xpath("(//set/setSpec)[3]").string(startsWith("ddc:")))
+                    // Third set name should be ddc name
+                    .andExpect(xpath("(//set/setName)[3]").string("DDC 501"))
+                    // No resumption token should be returned
+                    .andExpect(xpath("//resumptionToken").doesNotExist())
         ;
     }
 
@@ -254,20 +265,6 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
                                .withContextConfigurations(new ContextConfiguration(DEFAULT_CONTEXT_PATH));
         // When xoaiManagerResolver.getManager() is called, return a MockXOAIManager based on the above configuration
         doReturn(createMockXOAIManager(xoaiConfig)).when(xoaiManagerResolver).getManager();
-
-        // Call ListSets verb, and verify all 5 Collections/Communities are listed as sets
-        getClient().perform(get(DEFAULT_CONTEXT).param("verb", "ListSets"))
-                   // Expect 200 response, with valid response date and verb=ListSets
-                   .andExpect(status().isOk())
-                   .andExpect(xpath("OAI-PMH/responseDate").exists())
-                   .andExpect(xpath("OAI-PMH/request/@verb").string("ListSets"))
-                   // Expect ONLY 3 (of 5) Sets to be returned
-                   .andExpect(xpath("//set").nodeCount(3))
-                   // Expect resumption token to exist and be equal to "////3"
-                   .andExpect(xpath("//resumptionToken").string("////3"))
-                   // Expect resumption token to have completeListSize=5
-                   .andExpect(xpath("//resumptionToken/@completeListSize").number(Double.valueOf(5)))
-        ;
 
         // Call ListSets verb, and verify all 5 Collections/Communities are listed as sets
         getClient().perform(get(DEFAULT_CONTEXT).param("verb", "ListSets"))

@@ -17,6 +17,10 @@ import org.dspace.content.Community;
 public class DSpaceSet extends Set {
     private static final String DefaultName = "undefined";
 
+    private DSpaceSet(String setSpec, String setName) {
+        super(setSpec, setName);
+    }
+
     public static String checkName(String name) {
         if (name != null && !name.trim().equals("")) {
             return name;
@@ -33,11 +37,33 @@ public class DSpaceSet extends Set {
         return new Set("col_" + handle.replace('/', '_'), checkName(name));
     }
 
+    public static DSpaceSet newDSpaceDDCSet(String ddc) {
+        return new DSpaceSet("ddc:" + ddc, "DDC " + ddc);
+    }
+
     public DSpaceSet(Community c) {
         super("com_" + c.getHandle().replace('/', '_'), checkName(c.getName()));
     }
 
     public DSpaceSet(Collection c) {
         super("col_" + c.getHandle().replace('/', '_'), checkName(c.getName()));
+    }
+
+
+    @Override
+    public int hashCode() {
+        return getSetSpec().hashCode();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o == this) {
+            return true;
+        }
+        if (!(o instanceof DSpaceSet)) {
+            return false;
+        }
+        DSpaceSet other = (DSpaceSet) o;
+        return getSetSpec().equals(other.getSetSpec());
     }
 }

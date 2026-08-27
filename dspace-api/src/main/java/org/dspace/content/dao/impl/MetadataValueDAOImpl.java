@@ -96,4 +96,17 @@ public class MetadataValueDAOImpl extends AbstractHibernateDAO<MetadataValue> im
         return count(createQuery(context, "SELECT count(*) FROM MetadataValue"));
     }
 
+    @Override
+    public List<MetadataValue> findDistinctValuesByField(Context context, MetadataField metadataField)
+            throws SQLException {
+        CriteriaBuilder criteriaBuilder = getCriteriaBuilder(context);
+        CriteriaQuery<MetadataValue> criteriaQuery = getCriteriaQuery(criteriaBuilder, MetadataValue.class);
+        Root<MetadataValue> metadataValueRoot = criteriaQuery.from(MetadataValue.class);
+        Join<MetadataValue, MetadataField> join = metadataValueRoot.join("metadataField");
+        criteriaQuery.select(metadataValueRoot).distinct(true);
+        criteriaQuery.where(criteriaBuilder.equal(join.get(MetadataField_.id), metadataField.getID()));
+
+        return list(context, criteriaQuery, false, MetadataValue.class, -1, -1);
+    }
+
 }

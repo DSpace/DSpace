@@ -73,6 +73,11 @@ public class MetadataValueServiceImpl implements MetadataValueService {
         return metadataValueDAO.findByField(context, metadataField);
     }
 
+    public List<MetadataValue> findDistinctValuesByField(Context context, MetadataField metadataField)
+            throws SQLException {
+        return metadataValueDAO.findDistinctValuesByField(context, metadataField);
+    }
+
     @Override
     public Iterator<MetadataValue> findByFieldAndValue(Context context, MetadataField metadataField, String value)
             throws SQLException {
