@@ -12,7 +12,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.Strings;
 import org.dspace.authorize.ResourcePolicy;
@@ -169,11 +168,26 @@ public class DefaultAccessStatusHelper implements AccessStatusHelper {
         // Only consider read policies. Use the find without a group
         // as it's not returning all expected values
         List<ResourcePolicy> readPolicies = resourcePolicyService.find(context, dso, Constants.READ);
+        Group anonymousGroup = groupService.findByName(context, Group.ANONYMOUS);
         // Filter the policies with the anonymous group
-        List<ResourcePolicy> filteredPolicies = readPolicies.stream()
-            .filter(p -> p.getGroup() != null && Strings.CS.equals(p.getGroup().getName(), Group.ANONYMOUS))
-            .collect(Collectors.toList());
+        List<ResourcePolicy> filteredPolicies = new ArrayList<>();
+        for (ResourcePolicy policy : readPolicies) {
+            Group group = policy.getGroup();
+            if (group != null && isAnonymousReadableGroup(context, group, anonymousGroup)) {
+                filteredPolicies.add(policy);
+            }
+        }
         return filteredPolicies;
+    }
+
+    /**
+     * Whether the given group grants access to anonymous users: either it is the
+     * Anonymous group, or Anonymous is a direct or nested subgroup of it.
+     */
+    private boolean isAnonymousReadableGroup(Context context, Group group, Group anonymousGroup)
+            throws SQLException {
+        return Strings.CS.equals(group.getName(), Group.ANONYMOUS)
+                || groupService.isParentOf(context, group, anonymousGroup);
     }
 
     /**
