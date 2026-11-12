@@ -52,6 +52,7 @@ import org.dspace.scripts.service.ScriptService;
 import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * IT for {@link Curation}
@@ -699,6 +700,99 @@ public class CurationScriptIT extends AbstractControllerIntegrationTest {
         assertTrue(checkIfInfoTextLoggedByHandler(handler, "https://google.com = 200 - OK"));
         // nonexistent link in field that should not be ignored => expect 404
         assertTrue(checkIfInfoTextLoggedByHandler(handler, "https://www.atmire.com/broken-link = 404 - FAILED"));
+    }
+
+    /**
+     * A community admin must be denied for a community they don't administer, however the id option is spelled.
+     * "--id", "--id=X", "-iX" and the abbreviated "--i" are all accepted by the parser, which also returns the
+     * first value when the option is given twice, so an additional "-i" for an administered community must not
+     * make the request pass.
+     */
+    @Test
+    public void curateScriptWithAlternativeIdSpellingsOfNotAdministeredCommunityTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        EPerson comAdmin = EPersonBuilder.createEPerson(context)
+                                         .withEmail("comAdmin@example.com")
+                                         .withPassword(password).build();
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("Community")
+                                              .withAdminGroup(comAdmin)
+                                              .build();
+        Community anotherCommunity = CommunityBuilder.createCommunity(context)
+                                                     .withName("Another Community")
+                                                     .build();
+        context.restoreAuthSystemState();
+
+        String own = community.getHandle();
+        String other = anotherCommunity.getHandle();
+        DSpaceCommandLineParameter task = new DSpaceCommandLineParameter("-t", "noop");
+        DSpaceCommandLineParameter ownId = new DSpaceCommandLineParameter("-i", own);
+        for (List<DSpaceCommandLineParameter> parameters : List.of(
+            List.of(new DSpaceCommandLineParameter("--id", other), task),
+            List.of(new DSpaceCommandLineParameter("--id", other), ownId, task),
+            List.of(new DSpaceCommandLineParameter("--id=" + other, null), ownId, task),
+            List.of(new DSpaceCommandLineParameter("-i" + other, null), ownId, task),
+            List.of(new DSpaceCommandLineParameter("--i", other), ownId, task))) {
+            performCurateScript(comAdmin.getEmail(), parameters)
+                .andExpect(status().isForbidden());
+        }
+    }
+
+    /**
+     * Processing a task queue curates whatever objects were queued, not the one given with "-i", so it must be
+     * restricted to site admins.
+     */
+    @Test
+    public void curateScriptQueueWithAdminUserOfCommunityTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        EPerson comAdmin = EPersonBuilder.createEPerson(context)
+                                         .withEmail("comAdmin@example.com")
+                                         .withPassword(password).build();
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("Community")
+                                              .withAdminGroup(comAdmin)
+                                              .build();
+        context.restoreAuthSystemState();
+
+        performCurateScript(comAdmin.getEmail(), List.of(
+            new DSpaceCommandLineParameter("-q", "monthly"),
+            new DSpaceCommandLineParameter("-i", community.getHandle())))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void curateScriptWithLongIdOptionOfAdministeredCommunityTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        EPerson comAdmin = EPersonBuilder.createEPerson(context)
+                                         .withEmail("comAdmin@example.com")
+                                         .withPassword(password).build();
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("Community")
+                                              .withAdminGroup(comAdmin)
+                                              .build();
+        context.restoreAuthSystemState();
+
+        // The long "--id" form works for a legitimate admin of the target.
+        AtomicReference<Integer> idRef = new AtomicReference<>();
+        try {
+            performCurateScript(comAdmin.getEmail(), List.of(
+                new DSpaceCommandLineParameter("--id", community.getHandle()),
+                new DSpaceCommandLineParameter("-t", "noop")))
+                .andExpect(status().isAccepted())
+                .andDo(result -> idRef.set(read(result.getResponse().getContentAsString(), "$.processId")));
+        } finally {
+            ProcessBuilder.deleteProcess(idRef.get());
+        }
+    }
+
+    private ResultActions performCurateScript(String email, List<DSpaceCommandLineParameter> parameters)
+        throws Exception {
+        List<ParameterValueRest> list = parameters.stream()
+            .map(parameter -> dSpaceRunnableParameterConverter.convert(parameter, Projection.DEFAULT))
+            .collect(Collectors.toList());
+        return getClient(getAuthToken(email, password))
+            .perform(multipart(CURATE_SCRIPT_ENDPOINT)
+                         .param("properties", new ObjectMapper().writeValueAsString(list)));
     }
 
     boolean checkIfInfoTextLoggedByHandler(TestDSpaceRunnableHandler handler, String text) {
