@@ -9,6 +9,7 @@ package org.dspace.content.crosswalk;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -17,10 +18,16 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
+import com.sun.net.httpserver.HttpServer;
 import org.apache.http.HttpEntity;
 import org.apache.http.StatusLine;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -36,6 +43,8 @@ import org.dspace.content.Item;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.eperson.EPerson;
+import org.dspace.services.ConfigurationService;
+import org.dspace.services.factory.DSpaceServicesFactory;
 import org.jdom2.Element;
 import org.jdom2.Namespace;
 import org.junit.After;
@@ -117,6 +126,81 @@ public class OREIngestionCrosswalkTest extends AbstractIntegrationTestWithDataba
         // allowed.example.com = not forbidden
         result = crosswalk.validResourceUri("http://allowed.example.com/resource");
         assertTrue("External host should be allowed", result);
+    }
+
+    @Test
+    public void testHostValidationIgnoresCase() {
+        assertFalse(crosswalk.validResourceUri("http://LOCALHOST:8983/solr/search/select?q=*:*"));
+        assertFalse(crosswalk.validResourceUri("http://Localhost:8983/solr/search/select?q=*:*"));
+    }
+
+    @Test
+    public void testHostValidationComparesAddressLiteralsAsAddresses() {
+        String[] forbidden = {
+            "http://[0:0:0:0:0:0:0:1]:8983/", "http://[::ffff:127.0.0.1]:8983/", "http://127.0.0.2/",
+            "http://127.1/", "http://2130706433/", "http://0.0.0.0/", "http://[::]/",
+            "http://[::ffff:169.254.169.254]/latest/meta-data/", "http://169.254.1.1/", "http://[fe80::1]/",
+            "http://[FD00:EC2::254]/"
+        };
+        for (String url : forbidden) {
+            assertFalse(url + " should be forbidden", crosswalk.validResourceUri(url));
+        }
+        assertTrue(crosswalk.validResourceUri("http://192.0.2.10/resource"));
+        assertTrue(crosswalk.validResourceUri("http://[2001:db8::10]/resource"));
+    }
+
+    @Test
+    public void testHostValidationRequiresHost() {
+        assertFalse(crosswalk.validResourceUri("http:///resource"));
+    }
+
+    @Test
+    public void testHttpClientRefusesHostsResolvingToForbiddenAddresses() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            requests.incrementAndGet();
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+            // Control: without the crosswalk's DNS check the server is reachable
+            try (CloseableHttpClient client = DSpaceHttpClientFactory.getInstance().buildWithoutProxy()) {
+                client.execute(new HttpGet(url)).close();
+            }
+            assertEquals(1, requests.get());
+
+            // These spellings are not in the forbidden list as written, but all resolve to 127.0.0.1
+            for (String host : List.of("LOCALHOST", "127.1", "2130706433", "[::ffff:127.0.0.1]")) {
+                String hostUrl = "http://" + host + ":" + server.getAddress().getPort() + "/";
+                try (CloseableHttpClient client = crosswalk.buildHttpClient(RequestConfig.DEFAULT)) {
+                    assertThrows(hostUrl, UnknownHostException.class, () -> client.execute(new HttpGet(hostUrl)));
+                }
+            }
+            assertEquals("No request may reach the server through the ORE client", 1, requests.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testHttpClientChecksResolvedAddressOfUnlistedHost() throws Exception {
+        ConfigurationService configurationService = DSpaceServicesFactory.getInstance().getConfigurationService();
+        String[] previous = configurationService.getArrayProperty("oai.harvester.ore.file.forbiddenHostUrls");
+        configurationService.setProperty("oai.harvester.ore.file.forbiddenHostUrls", "bad.example.org");
+        try {
+            OREIngestionCrosswalk unlistedLocalhost = new OREIngestionCrosswalk();
+            // "localhost" is not listed, so only the resolved loopback address can stop it
+            assertTrue(unlistedLocalhost.validResourceUri("http://localhost:1/"));
+            try (CloseableHttpClient client = unlistedLocalhost.buildHttpClient(RequestConfig.DEFAULT)) {
+                assertThrows(UnknownHostException.class, () -> client.execute(new HttpGet("http://localhost:1/")));
+            }
+        } finally {
+            configurationService.setProperty("oai.harvester.ore.file.forbiddenHostUrls",
+                                             previous.length == 0 ? null : previous);
+        }
     }
 
     @Test
@@ -216,7 +300,7 @@ public class OREIngestionCrosswalkTest extends AbstractIntegrationTestWithDataba
         DSpaceHttpClientFactory mockFactoryInstance = mock(DSpaceHttpClientFactory.class);
         CloseableHttpResponse mockResponse = mockHttpResponse(statusCode, content);
 
-        when(mockFactoryInstance.buildWithRequestConfig(any())).thenReturn(mockClient);
+        when(mockFactoryInstance.build(any(Consumer.class))).thenReturn(mockClient);
         when(mockClient.execute(any(HttpGet.class))).thenReturn(mockResponse);
         mockedFactory.when(DSpaceHttpClientFactory::getInstance).thenReturn(mockFactoryInstance);
 
