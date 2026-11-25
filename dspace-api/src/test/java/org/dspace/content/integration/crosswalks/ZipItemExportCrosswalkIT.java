@@ -14,6 +14,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -228,6 +229,161 @@ public class ZipItemExportCrosswalkIT extends AbstractIntegrationTestWithDatabas
 
     }
 
+    @Test
+    public void testItemsExportWithRestrictedBitstream() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+
+        Group curators = GroupBuilder.createGroup(context)
+            .withName("Curators")
+            .build();
+
+        Group restrictedReaders = GroupBuilder.createGroup(context)
+            .withName("Restricted Readers")
+            .build();
+
+        EPerson user = EPersonBuilder.createEPerson(context)
+            .withEmail("curator@test.com")
+            .withGroupMembership(curators)
+            .build();
+
+        Item item = createItem("Test Item 1", "2022-01-01", "Luca Giamminonni");
+
+        Bitstream publicBitstream = createBitstream(item, "public.txt", "Public content");
+        Bitstream restrictedBitstream = createBitstream(item, "restricted.txt", "Restricted content",
+            restrictedReaders);
+
+        context.restoreAuthSystemState();
+
+        context.setCurrentUser(user);
+
+        File tempZip = File.createTempFile("test", "zip");
+        tempZip.deleteOnExit();
+
+        try (FileOutputStream fos = new FileOutputStream(tempZip)) {
+            zipItemExportCrosswalk.disseminate(context, List.of(item).iterator(), fos);
+        }
+
+        try (ZipFile zipFile = new ZipFile(tempZip)) {
+
+            ZipEntry metsEntry = zipFile.getEntry(item.getID() + "/mets.xml");
+            assertThat(metsEntry, notNullValue());
+
+            ZipEntry publicEntry = zipFile.getEntry(item.getID() + "/bitstream_" + publicBitstream.getID());
+            assertThat(publicEntry, notNullValue());
+            assertThat(getZipEntryContent(zipFile, publicEntry), is("Public content"));
+
+            ZipEntry restrictedEntry = zipFile.getEntry(item.getID() + "/bitstream_" + restrictedBitstream.getID());
+            assertThat(restrictedEntry, nullValue());
+
+            assertThat(getAllEntries(zipFile), hasSize(2));
+
+        }
+
+    }
+
+    @Test
+    public void testItemsExportWithEmbargoedBitstream() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+
+        Group curators = GroupBuilder.createGroup(context)
+            .withName("Curators")
+            .build();
+
+        EPerson user = EPersonBuilder.createEPerson(context)
+            .withEmail("curator@test.com")
+            .withGroupMembership(curators)
+            .build();
+
+        Item item = createItem("Test Item 1", "2022-01-01", "Luca Giamminonni");
+
+        Bitstream publicBitstream = createBitstream(item, "public.txt", "Public content");
+        Bitstream embargoedBitstream = createBitstream(item, "embargoed.txt", "Embargoed content",
+            Period.ofMonths(6));
+
+        context.restoreAuthSystemState();
+
+        context.setCurrentUser(user);
+
+        File tempZip = File.createTempFile("test", "zip");
+        tempZip.deleteOnExit();
+
+        try (FileOutputStream fos = new FileOutputStream(tempZip)) {
+            zipItemExportCrosswalk.disseminate(context, List.of(item).iterator(), fos);
+        }
+
+        try (ZipFile zipFile = new ZipFile(tempZip)) {
+
+            ZipEntry metsEntry = zipFile.getEntry(item.getID() + "/mets.xml");
+            assertThat(metsEntry, notNullValue());
+
+            ZipEntry publicEntry = zipFile.getEntry(item.getID() + "/bitstream_" + publicBitstream.getID());
+            assertThat(publicEntry, notNullValue());
+            assertThat(getZipEntryContent(zipFile, publicEntry), is("Public content"));
+
+            ZipEntry embargoedEntry = zipFile.getEntry(item.getID() + "/bitstream_" + embargoedBitstream.getID());
+            assertThat(embargoedEntry, nullValue());
+
+            assertThat(getAllEntries(zipFile), hasSize(2));
+
+        }
+
+    }
+
+    @Test
+    public void testItemsExportWithNotReadableItem() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+
+        Group curators = GroupBuilder.createGroup(context)
+            .withName("Curators")
+            .build();
+
+        Group restrictedReaders = GroupBuilder.createGroup(context)
+            .withName("Restricted Readers")
+            .build();
+
+        EPerson user = EPersonBuilder.createEPerson(context)
+            .withEmail("curator@test.com")
+            .withGroupMembership(curators)
+            .build();
+
+        Item readableItem = createItem("Readable Item", "2022-01-01", "Luca Giamminonni");
+        Bitstream readableBitstream = createBitstream(readableItem, "public.txt", "Public content");
+
+        Item restrictedItem = ItemBuilder.createItem(context, collection)
+            .withTitle("Restricted Item")
+            .withIssueDate("2022-03-01")
+            .withAuthor("Walter White")
+            .withReaderGroup(restrictedReaders)
+            .build();
+
+        context.restoreAuthSystemState();
+
+        context.setCurrentUser(user);
+
+        File tempZip = File.createTempFile("test", "zip");
+        tempZip.deleteOnExit();
+
+        try (FileOutputStream fos = new FileOutputStream(tempZip)) {
+            zipItemExportCrosswalk.disseminate(context, List.of(readableItem, restrictedItem).iterator(), fos);
+        }
+
+        try (ZipFile zipFile = new ZipFile(tempZip)) {
+
+            assertThat(zipFile.getEntry(readableItem.getID() + "/mets.xml"), notNullValue());
+            assertThat(zipFile.getEntry(readableItem.getID() + "/bitstream_" + readableBitstream.getID()),
+                notNullValue());
+
+            assertThat(zipFile.getEntry(restrictedItem.getID() + "/mets.xml"), nullValue());
+
+            assertThat(getAllEntries(zipFile), hasSize(2));
+
+        }
+
+    }
+
     private Item createItem(String title, String issueDate, String author) {
         return ItemBuilder.createItem(context, collection)
             .withTitle(title)
@@ -246,6 +402,13 @@ public class ZipItemExportCrosswalkIT extends AbstractIntegrationTestWithDatabas
         return BitstreamBuilder.createBitstream(context, item, getInputStream(content))
             .withName(name)
             .withEmbargoPeriod(embargoPeriod)
+            .build();
+    }
+
+    private Bitstream createBitstream(Item item, String name, String content, Group readerGroup) throws Exception {
+        return BitstreamBuilder.createBitstream(context, item, getInputStream(content))
+            .withName(name)
+            .withReaderGroup(readerGroup)
             .build();
     }
 
