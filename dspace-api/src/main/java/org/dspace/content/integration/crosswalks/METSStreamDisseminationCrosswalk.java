@@ -37,6 +37,7 @@ public class METSStreamDisseminationCrosswalk implements StreamDisseminationCros
     @PostConstruct
     public void setup() {
         metsDisseminationCrosswalk = new METSDisseminationCrosswalk("AIP");
+        metsDisseminationCrosswalk.setUnauthorizedBitstreamHandling("skip");
     }
 
     @Override
