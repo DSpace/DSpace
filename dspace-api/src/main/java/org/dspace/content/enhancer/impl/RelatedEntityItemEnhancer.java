@@ -17,10 +17,12 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.Item;
 import org.dspace.content.MetadataFieldName;
 import org.dspace.content.MetadataValue;
 import org.dspace.content.Relationship;
+import org.dspace.content.authority.service.AuthorityBackedRelationshipService;
 import org.dspace.content.authority.service.MetadataAuthorityService;
 import org.dspace.content.dto.MetadataValueDTO;
 import org.dspace.content.enhancer.ItemEnhancer;
@@ -66,6 +68,9 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
     @Autowired
     private MetadataAuthorityService metadataAuthorityService;
 
+    @Autowired
+    private AuthorityBackedRelationshipService authorityBackedRelationshipService;
+
     @Override
     public boolean canEnhance(Context context, Item item) {
         return true;
@@ -87,6 +92,9 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
         } catch (SQLException e) {
             LOGGER.error("An error occurs enhancing item with id {}: {}", item.getID(), e.getMessage(), e);
             throw new SQLRuntimeException(e);
+        } catch (AuthorizeException e) {
+            LOGGER.error("Not authorized to enhance item with id {}: {}", item.getID(), e.getMessage(), e);
+            throw new IllegalStateException(e);
         }
     }
 
@@ -98,9 +106,10 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
      * @param deepMode when true, all derived values are rebuilt from scratch
      * @return true when at least one derived value was added, updated or removed
      * @throws SQLException if the derived values cannot be read or persisted
+     * @throws AuthorizeException if a derived value cannot be removed due to missing permissions
      */
     private boolean enhanceRelationshipAdditionals(Context context, Item item, boolean deepMode)
-            throws SQLException {
+            throws SQLException, AuthorizeException {
         Map<AdditionalKey, List<MetadataValue>> current = getCurrentRelationshipAdditionals(context, item);
         DesiredState desired = getDesiredRelationshipAdditionals(context, item);
         return reconcileRelationshipAdditionals(context, item, current, desired, deepMode);
@@ -245,10 +254,12 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
      * @param deepMode  when true, all derived values are rebuilt from scratch
      * @return true when at least one value was added or removed
      * @throws SQLException if a value cannot be added or removed
+     * @throws AuthorizeException if a value cannot be removed due to missing permissions
      */
     private boolean reconcileRelationshipAdditionals(Context context, Item item,
                                                      Map<AdditionalKey, List<MetadataValue>> current,
-                                                     DesiredState desired, boolean deepMode) throws SQLException {
+                                                     DesiredState desired, boolean deepMode)
+            throws SQLException, AuthorizeException {
         boolean changed = false;
         if (deepMode) {
             changed = deleteRelationshipAdditionals(context,
@@ -365,32 +376,40 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
     }
 
     /**
-     * Delete derived values through the item service, so the owning item stays consistent.
+     * Delete derived values through the relationship service, which owns the relationship-backed values.
      *
      * @param context the DSpace context
      * @param values  the values to delete
      * @return true when at least one value was deleted
      * @throws SQLException if a value cannot be deleted
+     * @throws AuthorizeException if a value cannot be removed due to missing permissions
      */
-    private boolean deleteRelationshipAdditionals(Context context, List<MetadataValue> values) throws SQLException {
+    private boolean deleteRelationshipAdditionals(Context context, List<MetadataValue> values)
+            throws SQLException, AuthorizeException {
         if (values.isEmpty()) {
             return false;
         }
-        Map<Item, List<MetadataValue>> byOwner = new LinkedHashMap<>();
+        // Group by relationship id; values already detached from a relationship are skipped.
+        Map<Integer, Relationship> relationships = new LinkedHashMap<>();
+        Map<Integer, List<MetadataValue>> byRelationship = new LinkedHashMap<>();
         for (MetadataValue value : values) {
-            byOwner.computeIfAbsent((Item) value.getDSpaceObject(), owner -> new ArrayList<>()).add(value);
-        }
-        for (Map.Entry<Item, List<MetadataValue>> entry : byOwner.entrySet()) {
-            for (MetadataValue value : entry.getValue()) {
-                // Additional values point at the relationship but are not its primary value.
-                // Clear the link before removing them, otherwise the removal would delete the
-                // relationship itself.
-                value.setRelationship(null);
-                metadataValueService.update(context, value);
+            Relationship relationship = value.getRelationship();
+            if (relationship == null) {
+                LOGGER.warn("Skipping metadata value {} without relationship", value.getID());
+                continue;
             }
-            itemService.removeMetadataValues(context, entry.getKey(), entry.getValue());
+            relationships.putIfAbsent(relationship.getID(), relationship);
+            List<MetadataValue> group =
+                byRelationship.computeIfAbsent(relationship.getID(), r -> new ArrayList<>());
+            if (!group.contains(value)) {
+                group.add(value);
+            }
         }
-        return true;
+        for (Map.Entry<Integer, List<MetadataValue>> entry : byRelationship.entrySet()) {
+            authorityBackedRelationshipService.removeAdditionalRelationshipMetadata(context,
+                    relationships.get(entry.getKey()), entry.getValue());
+        }
+        return !byRelationship.isEmpty();
     }
 
     /**

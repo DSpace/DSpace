@@ -281,6 +281,39 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
     }
 
     @Test
+    public void testReconcileDeletesAdditionalWhenSourceLosesValueAndKeepsPrimary() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item person = createPerson(ORCID, "en");
+        Item publication = createPublication(person);
+        Relationship relationship = promote(publication, person);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, context.reloadEntity(publication), false);
+        context.restoreAuthSystemState();
+        context.commit();
+        assertThat(itemService.getMetadataByMetadataString(context.reloadEntity(publication),
+            ADDITIONAL_ORCID_FIELD), hasSize(1));
+
+        // the source loses its value: the derived value is deleted, nothing replaces it
+        context.turnOffAuthorisationSystem();
+        person = context.reloadEntity(person);
+        itemService.clearMetadata(context, person, "person", "identifier", "orcid", Item.ANY);
+        itemService.update(context, person);
+        itemEnhancerService.enhance(context, context.reloadEntity(publication), true);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+        assertThat(itemService.getMetadataByMetadataString(publication, ADDITIONAL_ORCID_FIELD), hasSize(0));
+        MetadataValue primary = itemService.getMetadata(publication, "dc", "contributor", "author", Item.ANY).get(0);
+        assertThat(primary.getRelationship().getID(), equalTo(relationship.getID()));
+        assertThat(primary.getAuthority(), equalTo(person.getID().toString()));
+        assertThat(context.reloadEntity(relationship), notNullValue());
+    }
+
+    @Test
     public void testChangeOnOneRelationshipDoesNotTouchValuesOfTheOtherOnTheSameTargetField() throws Exception {
         String editorOrcid = "0000-0001-5109-3700";
         context.turnOffAuthorisationSystem();

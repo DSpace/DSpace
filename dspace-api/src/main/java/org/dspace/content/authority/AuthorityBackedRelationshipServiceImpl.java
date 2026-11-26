@@ -8,6 +8,8 @@
 package org.dspace.content.authority;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -154,6 +156,28 @@ public class AuthorityBackedRelationshipServiceImpl implements AuthorityBackedRe
         // The primary metadata value owns the relationship, so removing it also removes the relationship.
         removeRelationshipAndMetadata(context, relationship, metadataOwnerWithActiveIterator);
         return true;
+    }
+
+    @Override
+    public void removeAdditionalRelationshipMetadata(Context context, Relationship relationship,
+                                                     List<MetadataValue> values)
+        throws SQLException, AuthorizeException {
+        requireConfiguredRelationship(relationship);
+        // Work on a deduplicated snapshot: the caller's list may be a live view of an owner's metadata, which is
+        // modified while deleting.
+        values = new ArrayList<>(new LinkedHashSet<>(values));
+        for (MetadataValue value : values) {
+            if (value.getRelationship() == null || !relationship.getID().equals(value.getRelationship().getID())) {
+                throw new IllegalArgumentException("The metadata value does not belong to the relationship");
+            }
+            if (relationshipConfigurationService.isPrimaryMetadata(context, relationship, value)) {
+                throw new IllegalArgumentException("The primary metadata value is not an additional value");
+            }
+        }
+        authorizeRelationshipMetadataValues(context, values);
+        for (MetadataValue value : values) {
+            deleteRelationshipMetadata(context, value, null);
+        }
     }
 
     /**

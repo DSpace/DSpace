@@ -8,6 +8,7 @@
 package org.dspace.content.authority.service;
 
 import java.sql.SQLException;
+import java.util.List;
 
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.DSpaceObject;
@@ -120,5 +121,21 @@ public interface AuthorityBackedRelationshipService {
      *         relationship endpoints (an unknown key does not throw)
      */
     boolean removeMetadataValue(Context context, MetadataValue value, DSpaceObject metadataOwnerWithActiveIterator)
+        throws SQLException, AuthorizeException;
+
+    /**
+     * Remove the given additional (non-primary) metadata values of a relationship, keeping the primary value and
+     * the relationship itself.
+     *
+     * @param context current DSpace context
+     * @param relationship relationship the values belong to
+     * @param values additional values to remove
+     * @throws SQLException if a database error occurs while removing the values
+     * @throws AuthorizeException if the current user is not authorized to modify the affected metadata
+     * @throws IllegalArgumentException if the relationship is not a supported configuration-backed relationship,
+     *         or a value is the primary value or does not belong to the relationship
+     */
+    void removeAdditionalRelationshipMetadata(Context context, Relationship relationship,
+                                              List<MetadataValue> values)
         throws SQLException, AuthorizeException;
 }

@@ -186,6 +186,87 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
     }
 
     @Test
+    public void testRemovingAdditionalValuesKeepsPrimaryAndRelationship() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue removed = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        MetadataValue kept = addAdditional(relationship, "additional.identifier.orcid", "0000-0002-9079-593X");
+        service.removeAdditionalRelationshipMetadata(context, relationship, List.of(removed));
+        context.restoreAuthSystemState();
+
+        owner = context.reloadEntity(owner);
+        assertThat(context.reloadEntity(relationship), notNullValue());
+        assertThat(author().getRelationship().getID(), equalTo(relationship.getID()));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.affiliation.name"), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.identifier.orcid"), hasSize(1));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.identifier.orcid").get(0).getID(),
+            equalTo(kept.getID()));
+    }
+
+    @Test
+    public void testRemovingAdditionalValuesRejectsPrimaryValueBeforeDeletingAnything() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue additional = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        List<MetadataValue> values = List.of(additional, author());
+        assertThrows(IllegalArgumentException.class,
+            () -> service.removeAdditionalRelationshipMetadata(context, relationship, values));
+        context.restoreAuthSystemState();
+
+        owner = context.reloadEntity(owner);
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.affiliation.name"), hasSize(1));
+        assertThat(author().getRelationship(), notNullValue());
+    }
+
+    @Test
+    public void testRemovingAdditionalValuesRejectsValueOfAnotherRelationship() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue unrelated = itemService.addMetadata(context, owner, "additional", "affiliation", "name",
+            null, "Plain");
+        assertThrows(IllegalArgumentException.class,
+            () -> service.removeAdditionalRelationshipMetadata(context, relationship, List.of(unrelated)));
+        context.restoreAuthSystemState();
+    }
+
+    @Test
+    public void testRemovingAdditionalValuesRequiresWritePermission() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue additional = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        EPerson user = EPersonBuilder.createEPerson(context).withEmail("no-write@example.com").build();
+        context.restoreAuthSystemState();
+
+        context.setCurrentUser(user);
+        try {
+            assertThrows(AuthorizeException.class,
+                () -> service.removeAdditionalRelationshipMetadata(context, relationship, List.of(additional)));
+        } finally {
+            context.setCurrentUser(admin);
+        }
+        assertThat(itemService.getMetadataByMetadataString(context.reloadEntity(owner),
+            "additional.affiliation.name"), hasSize(1));
+    }
+
+    @Test
+    public void testRemovingMultipleAdditionalValuesOfSameItemIgnoresDuplicates() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue first = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        MetadataValue second = addAdditional(relationship, "additional.identifier.orcid", "0000-0002-9079-593X");
+        MetadataValue third = addAdditional(relationship, "additional.affiliation.name", "Other");
+        service.removeAdditionalRelationshipMetadata(context, relationship,
+            List.of(first, second, third, first));
+        context.restoreAuthSystemState();
+
+        owner = context.reloadEntity(owner);
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.affiliation.name"), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.identifier.orcid"), hasSize(0));
+        assertThat(context.reloadEntity(relationship), notNullValue());
+        assertThat(author().getRelationship().getID(), equalTo(relationship.getID()));
+    }
+
+    @Test
     public void testAuthorityFallbackWithExplicitKeyOnDifferentEntityType() throws Exception {
         context.turnOffAuthorisationSystem();
         Item dataset = ItemBuilder.createItem(context, collection).withTitle("dataset")
@@ -243,7 +324,6 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
         Relationship relationship = service.promoteResolvedAuthority(context, owner, value, target);
         service.detachRelationshipKeepMetadata(context, relationship);
         itemService.update(context, owner);
-        context.commit();
         value = context.reloadEntity(value);
         assertThat(value.getRelationship(), nullValue());
         assertThat(value.getAuthority(), nullValue());
@@ -266,7 +346,6 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
         itemService.addMetadata(context, owner, "dc", "contributor", "author", null, "Smith, John",
             replacement.getID().toString(), Choices.CF_ACCEPTED);
         Relationship second = service.promoteResolvedAuthority(context, owner, author(), replacement);
-        context.commit();
 
         assertThat(relationshipService.find(context, firstId), nullValue());
         assertThat(second.getID(), not(equalTo(firstId)));
@@ -318,7 +397,6 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
         context.turnOffAuthorisationSystem();
         Relationship relationship = relationshipService
             .createConfigBackedRelationship(context, owner, target, authorRelationshipConfiguration());
-        context.commit();
         relationship = context.reloadEntity(relationship);
         assertThat(relationship, notNullValue());
         assertThat(metadataValueService.findByRelationship(context, relationship), hasSize(0));
@@ -479,6 +557,14 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
 
         // The failed persistence marks the transaction for rollback; recover the Context for test cleanup.
         context.rollback();
+    }
+
+    private MetadataValue addAdditional(Relationship relationship, String field, String text) throws Exception {
+        String[] parts = field.split("\\.");
+        MetadataValue value = itemService.addMetadata(context, owner, parts[0], parts[1], parts[2], null, text);
+        value.setRelationship(relationship);
+        metadataValueService.update(context, value);
+        return value;
     }
 
     private MetadataValue author() {
