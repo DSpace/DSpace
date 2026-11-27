@@ -173,6 +173,7 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
         customAuthorityFilters.stream()
             .flatMap(caf -> caf.getFilterQueries(this).stream())
             .forEach(solrQuery::addFilterQuery);
+        ItemAuthorityUtils.addReadPermissionFilter(solrQuery);
 
         try {
             QueryResponse queryResponse = solr.query(solrQuery);
@@ -373,6 +374,7 @@ public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
         customAuthorityFilters.stream()
             .flatMap(caf -> caf.getFilterQueries(this).stream())
             .forEach(solrQuery::addFilterQuery);
+        ItemAuthorityUtils.addReadPermissionFilter(solrQuery);
 
         try {
             QueryResponse queryResponse = solr.query(solrQuery);
