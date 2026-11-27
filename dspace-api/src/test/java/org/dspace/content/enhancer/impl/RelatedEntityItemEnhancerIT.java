@@ -18,9 +18,13 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.dspace.AbstractIntegrationTestWithDatabase;
+import org.dspace.authorize.factory.AuthorizeServiceFactory;
+import org.dspace.authorize.service.ResourcePolicyService;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
+import org.dspace.builder.GroupBuilder;
 import org.dspace.builder.ItemBuilder;
+import org.dspace.builder.ResourcePolicyBuilder;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.Item;
@@ -33,6 +37,8 @@ import org.dspace.content.authority.service.MetadataAuthorityService;
 import org.dspace.content.enhancer.service.ItemEnhancerService;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
+import org.dspace.core.Constants;
+import org.dspace.eperson.Group;
 import org.dspace.services.ConfigurationService;
 import org.dspace.utils.DSpace;
 import org.junit.Before;
@@ -59,6 +65,7 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
     private ItemService itemService;
     private ItemEnhancerService itemEnhancerService;
     private AuthorityBackedRelationshipService authorityBackedRelationshipService;
+    private ResourcePolicyService resourcePolicyService;
 
     private Collection collection;
 
@@ -74,6 +81,7 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
         authorityBackedRelationshipService = dspace.getServiceManager().getServiceByName(
             AuthorityBackedRelationshipServiceImpl.class.getCanonicalName(),
             AuthorityBackedRelationshipService.class);
+        resourcePolicyService = AuthorizeServiceFactory.getInstance().getResourcePolicyService();
 
         ConfigurationService configurationService = dspace.getSingletonService(ConfigurationService.class);
         configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
@@ -314,6 +322,62 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
     }
 
     @Test
+    public void testPrivateRelatedItemDoesNotProduceAdditionalMetadata() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Group readers = GroupBuilder.createGroup(context).withName("Private person readers").build();
+        Item person = createPerson(ORCID, "en");
+        restrictReadToGroup(person, readers);
+        Item publication = createPublication(person);
+        Relationship relationship = promote(publication, person);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, context.reloadEntity(publication), false);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+        assertThat(itemService.getMetadataByMetadataString(publication, ADDITIONAL_ORCID_FIELD), empty());
+        MetadataValue primary = itemService.getMetadata(publication, "dc", "contributor", "author", Item.ANY).get(0);
+        assertThat(primary.getRelationship().getID(), equalTo(relationship.getID()));
+        assertThat(primary.getAuthority(), equalTo(person.getID().toString()));
+        assertThat(context.reloadEntity(relationship), notNullValue());
+    }
+
+    @Test
+    public void testRelatedItemBecomingPrivateRemovesAdditionalAndKeepsPrimary() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Group readers = GroupBuilder.createGroup(context).withName("Private person readers").build();
+        Item person = createPerson(ORCID, "en");
+        Item publication = createPublication(person);
+        Relationship relationship = promote(publication, person);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, context.reloadEntity(publication), false);
+        context.restoreAuthSystemState();
+        context.commit();
+        assertThat(itemService.getMetadataByMetadataString(context.reloadEntity(publication),
+            ADDITIONAL_ORCID_FIELD), hasSize(1));
+
+        context.turnOffAuthorisationSystem();
+        person = context.reloadEntity(person);
+        restrictReadToGroup(person, readers);
+        itemEnhancerService.enhance(context, context.reloadEntity(publication), true);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+        assertThat(itemService.getMetadataByMetadataString(publication, ADDITIONAL_ORCID_FIELD), empty());
+        MetadataValue primary = itemService.getMetadata(publication, "dc", "contributor", "author", Item.ANY).get(0);
+        assertThat(primary.getRelationship().getID(), equalTo(relationship.getID()));
+        assertThat(primary.getAuthority(), equalTo(person.getID().toString()));
+        assertThat(context.reloadEntity(relationship), notNullValue());
+    }
+
+    @Test
     public void testChangeOnOneRelationshipDoesNotTouchValuesOfTheOtherOnTheSameTargetField() throws Exception {
         String editorOrcid = "0000-0001-5109-3700";
         context.turnOffAuthorisationSystem();
@@ -432,6 +496,14 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
     private void addAffiliation(Item person, String affiliation) throws Exception {
         itemService.addMetadata(context, person, "person", "affiliation", "name", null, affiliation);
         itemService.update(context, person);
+    }
+
+    private void restrictReadToGroup(Item item, Group readers) throws Exception {
+        resourcePolicyService.removePolicies(context, item, Constants.READ);
+        ResourcePolicyBuilder.createResourcePolicy(context, null, readers)
+            .withAction(Constants.READ)
+            .withDspaceObject(item)
+            .build();
     }
 
     private Item createPublication(Item person) throws Exception {

@@ -24,11 +24,15 @@ import java.util.stream.Collectors;
 import org.dspace.AbstractIntegrationTestWithDatabase;
 import org.dspace.app.matcher.MetadataValueMatcher;
 import org.dspace.authorize.AuthorizeException;
+import org.dspace.authorize.factory.AuthorizeServiceFactory;
+import org.dspace.authorize.service.ResourcePolicyService;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
+import org.dspace.builder.GroupBuilder;
 import org.dspace.builder.ItemBuilder;
 import org.dspace.builder.MetadataFieldBuilder;
 import org.dspace.builder.MetadataSchemaBuilder;
+import org.dspace.builder.ResourcePolicyBuilder;
 import org.dspace.builder.WorkspaceItemBuilder;
 import org.dspace.content.Collection;
 import org.dspace.content.Item;
@@ -45,7 +49,9 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.MetadataFieldService;
 import org.dspace.content.service.MetadataSchemaService;
+import org.dspace.core.Constants;
 import org.dspace.core.ReloadableEntity;
+import org.dspace.eperson.Group;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.utils.DSpace;
@@ -73,6 +79,8 @@ public class ItemEnhancerConsumerIT extends AbstractIntegrationTestWithDatabase 
 
     private AuthorityBackedRelationshipService authorityBackedRelationshipService;
 
+    private ResourcePolicyService resourcePolicyService;
+
     private MetadataAuthorityService metadataAuthorityService = ContentAuthorityServiceFactory
         .getInstance().getMetadataAuthorityService();
 
@@ -86,6 +94,7 @@ public class ItemEnhancerConsumerIT extends AbstractIntegrationTestWithDatabase 
         authorityBackedRelationshipService = new DSpace().getServiceManager().getServiceByName(
             AuthorityBackedRelationshipServiceImpl.class.getCanonicalName(),
             AuthorityBackedRelationshipService.class);
+        resourcePolicyService = AuthorizeServiceFactory.getInstance().getResourcePolicyService();
 
         configurationService.setProperty("authority.controlled.dc.contributor.author", "true");
         configurationService.setProperty("authority.controlled.dc.contributor.editor", "true");
@@ -371,6 +380,30 @@ public class ItemEnhancerConsumerIT extends AbstractIntegrationTestWithDatabase 
 
     }
 
+    @Test
+    public void testPrivateRelatedPersonDoesNotProduceAdditionalMetadata() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+
+        Group readers = GroupBuilder.createGroup(context).withName("Private person readers").build();
+        Item person = createPerson("Walter White", "0000-0001-0000-0001");
+        restrictReadToGroup(person, readers);
+
+        Item publication = createPublication("Test publication", person);
+        promoteAuthors(publication, person);
+
+        context.restoreAuthSystemState();
+        publication = commitAndReload(publication);
+
+        assertThat(getMetadataValues(publication, ADDITIONAL_FIELD), empty());
+
+        MetadataValue author = getMetadataValues(publication, AUTHOR_FIELD).get(0);
+        assertThat(author.getAuthority(), equalTo(person.getID().toString()));
+        assertThat(author.getRelationship(), notNullValue());
+        assertThat(author.getRelationship().getID(), equalTo(primaryRelationship(publication).getID()));
+
+    }
+
     /**
      * Register the target metadata field used by the production relationship configuration.
      */
@@ -389,6 +422,14 @@ public class ItemEnhancerConsumerIT extends AbstractIntegrationTestWithDatabase 
                 .build();
         }
         MetadataFieldBuilder.createMetadataField(context, schema, "identifier", "orcid", null).build();
+    }
+
+    private void restrictReadToGroup(Item item, Group readers) throws Exception {
+        resourcePolicyService.removePolicies(context, item, Constants.READ);
+        ResourcePolicyBuilder.createResourcePolicy(context, null, readers)
+            .withAction(Constants.READ)
+            .withDspaceObject(item)
+            .build();
     }
 
     private Item createPerson(String title, String orcid) throws Exception {
