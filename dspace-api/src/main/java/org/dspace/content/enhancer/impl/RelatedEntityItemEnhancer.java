@@ -9,11 +9,13 @@ package org.dspace.content.enhancer.impl;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -26,6 +28,7 @@ import org.dspace.content.authority.service.AuthorityBackedRelationshipService;
 import org.dspace.content.authority.service.MetadataAuthorityService;
 import org.dspace.content.dto.MetadataValueDTO;
 import org.dspace.content.enhancer.ItemEnhancer;
+import org.dspace.content.enhancer.PublicReadAccess;
 import org.dspace.content.enhancer.generator.RelationshipMetadataGenerator;
 import org.dspace.content.enhancer.source.MetadataSource;
 import org.dspace.content.enhancer.source.impl.ItemMetadataSource;
@@ -126,6 +129,7 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
     private DesiredState getDesiredRelationshipAdditionals(Context context, Item item) throws SQLException {
         Map<AdditionalKey, List<MetadataValueDTO>> values = new LinkedHashMap<>();
         Map<Integer, Relationship> relationships = new LinkedHashMap<>();
+        Map<UUID, Boolean> visibilityCache = new HashMap<>();
 
         for (MetadataValue primary : new ArrayList<>(item.getMetadata())) {
             Relationship relationship = primary.getRelationship();
@@ -142,9 +146,17 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
 
             relationships.putIfAbsent(relationship.getID(), relationship);
             Item relatedItem = getRelatedItem(relationship, owner);
-            MetadataSource source = relatedItem == null
-                    ? null
-                    : new ItemMetadataSource(relatedItem, itemService);
+            MetadataSource source = null;
+            if (relatedItem != null) {
+                boolean publiclyReadable = visibilityCache.computeIfAbsent(
+                    relatedItem.getID(), uuid -> PublicReadAccess.isPubliclyReadable(context, relatedItem));
+                if (publiclyReadable) {
+                    source = new ItemMetadataSource(relatedItem, itemService);
+                } else {
+                    LOGGER.debug("Related item {} is not publicly readable, using an empty metadata source",
+                                 relatedItem.getID());
+                }
+            }
 
             for (String targetField : targetFields) {
                 Optional<RelationshipMetadataGenerator> generator = relationshipConfigurationService

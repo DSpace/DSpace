@@ -52,6 +52,7 @@ import org.dspace.content.service.MetadataSchemaService;
 import org.dspace.core.Constants;
 import org.dspace.core.ReloadableEntity;
 import org.dspace.eperson.Group;
+import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.utils.DSpace;
@@ -439,7 +440,18 @@ public class ItemEnhancerConsumerIT extends AbstractIntegrationTestWithDatabase 
         if (orcid != null) {
             builder.withOrcidIdentifier(orcid);
         }
-        return builder.build();
+        Item person = builder.build();
+        makePublic(person);
+        return person;
+    }
+
+    private void makePublic(Item item) throws Exception {
+        Group anonymous = EPersonServiceFactory.getInstance().getGroupService()
+            .findByName(context, Group.ANONYMOUS);
+        ResourcePolicyBuilder.createResourcePolicy(context, null, anonymous)
+            .withAction(Constants.READ)
+            .withDspaceObject(item)
+            .build();
     }
 
     private Item createPublication(String title, Item... persons) throws Exception {
@@ -449,7 +461,9 @@ public class ItemEnhancerConsumerIT extends AbstractIntegrationTestWithDatabase 
         for (Item person : persons) {
             builder.withAuthor(titleOf(person), person.getID().toString());
         }
-        return builder.build();
+        Item publication = builder.build();
+        makePublic(publication);
+        return publication;
     }
 
     private void promoteAuthors(Item publication, Item... persons) throws Exception {

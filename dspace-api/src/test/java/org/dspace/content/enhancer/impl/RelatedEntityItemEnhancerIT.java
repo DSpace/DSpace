@@ -39,6 +39,7 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Constants;
 import org.dspace.eperson.Group;
+import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.services.ConfigurationService;
 import org.dspace.utils.DSpace;
 import org.junit.Before;
@@ -486,11 +487,21 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
             .withEntityType("Person")
             .inArchive()
             .build();
+        makePublic(person);
         if (orcid != null) {
             itemService.addMetadata(context, person, "person", "identifier", "orcid", language, orcid);
             itemService.update(context, person);
         }
         return person;
+    }
+
+    private void makePublic(Item item) throws Exception {
+        Group anonymous = EPersonServiceFactory.getInstance().getGroupService()
+            .findByName(context, Group.ANONYMOUS);
+        ResourcePolicyBuilder.createResourcePolicy(context, null, anonymous)
+            .withAction(Constants.READ)
+            .withDspaceObject(item)
+            .build();
     }
 
     private void addAffiliation(Item person, String affiliation) throws Exception {
