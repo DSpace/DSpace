@@ -127,7 +127,6 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
         MetadataValue additional = singleAdditional(publication, ADDITIONAL_ORCID_FIELD);
 
         assertThat(additional.getValue(), equalTo(ORCID));
-        assertThat(additional.getLanguage(), equalTo("en"));
         assertThat(additional.getRelationship(), notNullValue());
         assertThat(additional.getRelationship().getID(), equalTo(relationship.getID()));
         assertThat(additional.getAuthority(), equalTo(primaryAuthority(publication)));

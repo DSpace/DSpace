@@ -31,7 +31,9 @@ import org.dspace.content.enhancer.ItemEnhancer;
 import org.dspace.content.enhancer.PublicReadAccess;
 import org.dspace.content.enhancer.generator.RelationshipMetadataGenerator;
 import org.dspace.content.enhancer.source.MetadataSource;
+import org.dspace.content.enhancer.source.SecuredMetadataSource;
 import org.dspace.content.enhancer.source.impl.ItemMetadataSource;
+import org.dspace.content.security.service.MetadataSecurityService;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.MetadataValueService;
 import org.dspace.content.service.RelationshipConfigurationService;
@@ -73,6 +75,9 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
 
     @Autowired
     private AuthorityBackedRelationshipService authorityBackedRelationshipService;
+
+    @Autowired
+    private MetadataSecurityService metadataSecurityService;
 
     @Override
     public boolean canEnhance(Context context, Item item) {
@@ -151,7 +156,8 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
                 boolean publiclyReadable = visibilityCache.computeIfAbsent(
                     relatedItem.getID(), uuid -> PublicReadAccess.isPubliclyReadable(context, relatedItem));
                 if (publiclyReadable) {
-                    source = new ItemMetadataSource(relatedItem, itemService);
+                    source = new SecuredMetadataSource(new ItemMetadataSource(relatedItem, itemService),
+                        relatedItem, metadataSecurityService);
                 } else {
                     LOGGER.debug("Related item {} is not publicly readable, using an empty metadata source",
                                  relatedItem.getID());
