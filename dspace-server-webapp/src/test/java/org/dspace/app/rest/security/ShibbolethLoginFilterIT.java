@@ -247,7 +247,8 @@ public class ShibbolethLoginFilterIT extends AbstractControllerIntegrationTest {
                                          new String[] {"org.dspace.authenticate.OidcAuthentication", SHIB_ONLY[0]});
 
         getClient().perform(get("/api/authn/oidc").header("SHIB-MAIL", admin.getEmail()))
-                   .andExpect(status().isUnauthorized())
+                   .andExpect(status().is3xxRedirection())
+                   .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
                    .andExpect(cookie().doesNotExist("Authorization-cookie"));
     }
 
