@@ -329,12 +329,6 @@ public class DSpaceControlledVocabulary extends SelfNamedPlugin implements Hiera
         return (Node) xpath.evaluate(xpathTemplate, vocabulary, XPathConstants.NODE);
     }
 
-    private Node getNodeFromXPath(String xpathExpression) throws XPathExpressionException {
-        XPath xpath = XPathFactory.newInstance().newXPath();
-        Node node = (Node) xpath.evaluate(xpathExpression, vocabulary, XPathConstants.NODE);
-        return node;
-    }
-
     private List<Choice> getChoicesFromNodeList(NodeList results, int start, int limit) {
         List<Choice> choices = new ArrayList<>();
         for (int i = 0; i < results.getLength(); i++) {
