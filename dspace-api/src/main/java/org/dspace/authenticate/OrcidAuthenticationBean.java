@@ -18,7 +18,6 @@ import java.sql.SQLException;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -189,6 +188,7 @@ public class OrcidAuthenticationBean implements AuthenticationMethod {
         }
 
         String email = getEmail(person).orElse(null);
+        LOGGER.info("TDL getEmail(): {}", email);
 
         ePerson = ePersonService.findByEmail(context, email);
         if (ePerson != null) {
@@ -318,11 +318,10 @@ public class OrcidAuthenticationBean implements AuthenticationMethod {
         }
 
         return emails.stream()
-            .filter(Email::isVerified)
-            .sorted(Comparator.comparing(Email::isPrimary).reversed())
-            .map(Email::getEmail)
-            .filter(Objects::nonNull)
-            .findFirst();
+            .filter(email -> Boolean.TRUE.equals(email.isVerified()))
+            .filter(email -> StringUtils.isNotBlank(email.getEmail()))
+            .min(Comparator.comparing(email -> !Boolean.TRUE.equals(email.isPrimary())))
+            .map(Email::getEmail);
     }
 
     private String getFirstName(Person person) {
