@@ -16,6 +16,7 @@ import static org.dspace.content.Item.ANY;
 import java.io.UnsupportedEncodingException;
 import java.sql.SQLException;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -309,12 +310,25 @@ public class OrcidAuthenticationBean implements AuthenticationMethod {
         }
     }
 
+    /**
+     * Returns the email address of the given ORCID person that can be trusted to
+     * identify a DSpace account: only addresses that ORCID reports as verified are
+     * considered, and the primary one is preferred. Unverified addresses are
+     * ignored, because any ORCID user can add any address to their own record.
+     *
+     * @param  person the ORCID person
+     * @return        the verified (preferably primary) email address, if any
+     */
     private Optional<String> getEmail(Person person) {
         List<Email> emails = person.getEmails() != null ? person.getEmails().getEmails() : Collections.emptyList();
         if (CollectionUtils.isEmpty(emails)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(emails.get(0).getEmail());
+        return emails.stream()
+                     .filter(email -> Boolean.TRUE.equals(email.isVerified()))
+                     .filter(email -> StringUtils.isNotBlank(email.getEmail()))
+                     .min(Comparator.comparing(email -> !Boolean.TRUE.equals(email.isPrimary())))
+                     .map(Email::getEmail);
     }
 
     private String getFirstName(Person person) {

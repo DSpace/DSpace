@@ -16,6 +16,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -376,6 +377,100 @@ public class OrcidLoginFilterIT extends AbstractControllerIntegrationTest {
     }
 
     @Test
+    public void testEPersonNotLoggedInByUnverifiedEmail() throws Exception {
+
+        String defaultProp = configurationService.getProperty("orcid.registration-data.url");
+        configurationService.setProperty("orcid.registration-data.url", "/test-redirect?random-token={0}");
+        try {
+            when(orcidClientMock.getAccessToken(CODE)).thenReturn(buildOrcidTokenResponse(ORCID, ACCESS_TOKEN));
+            when(orcidClientMock.getPerson(ACCESS_TOKEN, ORCID)).thenReturn(
+                buildPersonWithEmails("Test", "User", buildEmail("test@email.it", false, true)));
+
+            context.turnOffAuthorisationSystem();
+
+            EPerson ePerson = EPersonBuilder.createEPerson(context)
+                .withEmail("test@email.it")
+                .withNameInMetadata("Test", "User")
+                .withCanLogin(true)
+                .build();
+
+            context.restoreAuthSystemState();
+
+            MvcResult mvcResult =
+                getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/orcid").param("code", CODE))
+                           .andExpect(status().is3xxRedirection())
+                           .andExpect(cookie().doesNotExist("Authorization-cookie"))
+                           .andReturn();
+
+            verify(orcidClientMock).getAccessToken(CODE);
+            verify(orcidClientMock).getPerson(ACCESS_TOKEN, ORCID);
+            verifyNoMoreInteractions(orcidClientMock);
+
+            // The unverified email must not be used: the existing account is neither logged in
+            // nor linked to the ORCID iD, and the registration data carries no email.
+            context.reloadEntity(ePerson);
+            assertThat(ePerson.getNetid(), nullValue());
+
+            final Matcher matcher = Pattern.compile("test-redirect\\?random-token=([a-zA-Z0-9]+)")
+                                           .matcher(mvcResult.getResponse().getRedirectedUrl());
+            assertThat(matcher.find(), is(true));
+
+            getClient().perform(get("/api/eperson/registrations/search/findByToken")
+                                    .param("token", matcher.group(1)))
+                       .andExpect(status().is2xxSuccessful())
+                       .andExpect(jsonPath("$.netId", equalTo(ORCID)))
+                       .andExpect(jsonPath("$.email").doesNotExist());
+        } finally {
+            configurationService.setProperty("orcid.registration-data.url", defaultProp);
+        }
+    }
+
+    @Test
+    public void testEPersonLoggedInByVerifiedEmailIgnoringUnverifiedOnes() throws Exception {
+
+        when(orcidClientMock.getAccessToken(CODE)).thenReturn(buildOrcidTokenResponse(ORCID, ACCESS_TOKEN));
+        when(orcidClientMock.getPerson(ACCESS_TOKEN, ORCID)).thenReturn(
+            buildPersonWithEmails("Test", "User",
+                        buildEmail("victim@email.it", false, true),
+                        buildEmail("secondary@email.it", true, false),
+                        buildEmail("test@email.it", true, true)));
+
+        context.turnOffAuthorisationSystem();
+
+        EPersonBuilder.createEPerson(context)
+            .withEmail("victim@email.it")
+            .withNameInMetadata("Victim", "User")
+            .withCanLogin(true)
+            .build();
+
+        EPersonBuilder.createEPerson(context)
+            .withEmail("secondary@email.it")
+            .withNameInMetadata("Secondary", "User")
+            .withCanLogin(true)
+            .build();
+
+        EPerson ePerson = EPersonBuilder.createEPerson(context)
+            .withEmail("test@email.it")
+            .withNameInMetadata("Test", "User")
+            .withCanLogin(true)
+            .build();
+
+        context.restoreAuthSystemState();
+
+        MvcResult mvcResult = getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/orcid")
+            .param("code", CODE))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl(configurationService.getProperty("dspace.ui.url")))
+            .andExpect(cookie().exists("Authorization-cookie"))
+            .andReturn();
+
+        // The verified primary email wins over the unverified one and the verified secondary one
+        String ePersonId = getEPersonIdFromAuthorizationCookie(mvcResult);
+        assertThat(ePersonId, equalTo(ePerson.getID().toString()));
+
+    }
+
+    @Test
     public void testNoAuthenticationIfAnErrorOccursRetrivingOrcidToken() throws Exception {
 
         when(orcidClientMock.getAccessToken(CODE)).thenThrow(new OrcidClientException(500, "internal error"));
@@ -578,11 +673,27 @@ public class OrcidLoginFilterIT extends AbstractControllerIntegrationTest {
     }
 
     private Emails buildEmails(String email) {
+        Emails emails = new Emails();
+        emails.getEmails().add(buildEmail(email, true, true));
+        return emails;
+    }
+
+    private Email buildEmail(String email, boolean verified, boolean primary) {
         Email emailObject = new Email();
         emailObject.setEmail(email);
-        Emails emails = new Emails();
-        emails.getEmails().add(emailObject);
-        return emails;
+        emailObject.setVerified(verified);
+        emailObject.setPrimary(primary);
+        return emailObject;
+    }
+
+    private Person buildPersonWithEmails(String firstName, String lastName, Email... emails) {
+        Person person = buildPerson(firstName, lastName);
+        Emails emailList = new Emails();
+        for (Email email : emails) {
+            emailList.getEmails().add(email);
+        }
+        person.setEmails(emailList);
+        return person;
     }
 
     private String getEPersonIdFromAuthorizationCookie(MvcResult mvcResult) throws ParseException, JOSEException {
