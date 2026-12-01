@@ -188,7 +188,6 @@ public class OrcidAuthenticationBean implements AuthenticationMethod {
         }
 
         String email = getEmail(person).orElse(null);
-        LOGGER.info("TDL getEmail(): {}", email);
 
         ePerson = ePersonService.findByEmail(context, email);
         if (ePerson != null) {
