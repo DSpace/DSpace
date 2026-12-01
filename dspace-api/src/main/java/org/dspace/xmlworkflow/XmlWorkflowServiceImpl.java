@@ -209,6 +209,10 @@ public class XmlWorkflowServiceImpl implements XmlWorkflowService {
         try {
             Item myitem = wsi.getItem();
             Collection collection = wsi.getCollection();
+            if (!this.authorizeService.authorizeActionBoolean(context, collection, Constants.ADD)) {
+                throw new AuthorizeException("The current user is not authorized to submit into the collection with " +
+                    "uuid " + collection.getID().toString());
+            }
             Workflow wf = xmlWorkflowFactory.getWorkflow(collection);
 
             XmlWorkflowItem wfi = xmlWorkflowItemService.create(context, myitem, collection);
