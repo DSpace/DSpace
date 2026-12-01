@@ -2285,7 +2285,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
         Community child1 = CommunityBuilder.createSubCommunity(context, parentCommunity)
                 .withName("Sub Community")
                 .build();
-        Collection col1 = CollectionBuilder.createCollection(context, child1).withName("Collection 1").build();
+        Collection col1 = CollectionBuilder.createCollection(context, child1).withName("Collection 1")
+                .withSubmitterGroup(eperson).build();
         String authToken = getAuthToken(eperson.getEmail(), password);
 
         WorkspaceItem witem = WorkspaceItemBuilder.createWorkspaceItem(context, col1)
@@ -2434,7 +2435,9 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
                 .withName("Sub Community")
                 .build();
         Collection col1 = CollectionBuilder.createCollection(context, child1, "123456789/typebind-test")
-                .withName("Collection 1").build();
+                .withName("Collection 1")
+                .withSubmitterGroup(eperson)
+                .build();
         String authToken = getAuthToken(eperson.getEmail(), password);
 
         WorkspaceItem witem = WorkspaceItemBuilder.createWorkspaceItem(context, col1)
@@ -3567,6 +3570,71 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
             .andExpect(jsonPath("$.sections.traditionalpagetwo['dc.subject'][4].value", is("Last Subject")))
             .andExpect(jsonPath("$.sections.traditionalpagetwo['dc.subject'][5].value", is("Final Subject")))
         ;
+    }
+
+    @Test
+    /**
+     * Test moving a workspaceitem into a different Collection.
+     */
+    public void patchMoveWorkspaceItemToDifferentCollection() throws Exception {
+        //disable file upload mandatory
+        configurationService.setProperty("webui.submit.upload.required", false);
+        context.turnOffAuthorisationSystem();
+
+        EPerson eperson1 = EPersonBuilder.createEPerson(context)
+            .withEmail("eperson1@mail.com")
+            .withPassword(password)
+            .build();
+        EPerson eperson2 = EPersonBuilder.createEPerson(context)
+            .withEmail("eperson2@mail.com")
+            .withPassword(password)
+            .build();
+        String authToken = getAuthToken(eperson1.getEmail(), password);
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+            .withName("Parent Community")
+            .build();
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+            .withName("Collection 1")
+            .withSubmitterGroup(eperson1)
+            .build();
+        Collection col2 = CollectionBuilder.createCollection(context, parentCommunity)
+            .withSubmitterGroup(eperson1)
+            .withName("Collection 2")
+            .build();
+        Collection col3 = CollectionBuilder.createCollection(context, parentCommunity)
+            .withSubmitterGroup(eperson2)
+            .withName("Collection 3")
+            .build();
+
+        context.setCurrentUser(eperson1);
+        WorkspaceItem witem = WorkspaceItemBuilder.createWorkspaceItem(context, col1)
+            .withTitle("Workspace Item")
+            .withIssueDate("2019-11-25")
+            .withSubject("ExtraEntry")
+            .grantLicense()
+            .build();
+        context.restoreAuthSystemState();
+
+        // Test simple move operation to col2
+        List<Operation> operations = new ArrayList<Operation>();
+        operations.add(new ReplaceOperation("/sections/collection", col2.getID()));
+        String patchBody = getPatchContent(operations);
+        getClient(authToken).perform(patch("/api/submission/workspaceitems/" + witem.getID())
+                .param("embed", "collection")
+                .content(patchBody)
+                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.errors").doesNotExist())
+            .andExpect(jsonPath("$._embedded.collection.id", is(col2.getID().toString())));
+        // Test move operation to col3, where eperson1 has no submitter rights (expecting forbidden)
+        operations = new ArrayList<Operation>();
+        operations.add(new ReplaceOperation("/sections/collection", col3.getID()));
+        patchBody = getPatchContent(operations);
+        getClient(authToken).perform(patch("/api/submission/workspaceitems/" + witem.getID())
+                .content(patchBody)
+                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isForbidden());
     }
 
     @Test
@@ -6093,7 +6161,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
     public void patchUploadAddAdminRPInstallAndVerifyOnlyAdminCanView() throws Exception {
         context.turnOffAuthorisationSystem();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
-        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col")
+                                                 .withSubmitterGroup(eperson).build();
         InputStream pdf = getClass().getResourceAsStream("simple-article.pdf");
         WorkspaceItem wItem = WorkspaceItemBuilder.createWorkspaceItem(context, collection)
                                                   .withSubmitter(eperson)
@@ -6173,7 +6242,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
     public void patchUploadAddOpenAccessRPInstallAndVerifyAnonCanView() throws Exception {
         context.turnOffAuthorisationSystem();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
-        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col")
+                                                 .withSubmitterGroup(eperson).build();
         InputStream pdf = getClass().getResourceAsStream("simple-article.pdf");
         WorkspaceItem wItem =
             WorkspaceItemBuilder.createWorkspaceItem(context, collection).withSubmitter(eperson)
@@ -6240,7 +6310,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
     public void patchUploadAddAdminThenOpenAccessRPInstallAndVerifyAnonCanView() throws Exception {
         context.turnOffAuthorisationSystem();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
-        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col")
+                                                 .withSubmitterGroup(eperson).build();
         InputStream pdf = getClass().getResourceAsStream("simple-article.pdf");
         WorkspaceItem wItem =
             WorkspaceItemBuilder.createWorkspaceItem(context, collection).withSubmitter(eperson)
@@ -6334,6 +6405,7 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
                                               .build();
         Collection collection = CollectionBuilder.createCollection(context, community)
                                                  .withName("Col")
+                                                 .withSubmitterGroup(eperson)
                                                  .build();
         InputStream pdf = getClass().getResourceAsStream("simple-article.pdf");
         WorkspaceItem wItem = WorkspaceItemBuilder.createWorkspaceItem(context, collection)
@@ -6409,7 +6481,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
         configurationService.setProperty("core.authorization.installitem.inheritance-read.append-mode", true);
         context.turnOffAuthorisationSystem();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
-        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col")
+                                                 .withSubmitterGroup(eperson).build();
         InputStream pdf = getClass().getResourceAsStream("simple-article.pdf");
         WorkspaceItem wItem = WorkspaceItemBuilder.createWorkspaceItem(context, collection).withSubmitter(eperson)
                                                   .withTitle("Test wsItem")
@@ -6473,7 +6546,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
         configurationService.setProperty("core.authorization.installitem.inheritance-read.append-mode", true);
         context.turnOffAuthorisationSystem();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
-        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col")
+                                                 .withSubmitterGroup(eperson).build();
         InputStream pdf = getClass().getResourceAsStream("simple-article.pdf");
         WorkspaceItem wItem = WorkspaceItemBuilder.createWorkspaceItem(context, collection).withSubmitter(eperson)
                                                   .withTitle("Test wsItem")
@@ -6552,7 +6626,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
                 .withPassword(password)
                 .build();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
-        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col")
+                                                 .withSubmitterGroup(eperson).build();
 
         Group customGroup = cs.createDefaultReadGroup(context, collection,"BITSTREAM",Constants.DEFAULT_BITSTREAM_READ);
         groupService.addMember(context, customGroup, user);
@@ -6617,7 +6692,8 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
                 .withPassword(password)
                 .build();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
-        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col")
+                                                 .withSubmitterGroup(eperson).build();
 
         Group customGroup = cs.createDefaultReadGroup(context, collection,"BITSTREAM",Constants.DEFAULT_BITSTREAM_READ);
         groupService.addMember(context, customGroup, user);
