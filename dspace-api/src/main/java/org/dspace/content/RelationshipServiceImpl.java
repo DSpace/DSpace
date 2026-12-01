@@ -756,12 +756,34 @@ public class RelationshipServiceImpl implements RelationshipService {
             itemsToUpdate.add(relationship.getRightItem());
 
             if (containsVirtualMetadata(relationship.getRelationshipType().getLeftwardType())) {
+                // Optionally override settings based on the Relationship type
+                int leftwardMax = configurationService.getIntProperty(
+                    "relationship.update.relateditems.max."
+                        + relationship.getRelationshipType().getLeftwardType(),
+                    max
+                );
+                int leftwardMaxDepth = configurationService.getIntProperty(
+                    "relationship.update.relateditems.maxdepth."
+                        + relationship.getRelationshipType().getLeftwardType(),
+                    maxDepth
+                );
                 findModifiedDiscoveryItemsForCurrentItem(context, relationship.getLeftItem(),
-                                           itemsToUpdate, max, 0, maxDepth);
+                                           itemsToUpdate, leftwardMax, 0, leftwardMaxDepth);
             }
             if (containsVirtualMetadata(relationship.getRelationshipType().getRightwardType())) {
+                // Optionally override settings based on the Relationship type
+                int rightwardMax = configurationService.getIntProperty(
+                    "relationship.update.relateditems.max."
+                        + relationship.getRelationshipType().getRightwardType(),
+                    max
+                );
+                int rightwardMaxDepth = configurationService.getIntProperty(
+                    "relationship.update.relateditems.maxdepth."
+                        + relationship.getRelationshipType().getRightwardType(),
+                    maxDepth
+                );
                 findModifiedDiscoveryItemsForCurrentItem(context, relationship.getRightItem(),
-                                            itemsToUpdate, max, 0, maxDepth);
+                                            itemsToUpdate, rightwardMax, 0, rightwardMaxDepth);
             }
 
             for (Item item : itemsToUpdate) {
@@ -792,6 +814,9 @@ public class RelationshipServiceImpl implements RelationshipService {
                     + item.getID() + " due to " + currentDepth + " depth");
             return;
         }
+
+        boolean strict = configurationService.getBooleanProperty("relationship.update.relateditems.strict", false);
+
         String entityTypeStringFromMetadata = itemService.getEntityTypeLabel(item);
         EntityType actualEntityType = entityTypeService.findByEntityType(context, entityTypeStringFromMetadata);
         // Get all types of relations for the current item
@@ -812,8 +837,13 @@ public class RelationshipServiceImpl implements RelationshipService {
                 // we have a relationship type where the items attached to the current item will inherit
                 // virtual metadata from the current item
                 // retrieving the actual relationships so the related items can be updated
-                List<Relationship> list = findByItemAndRelationshipType(context, item, relationshipType, isLeft);
+                List<Relationship> list = strict
+                    ? findByItemAndRelationshipType(context, item, relationshipType, isLeft, 0, max * 2)
+                    : findByItemAndRelationshipType(context, item, relationshipType, isLeft);
                 for (Relationship foundRelationship : list) {
+                    if (strict && itemsToUpdate.size() >= max) {
+                        continue;
+                    }
                     Item nextItem;
                     if (isLeft) {
                         // current item on the left, next item is on the right
