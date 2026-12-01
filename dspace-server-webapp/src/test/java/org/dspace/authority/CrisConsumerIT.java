@@ -1317,6 +1317,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
         Collection publications = CollectionBuilder.createCollection(context, parentCommunity)
                                                    .withName("Publications Collection")
                                                    .withEntityType("Publication")
+                                                   .withSubmitterGroup(submitter)
                                                    .build();
 
         WorkspaceItem wsitem = WorkspaceItemBuilder.createWorkspaceItem(context, publications)
