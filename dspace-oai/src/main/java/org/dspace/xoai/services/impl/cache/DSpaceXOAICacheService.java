@@ -81,7 +81,7 @@ public class DSpaceXOAICacheService implements XOAICacheService {
 
     @Override
     public boolean isActive() {
-        return configurationService.getBooleanProperty("oai.cache", false);
+        return configurationService.getBooleanProperty("oai.cache.enabled", false);
     }
 
     @Override
