@@ -19,10 +19,10 @@
     <properties>
         <!--=== GENERAL / DSPACE-API DEPENDENCIES ===-->
         <java.version>21</java.version>
-        <spring.version>7.0.9</spring.version>
-        <spring-ldap.version>4.1.1</spring-ldap.version>
-        <spring-boot.version>4.1.1</spring-boot.version>
-        <spring-security.version>7.1.1</spring-security.version> <!-- sync with version used by spring-boot-->
+        <spring.version>7.1.0</spring.version>
+        <spring-ldap.version>4.2.0</spring-ldap.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-security.version>7.2.0</spring-security.version> <!-- sync with version used by spring-boot-->
         <hibernate.version>7.4.5.Final</hibernate.version>
         <hibernate-validator.version>9.1.4.Final</hibernate-validator.version>
         <expressly.version>6.0.0</expressly.version>
@@ -35,7 +35,7 @@
         <ehcache.version>3.12.0</ehcache.version>
         <errorprone.version>2.50.0</errorprone.version>
         <!-- NOTE: when updating jackson.version, also sync jackson-annotations.version below -->
-        <jackson.version>3.1.7</jackson.version>
+        <jackson.version>3.1.8</jackson.version>
         <!-- Jackson 2 remains required by third-party libraries. -->
         <jackson2.version>2.23.0</jackson2.version>
         <jackson-annotations.version>2.23</jackson-annotations.version>
@@ -1076,24 +1076,31 @@
     <dependencyManagement>
         <dependencies>
             <!-- Pin Micrometer to the higher version to resolve a convergence conflict from the Spring upgrades:
-                 Spring Boot 4.1.1 (actuator) pulls micrometer 1.17.1 while Spring Framework 7.0.9 pulls an older
-                 line. Micrometer is backward-compatible within a minor line, so pin to 1.17.1. -->
+                 Spring Boot 4.2.0 (actuator) pulls micrometer 1.18.0 while Spring Framework 7.1.0 pulls an older
+                 line. Micrometer is backward-compatible within a minor line, so pin to 1.18.0. -->
             <dependency>
                 <groupId>io.micrometer</groupId>
                 <artifactId>micrometer-observation</artifactId>
-                <version>1.17.1</version>
+                <version>1.18.0</version>
             </dependency>
             <dependency>
                 <groupId>io.micrometer</groupId>
                 <artifactId>micrometer-commons</artifactId>
-                <version>1.17.1</version>
+                <version>1.18.0</version>
             </dependency>
-            <!-- JSpecify nullness annotations: Micrometer 1.17.1 pulls 1.0.1, Spring Framework 7.0.9 and
+            <!-- JSpecify nullness annotations: Micrometer 1.18.0 pulls 1.0.1, Spring Framework 7.1.0 and
                  Spring HATEOAS pull 1.0.0. Annotation-only, so pin to the higher version for convergence. -->
             <dependency>
                 <groupId>org.jspecify</groupId>
                 <artifactId>jspecify</artifactId>
                 <version>1.0.1</version>
+            </dependency>
+            <!-- Spring HATEOAS 3.2.0 still declares spring-plugin-core 4.2.0-RC1, while Spring Data REST 5.2.0
+                 uses the 4.2.0 release. Pin the release for convergence. -->
+            <dependency>
+                <groupId>org.springframework.plugin</groupId>
+                <artifactId>spring-plugin-core</artifactId>
+                <version>4.2.0</version>
             </dependency>
             <!-- Pin Thymeleaf to the version required by dspace-api (frontpage generation).
                  Spring Boot 4's spring-boot-starter-thymeleaf pulls an older Thymeleaf (via
@@ -1896,22 +1903,22 @@
             <dependency>
                 <groupId>org.apache.httpcomponents.client5</groupId>
                 <artifactId>httpclient5</artifactId>
-                <version>5.6.4</version>
+                <version>5.6.5</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.httpcomponents.client5</groupId>
                 <artifactId>httpclient5-cache</artifactId>
-                <version>5.6.4</version>
+                <version>5.6.5</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.httpcomponents.core5</groupId>
                 <artifactId>httpcore5</artifactId>
-                <version>5.4.3</version>
+                <version>5.4.4</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.httpcomponents.core5</groupId>
                 <artifactId>httpcore5-h2</artifactId>
-                <version>5.4.3</version>
+                <version>5.4.4</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
