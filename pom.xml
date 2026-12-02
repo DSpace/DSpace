@@ -23,8 +23,8 @@
         <spring-ldap.version>4.2.0</spring-ldap.version>
         <spring-boot.version>4.2.0</spring-boot.version>
         <spring-security.version>7.2.0</spring-security.version> <!-- sync with version used by spring-boot-->
-        <hibernate.version>7.4.5.Final</hibernate.version>
-        <hibernate-validator.version>9.1.4.Final</hibernate-validator.version>
+        <hibernate.version>7.4.15.Final</hibernate.version>
+        <hibernate-validator.version>9.1.6.Final</hibernate-validator.version>
         <expressly.version>6.0.0</expressly.version>
         <!-- Pin antlr4-runtime to the version required by Hibernate (compiled with ANTLR tool 4.13.2) -->
         <antlr4.version>4.13.2</antlr4.version>
