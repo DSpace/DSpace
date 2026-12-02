@@ -320,11 +320,21 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
         }
         List<MetadataValueDTO> remaining = new ArrayList<>(desired);
         for (MetadataValue value : current) {
-            if (!remaining.removeIf(expected -> sameValue(value, expected))) {
+            if (!removeFirstMatching(remaining, value)) {
                 return false;
             }
         }
-        return true;
+        return remaining.isEmpty();
+    }
+
+    private boolean removeFirstMatching(List<MetadataValueDTO> values, MetadataValue value) {
+        for (int i = 0; i < values.size(); i++) {
+            if (sameValue(value, values.get(i))) {
+                values.remove(i);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

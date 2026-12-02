@@ -563,14 +563,98 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
             ADDITIONAL_ORCID_FIELD), empty());
     }
 
+    @Test
+    public void testReEnhancementIsIdempotentWithDuplicateAdditionalValues() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        Item person = createPerson(ORCID);
+
+        // Add two identical source metadata values.
+        addAffiliation(person, AFFILIATION);
+        addAffiliation(person, AFFILIATION);
+
+        Item publication = createPublication(person);
+        Relationship relationship = promote(publication, person);
+        Integer relationshipId = relationship.getID();
+
+        context.restoreAuthSystemState();
+        context.commit();
+
+        person = context.reloadEntity(person);
+        publication = context.reloadEntity(publication);
+
+        // Precondition: both identical source values are persisted.
+        List<MetadataValue> sourceValues = itemService.getMetadataByMetadataString(
+            person, "person.affiliation.name");
+
+        assertThat(sourceValues, hasSize(2));
+        assertThat(sourceValues.stream()
+                               .map(MetadataValue::getValue)
+                               .collect(Collectors.toList()),
+                   containsInAnyOrder(AFFILIATION, AFFILIATION));
+
+        // Generate additional metadata.
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, publication, false);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+
+        List<MetadataValue> additionals = itemService.getMetadataByMetadataString(
+            publication, ADDITIONAL_AFFILIATION_FIELD);
+
+        // Precondition: both duplicate additional values are generated.
+        assertThat(additionals, hasSize(2));
+        assertThat(additionals.stream()
+                              .map(MetadataValue::getValue)
+                              .collect(Collectors.toList()),
+                   containsInAnyOrder(AFFILIATION, AFFILIATION));
+
+        List<Integer> originalIds = additionals.stream()
+                                               .map(MetadataValue::getID)
+                                               .sorted()
+                                               .collect(Collectors.toList());
+
+        // Re-enhance without changing any source metadata.
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, publication, false);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+
+        additionals = itemService.getMetadataByMetadataString(
+            publication, ADDITIONAL_AFFILIATION_FIELD);
+
+        assertThat(additionals, hasSize(2));
+
+        assertThat(additionals.stream()
+                              .map(MetadataValue::getValue)
+                              .collect(Collectors.toList()),
+                   containsInAnyOrder(AFFILIATION, AFFILIATION));
+
+        for (MetadataValue additional : additionals) {
+            assertThat(additional.getRelationship(), notNullValue());
+            assertThat(additional.getRelationship().getID(), equalTo(relationshipId));
+        }
+
+        List<Integer> currentIds = additionals.stream()
+                                              .map(MetadataValue::getID)
+                                              .sorted()
+                                              .collect(Collectors.toList());
+
+        // Unchanged additional metadata must not be deleted and recreated.
+        assertThat(currentIds, equalTo(originalIds));
+    }
+
     private Item createPerson(String orcid) {
-        Item person = ItemBuilder.createItem(context, collection)
-            .withTitle("person")
-            .withEntityType("Person")
-            .withOrcidIdentifier(orcid)
-            .inArchive()
-            .build();
-        return person;
+        return ItemBuilder.createItem(context, collection)
+                          .withTitle("person")
+                          .withEntityType("Person")
+                          .withOrcidIdentifier(orcid)
+                          .inArchive()
+                          .build();
     }
 
     private void addAffiliation(Item person, String affiliation) throws Exception {
