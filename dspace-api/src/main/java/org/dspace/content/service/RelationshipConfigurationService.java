@@ -46,17 +46,17 @@ public interface RelationshipConfigurationService {
     RelationshipTypeConfiguration findForMetadataValue(Context context, MetadataValue value) throws SQLException;
 
     /**
-     * Resolves a relationship configuration by its stable configuration key.
+     * Resolves the configuration associated with a relationship using its persisted
+     * configuration key.
      *
-     * The key identifies configured relationship semantics; it is not itself a persisted relationship type definition.
-     *
-     * @param context current DSpace context
-     * @param key     stable identifier of the relationship configuration
-     * @return the relationship configuration identified by the supplied key
+     * @param context      current DSpace context
+     * @param relationship relationship whose configuration should be resolved
+     * @return the resolved relationship configuration
+     * @throws IllegalArgumentException           if the configuration key is missing or unknown
      * @throws RelationshipConfigurationException if a configured primary metadata field does not exist
-     * @throws SQLException             if an error occurs while accessing the metadata registry
+     * @throws SQLException                       if an error occurs while accessing the metadata registry
      */
-    RelationshipTypeConfiguration getByKey(Context context, String key) throws SQLException;
+    RelationshipTypeConfiguration getRelationshipConfig(Context context, Relationship relationship) throws SQLException;
 
     /**
      * Validates that the supplied Items can be used as the left and right endpoints of a relationship using the given
@@ -94,6 +94,23 @@ public interface RelationshipConfigurationService {
      */
     void validate(Context context, RelationshipTypeConfiguration configuration, Item left, Item right,
                   boolean allowUnarchivedItems) throws SQLException;
+
+    /**
+     * Validates a configuration-backed relationship before persistence, including the configuration key.
+     * The supplied configuration must resolve to registered semantics with the same endpoint entity types
+     * and primary metadata fields. This prevents persisting a key that would later resolve differently.
+     * Registry validation is retained for primary fields, and missing additional fields are filtered as usual.
+     *
+     * @param context              current DSpace context
+     * @param configuration        previously resolved relationship configuration
+     * @param left                 left relationship endpoint
+     * @param right                right relationship endpoint
+     * @param allowUnarchivedItems whether unarchived endpoints are allowed when copying a version
+     * @throws IllegalArgumentException if the key is unknown or its registered semantics differ
+     * @throws SQLException             if a metadata registry lookup fails
+     */
+    void validateForCreation(Context context, RelationshipTypeConfiguration configuration, Item left, Item right,
+                             boolean allowUnarchivedItems) throws SQLException;
 
     /**
      * Checks whether the supplied metadata value belongs to the primary metadata field

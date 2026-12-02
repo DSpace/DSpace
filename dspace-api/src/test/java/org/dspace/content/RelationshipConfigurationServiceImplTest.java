@@ -106,6 +106,11 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
         context.restoreAuthSystemState();
     }
 
+    private void mockOwnerEntityTypes() {
+        when(itemService.getEntityTypeLabel(leftItem)).thenReturn("Publication");
+        when(itemService.getEntityTypeLabel(rightItem)).thenReturn("Person");
+    }
+
     /**
      * Creates a relationship configuration between Publication and Person entities.
      */
@@ -148,8 +153,7 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
      * Mocks metadata field lookup to treat all fields as registered.
      */
     private void registerMetadataFields() throws SQLException {
-        when(metadataFieldService.findByElement(eq(context), any(String.class),
-                                                any(String.class), org.mockito.ArgumentMatchers.nullable(String.class)))
+        when(metadataFieldService.findByString(eq(context), any(String.class), eq('.')))
             .thenReturn(mock(MetadataField.class));
     }
 
@@ -223,9 +227,9 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
      * Verifies that explicit relationship configurations can be resolved by ID.
      */
     @Test
-    public void testGetByKeyResolvesExplicitConfiguration() throws SQLException {
+    public void testGetRelationshipConfigResolvesExplicitConfiguration() throws SQLException {
         registerMetadataFields();
-        assertSame(configuration, service.getByKey(context, "authority:dc.contributor.author"));
+        assertSame(configuration, service.getRelationshipConfig(context, relationship));
     }
 
     /**
@@ -234,6 +238,7 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
     @Test
     public void testFindForMetadataValueMatchesEitherPrimaryField() throws SQLException {
         registerMetadataFields();
+        mockOwnerEntityTypes();
         assertSame(configuration,
                    service.findForMetadataValue(context, metadataValue("dc", "contributor", "author", leftItem)));
         assertSame(configuration,
@@ -248,6 +253,7 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
     public void testOneSidedPrimaryMetadataConfiguration() throws SQLException {
         configuration.setRightPrimaryMetadataField(null);
         registerMetadataFields();
+        when(itemService.getEntityTypeLabel(leftItem)).thenReturn("Publication");
 
         assertSame(configuration,
                    service.findForMetadataValue(context, metadataValue("dc", "contributor", "author", leftItem)));
@@ -260,6 +266,7 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
      */
     @Test
     public void testFindForMetadataValueDoesNotMatchAdditionalFields() throws SQLException {
+        when(itemService.getEntityTypeLabel(leftItem)).thenReturn("Publication");
         ItemAuthorityExtraMetadataGenerator generator = mock(ItemAuthorityExtraMetadataGenerator.class);
         configuration.setLeftMetadataGenerators(Map.of("person.identifier.orcid", generator));
         assertNull(service.findForMetadataValue(context, metadataValue("person", "identifier", "orcid", leftItem)));
@@ -270,6 +277,8 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
      */
     @Test
     public void testFindForMetadataValueRejectsAmbiguousPrimaryField() {
+        when(itemService.getEntityTypeLabel(leftItem)).thenReturn("Publication");
+
         setConfigurations(configuration, configuration("another", "dc.contributor.author", null));
         assertThrows(IllegalArgumentException.class,
                      () -> service.findForMetadataValue(context,
@@ -280,10 +289,10 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
      * Verifies that primary metadata fields must exist in the metadata registry.
      */
     @Test
-    public void testGetByKeyRejectsNonexistentPrimaryMetadataField() {
+    public void testGetRelationshipConfigRejectsNonexistentPrimaryMetadataField() {
         RelationshipConfigurationException exception =
             assertThrows(RelationshipConfigurationException.class,
-                         () -> service.getByKey(context, "authority:dc.contributor.author"));
+                         () -> service.getRelationshipConfig(context, relationship));
 
         assertTrue(exception.getMessage().contains("authority:dc.contributor.author"));
         assertTrue(exception.getMessage().contains("primary metadata field"));
@@ -297,15 +306,13 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
         ItemAuthorityExtraMetadataGenerator generator = mock(ItemAuthorityExtraMetadataGenerator.class);
         configuration.setLeftMetadataGenerators(Map.of("person.identifier.orcid", generator));
 
-        when(metadataFieldService.findByElement(
-            eq(context), any(String.class), any(String.class),
-            org.mockito.ArgumentMatchers.nullable(String.class)))
+        when(metadataFieldService.findByString(eq(context), any(String.class), eq('.')))
             .thenAnswer(invocation -> {
-                String schema = invocation.getArgument(1);
-                return "person".equals(schema) ? null : mock(MetadataField.class);
+                String field = invocation.getArgument(1);
+                return field.startsWith("person.") ? null : mock(MetadataField.class);
             });
 
-        RelationshipTypeConfiguration resolved = service.getByKey(context, "authority:dc.contributor.author");
+        RelationshipTypeConfiguration resolved = service.getRelationshipConfig(context, relationship);
 
         assertTrue(resolved.getLeftAdditionalMetadataFields().isEmpty());
         assertTrue(resolved.getLeftMetadataGenerators().isEmpty());
@@ -356,9 +363,10 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
         setConfigurations();
         enableAuthority("dc..author", "Person");
 
-        RelationshipConfigurationException exception = assertThrows(RelationshipConfigurationException.class,
-                                                                    () -> service.getByKey(context,
-                                                                                           "authority:dc..author"));
+        relationship.setRelationshipConfigKey("authority:dc..author");
+        RelationshipConfigurationException exception =
+            assertThrows(RelationshipConfigurationException.class,
+                         () -> service.getRelationshipConfig(context, relationship));
 
         assertTrue(exception.getMessage().contains("dc..author"));
         assertTrue(exception.getMessage().contains("left endpoint"));
@@ -372,7 +380,7 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
         setConfigurations();
         assertNull(service.findForMetadataValue(context, metadataValue("dc", "contributor", "author", leftItem)));
         assertThrows(IllegalArgumentException.class,
-                     () -> service.getByKey(context, "authority:dc.contributor.author"));
+                     () -> service.getRelationshipConfig(context, relationship));
     }
 
     /**
@@ -494,6 +502,12 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
         MetadataValue leftMetadata = metadataValue("dc", "title", null, leftItem);
         MetadataValue rightMetadata = metadataValue("dc", "title", null, rightItem);
 
+        mockOwnerEntityTypes();
+        service.validateConfigurations();
+
+        assertSame(configuration, service.findForMetadataValue(context, leftMetadata));
+        assertSame(configuration, service.findForMetadataValue(context, rightMetadata));
+
         assertEquals("dc.title",
                      service.getPrimaryMetadataField(context, relationship, leftItem).orElse(null));
         assertEquals("dc.title",
@@ -513,15 +527,13 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
             "person.identifier.orcid", invalidGenerator
         ));
 
-        when(metadataFieldService.findByElement(
-            eq(context), any(String.class), any(String.class),
-            org.mockito.ArgumentMatchers.nullable(String.class)))
+        when(metadataFieldService.findByString(eq(context), any(String.class), eq('.')))
             .thenAnswer(invocation -> {
-                String schema = invocation.getArgument(1);
-                return "person".equals(schema) ? null : mock(MetadataField.class);
+                String field = invocation.getArgument(1);
+                return field.startsWith("person.") ? null : mock(MetadataField.class);
             });
 
-        RelationshipTypeConfiguration resolved = service.getByKey(context, "authority:dc.contributor.author");
+        RelationshipTypeConfiguration resolved = service.getRelationshipConfig(context, relationship);
 
         assertEquals(Set.of("dc.description"), resolved.getLeftAdditionalMetadataFields());
         assertSame(validGenerator, resolved.getLeftMetadataGenerators().get("dc.description"));
@@ -533,6 +545,7 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
      */
     @Test
     public void testFindForMetadataValueRejectsNonexistentPrimaryMetadataField() {
+        when(itemService.getEntityTypeLabel(leftItem)).thenReturn("Publication");
         RelationshipConfigurationException exception =
             assertThrows(RelationshipConfigurationException.class,
                          () -> service.findForMetadataValue(
@@ -540,6 +553,209 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
 
         assertTrue(exception.getMessage().contains("authority:dc.contributor.author"));
         assertTrue(exception.getMessage().contains("dc.contributor.author"));
+    }
+
+    @Test
+    public void testOverlappingPrimaryMetadataMappingsRejectedAtStartup() {
+        RelationshipTypeConfiguration another = configuration("another", "dc.contributor.author", null);
+        another.setLeftEntityTypes(Set.of("Publication", "Book"));
+
+        setConfigurations(configuration, another);
+
+        IllegalArgumentException exception =
+            assertThrows(IllegalArgumentException.class, () -> service.validateConfigurations());
+
+        assertTrue(exception.getMessage().contains("dc.contributor.author"));
+        assertTrue(exception.getMessage().contains(configuration.getId()));
+        assertTrue(exception.getMessage().contains("another"));
+        assertTrue(exception.getMessage().contains("Publication"));
+    }
+
+    @Test
+    public void testDisjointPrimaryMetadataMappingsAllowedAtStartup() {
+        RelationshipTypeConfiguration another = configuration("dataset-person", "dc.contributor.author", null);
+        another.setLeftEntityTypes(Set.of("DataSet"));
+
+        setConfigurations(configuration, another);
+
+        service.validateConfigurations();
+    }
+
+    @Test
+    public void testCrossSidePrimaryMetadataConflictRejectedAtStartup() {
+        RelationshipTypeConfiguration another = configuration("another", null, "dc.contributor.author");
+        another.setRightEntityTypes(Set.of("Publication", "Person"));
+
+        setConfigurations(configuration, another);
+
+        IllegalArgumentException exception =
+            assertThrows(IllegalArgumentException.class, () -> service.validateConfigurations());
+
+        assertTrue(exception.getMessage().contains("dc.contributor.author"));
+        assertTrue(exception.getMessage().contains("Publication"));
+        assertTrue(exception.getMessage().contains("left"));
+        assertTrue(exception.getMessage().contains("right"));
+    }
+
+    @Test
+    public void testSamePrimaryFieldOnDisjointEndpointsAllowedAtStartup() {
+        configuration.setLeftPrimaryMetadataField("dc.title");
+        configuration.setRightPrimaryMetadataField("dc.title");
+
+        service.validateConfigurations();
+    }
+
+    @Test
+    public void testSamePrimaryFieldOnOverlappingEndpointsRejectedAtStartup() {
+        configuration.setLeftPrimaryMetadataField("dc.title");
+        configuration.setRightPrimaryMetadataField("dc.title");
+        configuration.setRightEntityTypes(Set.of("Publication", "Person"));
+
+        assertThrows(IllegalArgumentException.class, () -> service.validateConfigurations());
+    }
+
+    @Test
+    public void testFindForMetadataValueSelectsConfigurationByOwnerEntityType() throws SQLException {
+        RelationshipTypeConfiguration datasetConfiguration =
+            configuration("dataset-person", "dc.contributor.author", null);
+        datasetConfiguration.setLeftEntityTypes(Set.of("DataSet"));
+
+        setConfigurations(configuration, datasetConfiguration);
+        registerMetadataFields();
+
+        Item dataset = mock(Item.class);
+
+        when(itemService.getEntityTypeLabel(leftItem)).thenReturn("Publication");
+        when(itemService.getEntityTypeLabel(dataset)).thenReturn("DataSet");
+
+        assertSame(configuration,
+                   service.findForMetadataValue(context,
+                                                metadataValue("dc", "contributor", "author", leftItem)));
+
+        assertSame(datasetConfiguration,
+                   service.findForMetadataValue(context,
+                                                metadataValue("dc", "contributor", "author", dataset)));
+    }
+
+    @Test
+    public void testAuthorityFallbackWithSharedKeyUsesEndpointTypes() throws SQLException {
+        enableAuthority("dc.contributor.author", "Person");
+        registerMetadataFields();
+        Item dataset = mock(Item.class);
+        when(itemService.getEntityTypeLabel(dataset)).thenReturn("DataSet");
+        when(itemService.getEntityTypeLabel(rightItem)).thenReturn("Person");
+
+        // A Publication-specific explicit bean may share its key with a generic authority fallback.
+        // A DataSet must select the fallback, and the persisted Relationship must resolve to that fallback.
+        RelationshipTypeConfiguration fallback = service.findForMetadataValue(context,
+            metadataValue("dc", "contributor", "author", dataset));
+        assertEquals("authority:dc.contributor.author", fallback.getId());
+        assertTrue(fallback.getLeftEntityTypes().isEmpty());
+        assertEquals(Set.of("Person"), fallback.getRightEntityTypes());
+
+        service.validateForCreation(context, fallback, dataset, rightItem, true);
+        Relationship datasetRelationship = mock(Relationship.class);
+        when(datasetRelationship.getRelationshipConfigKey()).thenReturn("authority:dc.contributor.author");
+        when(datasetRelationship.getLeftItem()).thenReturn(dataset);
+        when(datasetRelationship.getRightItem()).thenReturn(rightItem);
+        when(dataset.getID()).thenReturn(UUID.randomUUID());
+        assertEquals(fallback.getLeftEntityTypes(),
+                     service.getRelationshipConfig(context, datasetRelationship).getLeftEntityTypes());
+        assertTrue(service.isPrimaryMetadata(context, datasetRelationship,
+            metadataValue("dc", "contributor", "author", dataset)));
+    }
+
+    @Test
+    public void testExplicitAuthorityConfigurationStillWinsForMatchingEndpointTypes() throws SQLException {
+        enableAuthority("dc.contributor.author", "Person");
+        registerMetadataFields();
+        when(itemService.getEntityTypeLabel(leftItem)).thenReturn("Publication");
+        when(itemService.getEntityTypeLabel(rightItem)).thenReturn("Person");
+
+        assertSame(configuration, service.findForMetadataValue(context,
+            metadataValue("dc", "contributor", "author", leftItem)));
+        assertSame(configuration, service.getRelationshipConfig(context, relationship));
+
+        RelationshipTypeConfiguration fallback = new RelationshipTypeConfiguration();
+        fallback.setId("authority:dc.contributor.author");
+        fallback.setLeftPrimaryMetadataField("dc.contributor.author");
+        fallback.setRightEntityTypes(Set.of("Person"));
+        assertThrows(IllegalArgumentException.class,
+            () -> service.validateForCreation(context, fallback, leftItem, rightItem, true));
+    }
+
+    @Test
+    public void testValidateForCreationSupportsAuthorityWithoutSpringConfiguration() throws SQLException {
+        setConfigurations();
+        enableAuthority("dc.contributor.author", "Person");
+        registerMetadataFields();
+        when(itemService.getEntityTypeLabel(rightItem)).thenReturn("Person");
+
+        RelationshipTypeConfiguration authorityOnly = service.findForMetadataValue(context,
+            metadataValue("dc", "contributor", "author", leftItem));
+        assertEquals("authority:dc.contributor.author", authorityOnly.getId());
+        service.validateForCreation(context, authorityOnly, leftItem, rightItem, true);
+        assertEquals(authorityOnly.getLeftPrimaryMetadataField(),
+                     service.getRelationshipConfig(context, relationship).getLeftPrimaryMetadataField());
+    }
+
+    @Test
+    public void testValidateForCreationRejectsUnknownKey() {
+        RelationshipTypeConfiguration unknown = configuration("unknown-key", "dc.contributor.author", null);
+        assertThrows(IllegalArgumentException.class,
+            () -> service.validateForCreation(context, unknown, leftItem, rightItem, false));
+    }
+
+    @Test
+    public void testValidateForCreationRejectsMismatchedSemantics() throws SQLException {
+        registerMetadataFields();
+        RelationshipTypeConfiguration incompatible =
+            configuration("authority:dc.contributor.author", "dc.contributor.author", null);
+        incompatible.setLeftEntityTypes(Set.of("DataSet"));
+        assertThrows(IllegalArgumentException.class,
+            () -> service.validateForCreation(context, incompatible, leftItem, rightItem, false));
+    }
+
+    @Test
+    public void testValidateForCreationChecksRegisteredPrimaryFields() {
+        // The supplied configuration is known, but its primary metadata field is not in the registry.
+        assertThrows(RelationshipConfigurationException.class,
+            () -> service.validateForCreation(context, configuration, leftItem, rightItem, false));
+    }
+
+    @Test
+    public void testGetRelationshipConfigResolvesAuthorityDerivedConfiguration() throws SQLException {
+        setConfigurations();
+        enableAuthority("dc.contributor.author", "Person");
+        registerMetadataFields();
+
+        RelationshipTypeConfiguration result = service.getRelationshipConfig(context, relationship);
+
+        assertEquals("authority:dc.contributor.author", result.getId());
+        assertEquals("dc.contributor.author", result.getLeftPrimaryMetadataField().orElse(null));
+        assertEquals(Set.of("Person"), result.getRightEntityTypes());
+    }
+
+    @Test
+    public void testGetRelationshipConfigRejectsMissingConfigurationKey() {
+        relationship.setRelationshipConfigKey(null);
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> service.getRelationshipConfig(context, relationship));
+
+        assertTrue(exception.getMessage().contains("Missing relationship configuration key"));
+    }
+
+    @Test
+    public void testGetRelationshipConfigRejectsUnknownConfigurationKey() {
+        relationship.setRelationshipConfigKey("unknown");
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> service.getRelationshipConfig(context, relationship));
+
+        assertTrue(exception.getMessage().contains("Unknown relationship configuration"));
     }
 
     /**
@@ -668,15 +884,14 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
         configuration.setRightNameVariantsAllowed(true);
         configuration.setLeftMetadataGenerators(Map.of("person.identifier.orcid", generator));
 
-        when(metadataFieldService.findByElement(
-            eq(context), any(String.class), any(String.class),
-            org.mockito.ArgumentMatchers.nullable(String.class)))
+        when(metadataFieldService.findByString(
+            eq(context), any(String.class), eq('.')))
             .thenAnswer(invocation -> {
-                String schema = invocation.getArgument(1);
-                return "person".equals(schema) ? null : mock(MetadataField.class);
+                String field = invocation.getArgument(1);
+                return field.startsWith("person.") ? null : mock(MetadataField.class);
             });
 
-        RelationshipTypeConfiguration resolved = service.getByKey(context, "authority:dc.contributor.author");
+        RelationshipTypeConfiguration resolved = service.getRelationshipConfig(context, relationship);
 
         assertTrue(resolved.getLeftMetadataGenerators().isEmpty());
         assertTrue(resolved.isLeftNameVariantsAllowed());
@@ -698,7 +913,7 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
             RelationshipTypeConfiguration springConfiguration =
                 springContext.getBean("testPublicationAuthorRelationship", RelationshipTypeConfiguration.class);
 
-            relationship.setRelationshipConfigKey("authority:ds11rel.contributor.author");
+            relationship.setRelationshipConfigKey("authority:ds-rel-test.contributor.author");
             setConfigurations(springConfiguration);
             registerMetadataFields();
 

@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -54,6 +55,14 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
     @Autowired(required = false)
     private List<RelationshipTypeConfiguration> configurations = new ArrayList<>();
 
+    private record PrimaryMetadataMapping(
+        String field,
+        String configurationId,
+        String side,
+        Set<String> entityTypes
+    ) {
+    }
+
     /**
      * Validates all explicitly configured relationship definitions at startup.
      *
@@ -63,6 +72,7 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
     @PostConstruct
     public void validateConfigurations() {
         Set<String> ids = new HashSet<>();
+        List<PrimaryMetadataMapping> mappings = new ArrayList<>();
 
         for (RelationshipTypeConfiguration configuration : configurations) {
             // Reject null relationship configurations.
@@ -83,7 +93,39 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
 
             // Validate endpoint entity types, metadata fields, and generator mappings.
             validateConfiguration(configuration);
+
+            // Reject primary metadata mappings with overlapping endpoint entity types.
+            configuration.getLeftPrimaryMetadataField().ifPresent(field -> validatePrimaryMapping(
+                mappings, new PrimaryMetadataMapping(field, id, "left", configuration.getLeftEntityTypes())));
+
+            configuration.getRightPrimaryMetadataField().ifPresent(field -> validatePrimaryMapping(
+                mappings, new PrimaryMetadataMapping(field, id, "right", configuration.getRightEntityTypes())));
         }
+    }
+
+    /**
+     * Rejects primary metadata mappings that share a field and at least one owning entity type.
+     * The check applies across configurations and across relationship endpoints.
+     */
+    private void validatePrimaryMapping(List<PrimaryMetadataMapping> mappings, PrimaryMetadataMapping candidate) {
+        for (PrimaryMetadataMapping existing : mappings) {
+            if (!existing.field().equals(candidate.field())) {
+                continue;
+            }
+
+            Set<String> overlappingTypes = new HashSet<>(existing.entityTypes());
+            overlappingTypes.retainAll(candidate.entityTypes());
+
+            if (!overlappingTypes.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "Ambiguous primary metadata field " + candidate.field()
+                        + " between relationship configurations " + existing.configurationId()
+                        + " (" + existing.side() + ") and " + candidate.configurationId()
+                        + " (" + candidate.side() + ") for entity types " + overlappingTypes);
+            }
+        }
+
+        mappings.add(candidate);
     }
 
     /**
@@ -213,7 +255,7 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
             return configuration;
         }
 
-        // Create a filtered copy
+        // Preserve the relationship configuration while excluding unregistered additional metadata fields.
         RelationshipTypeConfiguration filtered = new RelationshipTypeConfiguration();
         filtered.setId(configuration.getId());
         filtered.setLeftEntityTypes(configuration.getLeftEntityTypes());
@@ -279,26 +321,32 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
      * @throws SQLException if an error occurs while accessing the metadata registry
      */
     private boolean metadataFieldExists(Context context, String field) throws SQLException {
-        String[] parts = field.split("\\.", -1);
-        String qualifier = parts.length == 3 ? parts[2] : null;
-
-        return metadataFieldService.findByElement(context, parts[0], parts[1], qualifier) != null;
+        return metadataFieldService.findByString(context, field, '.') != null;
     }
 
     @Override
     public RelationshipTypeConfiguration findForMetadataValue(Context context, MetadataValue value)
         throws SQLException {
+
         String field = fieldName(value);
+        String ownerEntityType = itemService.getEntityTypeLabel((Item) value.getDSpaceObject());
+
         RelationshipTypeConfiguration match = null;
+
         for (RelationshipTypeConfiguration candidate : configurations) {
-            if (candidate.mapsField(field)) {
+            if (candidate.mapsField(field, ownerEntityType)) {
                 if (match != null) {
-                    throw new IllegalArgumentException("Ambiguous relationship configuration for field " + field);
+                    throw new IllegalArgumentException(
+                        "Ambiguous relationship configuration for field " + field + " and entity type " +
+                            ownerEntityType);
                 }
                 match = candidate;
             }
         }
 
+        // Use the explicit mapping when it applies to this owner. Otherwise, retain the legacy linked-entity
+        // authority fallback, even if a more specific Spring mapping uses the same authority:* key. Resolution
+        // of persisted Relationships must also consider their endpoint types (see resolveConfiguration below).
         RelationshipTypeConfiguration configuration = match != null ? match : fromLinkedEntityAuthority(field);
 
         // Validate metadata fields against the registry before returning an explicit or authority-derived
@@ -310,8 +358,25 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
         return configuration;
     }
 
-    @Override
-    public RelationshipTypeConfiguration getByKey(Context context, String key) throws SQLException {
+    /**
+     * Resolves a configuration for a persisted Relationship or a proposed pair of endpoints.
+     *
+     * An explicit Spring configuration takes precedence when its entity-type constraints fit the endpoints.
+     * For authority:* keys, a different owner entity type can still use the linked-entity authority fallback
+     * under the same persisted key. Resolving by key AND endpoints prevents that fallback from later being
+     * interpreted as the unrelated explicit Spring definition.
+     *
+     * @param context  current DSpace context
+     * @param key      relationship configuration key
+     * @param left     left endpoint, or null when endpoint types are not available
+     * @param right    right endpoint, or null when endpoint types are not available
+     * @param validate whether to validate fields against the metadata registry
+     * @return the applicable relationship configuration
+     * @throws IllegalArgumentException if the configuration key is missing or not resolvable
+     * @throws SQLException if an error occurs while accessing the metadata registry
+     */
+    private RelationshipTypeConfiguration resolveConfiguration(Context context, String key, Item left, Item right,
+                                                              boolean validate) throws SQLException {
         if (key == null || key.isBlank()) {
             throw new IllegalArgumentException("Missing relationship configuration key");
         }
@@ -324,15 +389,48 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
                 match = candidate;
             }
         }
-        if (match == null && key.startsWith(AUTHORITY_PREFIX)) {
-            match = fromLinkedEntityAuthority(key.substring(AUTHORITY_PREFIX.length()));
+
+        if (key.startsWith(AUTHORITY_PREFIX)
+            && (match == null || !matchesEndpointTypes(match, left, right))) {
+            RelationshipTypeConfiguration fallback =
+                fromLinkedEntityAuthority(key.substring(AUTHORITY_PREFIX.length()));
+            if (fallback != null && matchesEndpointTypes(fallback, left, right)) {
+                match = fallback;
+            } else if (match != null) {
+                throw new IllegalArgumentException(
+                    "Relationship configuration " + key + " does not support the relationship endpoints");
+            }
         }
         if (match == null) {
             throw new IllegalArgumentException("Unknown relationship configuration " + key);
         }
 
-        // Validate metadata fields against the registry before returning the resolved configuration.
-        return validateMetadataFields(context, match);
+        // Only normal resolution checks the registry. Primary/additional classification remains lightweight.
+        return validate ? validateMetadataFields(context, match) : match;
+    }
+
+    /**
+     * Returns whether the configured entity types permit the supplied endpoints.
+     * Missing endpoints or unknown entity types do not disambiguate a key; validation of concrete endpoints
+     * is still performed separately by validate().
+     */
+    private boolean matchesEndpointTypes(RelationshipTypeConfiguration configuration, Item left, Item right) {
+        if (left == null || right == null) {
+            return true;
+        }
+        String leftType = itemService.getEntityTypeLabel(left);
+        String rightType = itemService.getEntityTypeLabel(right);
+        return (leftType == null || configuration.getLeftEntityTypes().isEmpty()
+                || configuration.getLeftEntityTypes().contains(leftType))
+            && (rightType == null || configuration.getRightEntityTypes().isEmpty()
+                || configuration.getRightEntityTypes().contains(rightType));
+    }
+
+    @Override
+    public RelationshipTypeConfiguration getRelationshipConfig(Context context, Relationship relationship)
+        throws SQLException {
+        return resolveConfiguration(context, relationship.getRelationshipConfigKey(),
+                                    relationship.getLeftItem(), relationship.getRightItem(), true);
     }
 
     /**
@@ -384,9 +482,36 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
     }
 
     @Override
+    public void validateForCreation(Context context, RelationshipTypeConfiguration configuration, Item left, Item right,
+                                    boolean allowUnarchivedItems) throws SQLException {
+        if (configuration == null || configuration.getId() == null) {
+            throw new IllegalArgumentException("A registered relationship configuration is required for creation");
+        }
+
+        // Creation may receive a configuration resolved earlier from a MetadataValue, but the persisted key
+        // must resolve to the same endpoint and primary-field semantics. This is particularly important for
+        // authority:* keys, where an explicit bean can override a legacy authority-derived configuration.
+        RelationshipTypeConfiguration registered = resolveConfiguration(context, configuration.getId(),
+                                                                       left, right, true);
+        if (!configuration.getLeftEntityTypes().equals(registered.getLeftEntityTypes())
+            || !configuration.getRightEntityTypes().equals(registered.getRightEntityTypes())
+            || !Objects.equals(configuration.getLeftPrimaryMetadataField(),
+                               registered.getLeftPrimaryMetadataField())
+            || !Objects.equals(configuration.getRightPrimaryMetadataField(),
+                               registered.getRightPrimaryMetadataField())) {
+            throw new IllegalArgumentException(
+                "Relationship configuration " + configuration.getId()
+                    + " does not match the registered configuration for its persisted key");
+        }
+
+        // Use the registered definition for endpoint validation, not an arbitrary caller-provided object.
+        validate(context, registered, left, right, allowUnarchivedItems);
+    }
+
+    @Override
     public Optional<String> getPrimaryMetadataField(Context context, Relationship relationship, Item endpoint)
         throws SQLException {
-        RelationshipTypeConfiguration configuration = getByKey(context, relationship.getRelationshipConfigKey());
+        RelationshipTypeConfiguration configuration = getRelationshipConfig(context, relationship);
         return isLeftEndpoint(relationship, endpoint)
             ? configuration.getLeftPrimaryMetadataField()
             : configuration.getRightPrimaryMetadataField();
@@ -395,22 +520,41 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
     @Override
     public boolean isPrimaryMetadata(Context context, Relationship relationship, MetadataValue metadataValue)
         throws SQLException {
-        return getPrimaryMetadataField(context, relationship, (Item) metadataValue.getDSpaceObject())
-            .filter(fieldName(metadataValue)::equals)
-            .isPresent();
+
+        RelationshipTypeConfiguration configuration =
+            resolveConfiguration(context, relationship.getRelationshipConfigKey(),
+                                 relationship.getLeftItem(), relationship.getRightItem(), false);
+
+        Item endpoint = (Item) metadataValue.getDSpaceObject();
+
+        Optional<String> primaryField = isLeftEndpoint(relationship, endpoint)
+            ? configuration.getLeftPrimaryMetadataField()
+            : configuration.getRightPrimaryMetadataField();
+
+        return primaryField.filter(fieldName(metadataValue)::equals).isPresent();
     }
 
     @Override
     public boolean isAdditionalMetadata(Context context, Relationship relationship, MetadataValue metadataValue)
         throws SQLException {
-        return getAdditionalMetadataFields(context, relationship, (Item) metadataValue.getDSpaceObject())
-            .contains(fieldName(metadataValue));
+
+        RelationshipTypeConfiguration configuration =
+            resolveConfiguration(context, relationship.getRelationshipConfigKey(),
+                                 relationship.getLeftItem(), relationship.getRightItem(), false);
+
+        Item endpoint = (Item) metadataValue.getDSpaceObject();
+
+        Set<String> additionalFields = isLeftEndpoint(relationship, endpoint)
+            ? configuration.getLeftAdditionalMetadataFields()
+            : configuration.getRightAdditionalMetadataFields();
+
+        return additionalFields.contains(fieldName(metadataValue));
     }
 
     @Override
     public Set<String> getAdditionalMetadataFields(Context context, Relationship relationship, Item endpoint)
         throws SQLException {
-        RelationshipTypeConfiguration configuration = getByKey(context, relationship.getRelationshipConfigKey());
+        RelationshipTypeConfiguration configuration = getRelationshipConfig(context, relationship);
         return isLeftEndpoint(relationship, endpoint)
             ? configuration.getLeftAdditionalMetadataFields()
             : configuration.getRightAdditionalMetadataFields();
@@ -422,7 +566,7 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
                                                                               String metadataField)
         throws SQLException {
 
-        RelationshipTypeConfiguration configuration = getByKey(context, relationship.getRelationshipConfigKey());
+        RelationshipTypeConfiguration configuration = getRelationshipConfig(context, relationship);
 
         Map<String, ItemAuthorityExtraMetadataGenerator> generators =
             isLeftEndpoint(relationship, endpoint)
@@ -468,7 +612,7 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
     @Override
     public boolean isNameVariantAllowed(Context context, Relationship relationship, Item endpoint)
         throws SQLException {
-        RelationshipTypeConfiguration configuration = getByKey(context, relationship.getRelationshipConfigKey());
+        RelationshipTypeConfiguration configuration = getRelationshipConfig(context, relationship);
         return isLeftEndpoint(relationship, endpoint)
             ? configuration.isLeftNameVariantsAllowed()
             : configuration.isRightNameVariantsAllowed();
