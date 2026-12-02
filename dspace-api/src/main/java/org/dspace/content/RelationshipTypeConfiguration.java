@@ -14,13 +14,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-import org.dspace.content.authority.ItemAuthorityExtraMetadataGenerator;
+import org.dspace.content.enhancer.generator.RelationshipMetadataGenerator;
 
 /**
  * Spring-configurable definition of a relationship between two Item entity types.
  *
- * Defines the primary metadata field on each endpoint and the generators
- * responsible for additional metadata associated with the relationship.
+ * Defines the primary metadata field on each endpoint, whether name variants are
+ * allowed for that field, and the generators responsible for additional metadata
+ * associated with the relationship.
  * The configuration is identified by a stable key persisted on the Relationship.
  *
  * @author Ben Bosman (ben . bosman at atmire.com)
@@ -34,8 +35,11 @@ public class RelationshipTypeConfiguration {
     private Set<String> leftEntityTypes = new HashSet<>();
     private Set<String> rightEntityTypes = new HashSet<>();
 
-    private Map<String, ItemAuthorityExtraMetadataGenerator> leftMetadataGenerators = new HashMap<>();
-    private Map<String, ItemAuthorityExtraMetadataGenerator> rightMetadataGenerators = new HashMap<>();
+    private Map<String, RelationshipMetadataGenerator> leftMetadataGenerators = new HashMap<>();
+    private Map<String, RelationshipMetadataGenerator> rightMetadataGenerators = new HashMap<>();
+
+    private boolean leftNameVariantsAllowed = false;
+    private boolean rightNameVariantsAllowed = false;
 
     public String getId() {
         return id;
@@ -113,11 +117,11 @@ public class RelationshipTypeConfiguration {
             && (rightEntityTypes.isEmpty() || rightEntityTypes.contains(ownerEntityType)));
     }
 
-    public Map<String, ItemAuthorityExtraMetadataGenerator> getLeftMetadataGenerators() {
+    public Map<String, RelationshipMetadataGenerator> getLeftMetadataGenerators() {
         return Map.copyOf(leftMetadataGenerators);
     }
 
-    public void setLeftMetadataGenerators(Map<String, ItemAuthorityExtraMetadataGenerator> leftMetadataGenerators) {
+    public void setLeftMetadataGenerators(Map<String, RelationshipMetadataGenerator> leftMetadataGenerators) {
         if (leftMetadataGenerators.values().stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Metadata generators cannot be null on the left endpoint");
         }
@@ -125,11 +129,11 @@ public class RelationshipTypeConfiguration {
         this.leftMetadataGenerators = new HashMap<>(leftMetadataGenerators);
     }
 
-    public Map<String, ItemAuthorityExtraMetadataGenerator> getRightMetadataGenerators() {
+    public Map<String, RelationshipMetadataGenerator> getRightMetadataGenerators() {
         return Map.copyOf(rightMetadataGenerators);
     }
 
-    public void setRightMetadataGenerators(Map<String, ItemAuthorityExtraMetadataGenerator> rightMetadataGenerators) {
+    public void setRightMetadataGenerators(Map<String, RelationshipMetadataGenerator> rightMetadataGenerators) {
         if (rightMetadataGenerators.values().stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Metadata generators cannot be null on the right endpoint");
         }
@@ -143,5 +147,21 @@ public class RelationshipTypeConfiguration {
 
     public Set<String> getRightAdditionalMetadataFields() {
         return Set.copyOf(rightMetadataGenerators.keySet());
+    }
+
+    public boolean isLeftNameVariantsAllowed() {
+        return leftNameVariantsAllowed;
+    }
+
+    public void setLeftNameVariantsAllowed(boolean leftNameVariantsAllowed) {
+        this.leftNameVariantsAllowed = leftNameVariantsAllowed;
+    }
+
+    public boolean isRightNameVariantsAllowed() {
+        return rightNameVariantsAllowed;
+    }
+
+    public void setRightNameVariantsAllowed(boolean rightNameVariantsAllowed) {
+        this.rightNameVariantsAllowed = rightNameVariantsAllowed;
     }
 }
