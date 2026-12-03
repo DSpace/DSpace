@@ -107,70 +107,70 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
 
         context.restoreAuthSystemState();
 
-        getClient().perform(get("/api/discover/search/objects")
+        getClient().perform(get("/api/discover/searchresults/search/objects")
             .param("scope", col1.getID().toString())
             .param("sort", "dc.date.accessioned, ASC")
             .param("query", "language:(uk)"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.type", is("discover")))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$.type", is("searchresult")))
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.matchOnItemName("item", "items", item2.getName()))))
-            .andExpect(jsonPath("$._embedded.searchResult.page", is(
+            .andExpect(jsonPath("$.page", is(
                 PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 1))))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.match("core", "item", "items"))));
 
-        getClient().perform(get("/api/discover/search/objects")
+        getClient().perform(get("/api/discover/searchresults/search/objects")
             .param("scope", col1.getID().toString())
             .param("sort", "dc.date.accessioned, ASC")
             .param("query", "language_keyword:\"it\""))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.type", is("discover")))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$.type", is("searchresult")))
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.matchOnItemName("item", "items", item1.getName()))))
-            .andExpect(jsonPath("$._embedded.searchResult.page", is(
+            .andExpect(jsonPath("$.page", is(
                 PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 1))))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.match("core", "item", "items"))));
 
-        getClient().perform(get("/api/discover/search/objects")
+        getClient().perform(get("/api/discover/searchresults/search/objects")
             .param("scope", col1.getID().toString())
             .param("sort", "dc.date.accessioned, ASC")
             .param("query", "Italiano"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.type", is("discover")))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$.type", is("searchresult")))
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.matchOnItemName("item", "items", item1.getName()))))
-            .andExpect(jsonPath("$._embedded.searchResult.page", is(
+            .andExpect(jsonPath("$.page", is(
                 PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 1))))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.match("core", "item", "items"))));
 
-        getClient().perform(get("/api/discover/search/objects")
+        getClient().perform(get("/api/discover/searchresults/search/objects")
             .param("scope", col1.getID().toString())
             .param("sort", "dc.date.accessioned, ASC")
             .param("query", "Український"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.type", is("discover")))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$.type", is("searchresult")))
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.matchOnItemName("item", "items", item2.getName()))))
-            .andExpect(jsonPath("$._embedded.searchResult.page", is(
+            .andExpect(jsonPath("$.page", is(
                 PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 1))))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.match("core", "item", "items"))));
 
-        getClient().perform(get("/api/discover/search/objects")
+        getClient().perform(get("/api/discover/searchresults/search/objects")
             .param("scope", col1.getID().toString())
             .param("sort", "dc.date.accessioned, ASC")
             .param("f.language", "Italiano,equals")
             .header("Accept-Language", Locale.ITALIAN.getLanguage()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.type", is("discover")))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$.type", is("searchresult")))
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.matchOnItemName("item", "items", item1.getName()))))
-            .andExpect(jsonPath("$._embedded.searchResult.page", is(
+            .andExpect(jsonPath("$.page", is(
                 PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 1))))
-            .andExpect(jsonPath("$._embedded.searchResult._embedded.objects", Matchers.hasItem(
+            .andExpect(jsonPath("$._embedded.objects", Matchers.hasItem(
                 SearchResultMatcher.match("core", "item", "items"))));
 
     }
@@ -216,25 +216,27 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
 
         getClient().perform(get("/api/discover/facets/language")
             .param("scope", col1.getID().toString())
+            .param("embed", "values")
             .header("Accept-Language", "uk"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.type", is("discover")))
+            .andExpect(jsonPath("$.type", is("facet")))
             .andExpect(jsonPath("$.name", is("language")))
             .andExpect(jsonPath("$.facetType", is("text")))
             .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/language")))
-            .andExpect(jsonPath("$._embedded.values", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.values._embedded.values", containsInAnyOrder(
                 FacetValueMatcher.entryLanguage("Iталiйська"),
                 FacetValueMatcher.entryLanguage("Український"))));
 
         getClient().perform(get("/api/discover/facets/language")
             .param("scope", col1.getID().toString())
+            .param("embed", "values")
             .header("Accept-Language", Locale.ITALIAN.getLanguage()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.type", is("discover")))
+            .andExpect(jsonPath("$.type", is("facet")))
             .andExpect(jsonPath("$.name", is("language")))
             .andExpect(jsonPath("$.facetType", is("text")))
             .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/language")))
-            .andExpect(jsonPath("$._embedded.values", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.values._embedded.values", containsInAnyOrder(
                 FacetValueMatcher.entryLanguage("Italiano"),
                 FacetValueMatcher.entryLanguage("Ucraino"))));
     }
@@ -281,12 +283,13 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
         getClient().perform(get("/api/discover/facets/language")
             .header("Accept-Language", Locale.ITALIAN.getLanguage())
             .param("scope", col1.getID().toString())
-            .param("prefix", "ucra"))
-            .andExpect(jsonPath("$.type", is("discover")))
+            .param("prefix", "ucra")
+            .param("embed", "values"))
+            .andExpect(jsonPath("$.type", is("facet")))
             .andExpect(jsonPath("$.name", is("language")))
             .andExpect(jsonPath("$.facetType", is("text")))
             .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/language")))
-            .andExpect(jsonPath("$._embedded.values", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.values._embedded.values", containsInAnyOrder(
                 FacetValueMatcher.entryLanguage("Ucraino"))));
 
     }
@@ -327,7 +330,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                         .header("Accept-Language", Locale.ITALIAN.getLanguage())
                        .param("configuration", "multilanguage-types")
                        .param("prefix", "matem"))
-                       .andExpect(jsonPath("$.type", is("discover")))
+                       .andExpect(jsonPath("$.type", is("facet")))
                        .andExpect(jsonPath("$.name", is("types")))
                        .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
 
@@ -336,7 +339,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                         .header("Accept-Language", "uk")
                        .param("configuration", "multilanguage-types")
                        .param("prefix", "мат"))
-                       .andExpect(jsonPath("$.type", is("discover")))
+                       .andExpect(jsonPath("$.type", is("facet")))
                        .andExpect(jsonPath("$.name", is("types")))
                        .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
         } finally {
@@ -380,7 +383,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", Locale.ITALIAN.getLanguage())
                 .param("scope", col1.getID().toString())
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
 
@@ -388,7 +391,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", "uk")
                 .param("scope", col1.getID().toString())
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
         } finally {
@@ -432,7 +435,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", Locale.ITALIAN.getLanguage())
                 .param("configuration", "multilanguage-types")
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
 
@@ -441,7 +444,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", "uk")
                 .param("configuration", "multilanguage-types")
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
         } finally {
@@ -485,7 +488,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", Locale.ITALIAN.getLanguage())
                 .param("configuration", "multilanguage-types")
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
 
@@ -494,7 +497,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", "uk")
                 .param("configuration", "multilanguage-types")
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
         } finally {
@@ -538,7 +541,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", Locale.ITALIAN.getLanguage())
                 .param("scope", col1.getID().toString())
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
 
@@ -546,7 +549,7 @@ public class DiscoveryRestControllerMultiLanguageIT extends AbstractControllerIn
                 .header("Accept-Language", "uk")
                 .param("scope", col1.getID().toString())
                 .param("prefix", "research"))
-                .andExpect(jsonPath("$.type", is("discover")))
+                .andExpect(jsonPath("$.type", is("facet")))
                 .andExpect(jsonPath("$.name", is("types")))
                 .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets/types")));
         } finally {

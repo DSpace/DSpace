@@ -6124,7 +6124,7 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
                 .andExpect(jsonPath("$.errors", hasSize(1)));
 
             getClient(getAuthToken(author.getEmail(), password))
-                .perform(get("/api/discover/search/objects")
+                .perform(get("/api/discover/searchresults/search/objects")
                              .param("configuration", "otherWorkspace"))
                 .andExpect(status().isOk());
 
@@ -6277,13 +6277,13 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
             // Submitter2 (another submitter) should be able to discover the item
             String tokenSubmitter2 = getAuthToken(submitter2.getEmail(), password);
             getClient(tokenSubmitter2)
-                .perform(get("/api/discover/search/objects")
+                .perform(get("/api/discover/searchresults/search/objects")
                              .param("configuration", "otherWorkspace")
                              .param("projection", "preventMetadataSecurity")
                              .param("embed", "metrics"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(1)))
-                .andExpect(jsonPath("$._embedded.searchResult._embedded.objects[0]._embedded.indexableObject.id",
+                .andExpect(jsonPath("$.page.totalElements", is(1)))
+                .andExpect(jsonPath("$._embedded.objects[0]._embedded.indexableObject.id",
                                     is(workspaceItemId)));
 
         } finally {
@@ -6334,11 +6334,11 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
             // Submitter2 (another submitter) should NOT be able to discover the item
             String tokenSubmitter2 = getAuthToken(submitter2.getEmail(), password);
             getClient(tokenSubmitter2)
-                .perform(get("/api/discover/search/objects")
+                .perform(get("/api/discover/searchresults/search/objects")
                              .param("configuration", "otherWorkspace")
                              .param("query", workspaceItem.getID().toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(0)));
+                .andExpect(jsonPath("$.page.totalElements", is(0)));
 
         } finally {
             WorkspaceItemBuilder.deleteWorkspaceItem(idRef.get());

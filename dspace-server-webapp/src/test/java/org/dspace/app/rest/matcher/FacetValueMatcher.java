@@ -118,7 +118,7 @@ public class FacetValueMatcher {
             hasJsonPath("$.label", is(label)),
             hasJsonPath("$.type", is("discover")),
             hasJsonPath("$.uniqueType", is("discover.discover")),
-            hasJsonPath("$._links.search.href", containsString("api/discover/search/objects")),
+            hasJsonPath("$._links.search.href", containsString("api/discover/searchresults/search/objects")),
             hasJsonPath("$._links.search.href", containsString("f.language="))
         );
     }
