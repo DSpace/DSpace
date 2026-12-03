@@ -327,6 +327,56 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
     }
 
     /**
+     * Test that a READ policy on a group containing Anonymous (directly or
+     * indirectly) is treated like a policy on Anonymous for the anonymous
+     * access status calculation.
+     * @throws java.lang.Exception passed through.
+     */
+    @Test
+    public void testAnonymousStatusWithPolicyOnParentOfAnonymousGroup() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Bundle bundle = bundleService.create(context, itemWithEmbargo, Constants.CONTENT_BUNDLE_NAME);
+        Bitstream bitstream = bitstreamService.create(context, bundle,
+                new ByteArrayInputStream("1".getBytes(StandardCharsets.UTF_8)));
+        bitstream.setName(context, "primary");
+        bundle.setPrimaryBitstreamID(bitstream);
+        Group anonymous = groupService.findByName(context, Group.ANONYMOUS);
+        // publicReaders contains Anonymous; nestedReaders contains publicReaders
+        Group publicReaders = groupService.create(context);
+        groupService.setName(publicReaders, "Public readers");
+        groupService.addMember(context, publicReaders, anonymous);
+        Group nestedReaders = groupService.create(context);
+        groupService.setName(nestedReaders, "Nested public readers");
+        groupService.addMember(context, nestedReaders, publicReaders);
+        groupService.update(context, publicReaders);
+        groupService.update(context, nestedReaders);
+        authorizeService.removeAllPolicies(context, bitstream);
+
+        // Open access through the direct parent group
+        ResourcePolicy policy = resourcePolicyService.create(context, null, publicReaders);
+        policy.setAction(Constants.READ);
+        authorizeService.addPolicies(context, new ArrayList<>(List.of(policy)), bitstream);
+        context.restoreAuthSystemState();
+        AccessStatus accessStatus = helper.getAccessStatusFromItem(context,
+                itemWithEmbargo, threshold, DefaultAccessStatusHelper.STATUS_FOR_ANONYMOUS);
+        assertThat("parent group status", accessStatus.getStatus(), equalTo(DefaultAccessStatusHelper.OPEN_ACCESS));
+
+        // Embargo through the indirect (nested) parent group keeps its start date
+        context.turnOffAuthorisationSystem();
+        authorizeService.removeAllPolicies(context, bitstream);
+        ResourcePolicy embargo = resourcePolicyService.create(context, null, nestedReaders);
+        embargo.setAction(Constants.READ);
+        LocalDate startDate = LocalDate.of(9999, 12, 31);
+        embargo.setStartDate(startDate);
+        authorizeService.addPolicies(context, new ArrayList<>(List.of(embargo)), bitstream);
+        context.restoreAuthSystemState();
+        accessStatus = helper.getAccessStatusFromItem(context,
+                itemWithEmbargo, threshold, DefaultAccessStatusHelper.STATUS_FOR_ANONYMOUS);
+        assertThat("nested group status", accessStatus.getStatus(), equalTo(DefaultAccessStatusHelper.EMBARGO));
+        assertThat("nested group date", accessStatus.getAvailabilityDate(), equalTo(startDate));
+    }
+
+    /**
      * Test for an item with an anonymous date restriction
      * @throws java.lang.Exception passed through.
      */
