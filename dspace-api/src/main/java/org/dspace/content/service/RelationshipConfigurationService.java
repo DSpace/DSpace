@@ -8,6 +8,7 @@
 package org.dspace.content.service;
 
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -57,6 +58,24 @@ public interface RelationshipConfigurationService {
      * @throws SQLException                       if an error occurs while accessing the metadata registry
      */
     RelationshipTypeConfiguration getRelationshipConfig(Context context, Relationship relationship) throws SQLException;
+
+    /**
+     * Resolves and validates the configuration applicable to the supplied
+     * relationship for reuse within a single operation.
+     *
+     * The returned object provides access to the relationship's primary metadata
+     * classification and validated metadata generators without repeatedly
+     * resolving or validating the configuration.
+     *
+     * @param context      current DSpace context
+     * @param relationship relationship whose configuration should be resolved
+     * @return the resolved relationship configuration
+     * @throws IllegalArgumentException           if the relationship configuration cannot be resolved
+     * @throws RelationshipConfigurationException if a configured primary metadata field does not exist
+     * @throws SQLException                       if an error occurs while accessing the metadata registry
+     */
+    ResolvedRelationshipConfiguration resolveRelationshipConfiguration(Context context, Relationship relationship)
+        throws SQLException;
 
     /**
      * Validates that the supplied Items can be used as the left and right endpoints of a relationship using the given
@@ -218,4 +237,35 @@ public interface RelationshipConfigurationService {
     Optional<RelationshipMetadataGenerator> getMetadataGenerator(Context context, Relationship relationship,
                                                                  Item endpoint, String metadataField)
         throws SQLException;
+
+    /**
+     * Provides access to the validated configuration of a specific relationship.
+     *
+     * Instances are intended for reuse within a single operation and should not
+     * be retained across operations.
+     */
+    interface ResolvedRelationshipConfiguration {
+
+        /**
+         * Checks whether the supplied metadata value belongs to the primary
+         * metadata field configured for its relationship endpoint.
+         *
+         * @param metadataValue the metadata value to classify
+         * @return true if the metadata value belongs to the primary field
+         * @throws IllegalArgumentException if the metadata value does not belong
+         *                                  to the resolved relationship or its endpoints
+         */
+        boolean isPrimaryMetadata(MetadataValue metadataValue);
+
+        /**
+         * Returns the validated metadata generators for the specified endpoint.
+         * Generators referencing unregistered target or source metadata fields
+         * are excluded.
+         *
+         * @param endpoint the relationship endpoint
+         * @return the configured and validated metadata generators
+         * @throws IllegalArgumentException if the Item is not a relationship endpoint
+         */
+        Map<String, RelationshipMetadataGenerator> getMetadataGenerators(Item endpoint);
+    }
 }

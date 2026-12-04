@@ -13,8 +13,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -37,6 +35,7 @@ import org.dspace.content.security.service.MetadataSecurityService;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.MetadataValueService;
 import org.dspace.content.service.RelationshipConfigurationService;
+import org.dspace.content.service.RelationshipConfigurationService.ResolvedRelationshipConfiguration;
 import org.dspace.core.Context;
 import org.dspace.core.exception.SQLRuntimeException;
 import org.slf4j.Logger;
@@ -117,35 +116,83 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
      * @throws AuthorizeException if a derived value cannot be removed due to missing permissions
      */
     private boolean enhanceRelationshipAdditionals(Context context, Item item, boolean deepMode)
-            throws SQLException, AuthorizeException {
-        Map<AdditionalKey, List<MetadataValue>> current = getCurrentRelationshipAdditionals(context, item);
-        DesiredState desired = getDesiredRelationshipAdditionals(context, item);
+        throws SQLException, AuthorizeException {
+
+        // Reuse validated relationship configurations during the current enhancement operation.
+        Map<Integer, ResolvedRelationshipConfiguration> configurationCache = new HashMap<>();
+
+        Map<AdditionalKey, List<MetadataValue>> current =
+            getCurrentRelationshipAdditionals(context, item, configurationCache);
+
+        DesiredState desired =
+            getDesiredRelationshipAdditionals(context, item, configurationCache);
+
         return reconcileRelationshipAdditionals(context, item, current, desired, deepMode);
+    }
+
+    /**
+     * Resolves and validates a relationship configuration once during the current
+     * enhancement operation.
+     *
+     * @param context            the DSpace context
+     * @param relationship       the relationship whose configuration is resolved
+     * @param configurationCache validated configurations indexed by relationship ID
+     * @return the validated relationship configuration
+     * @throws SQLException if the configuration cannot be resolved
+     */
+    private ResolvedRelationshipConfiguration getValidatedConfiguration(
+        Context context, Relationship relationship,
+        Map<Integer, ResolvedRelationshipConfiguration> configurationCache) throws SQLException {
+
+        ResolvedRelationshipConfiguration configuration =
+            configurationCache.get(relationship.getID());
+
+        if (configuration == null) {
+            configuration =
+                relationshipConfigurationService.resolveRelationshipConfiguration(context, relationship);
+
+            configurationCache.put(relationship.getID(), configuration);
+        }
+
+        return configuration;
     }
 
     /**
      * Build the desired state of the relationship additionals, keyed by relationship and target field.
      *
-     * @param context the DSpace context
-     * @param item    the item being enhanced
+     * @param context            the DSpace context
+     * @param item               the item being enhanced
+     * @param configurationCache validated configurations indexed by relationship ID
      * @return the desired derived values together with the relationships that produce them
      * @throws SQLException if the relationship configuration or the related metadata cannot be read
      */
-    private DesiredState getDesiredRelationshipAdditionals(Context context, Item item) throws SQLException {
+    private DesiredState getDesiredRelationshipAdditionals(
+        Context context, Item item, Map<Integer, ResolvedRelationshipConfiguration> configurationCache)
+        throws SQLException {
         Map<AdditionalKey, List<MetadataValueDTO>> values = new LinkedHashMap<>();
         Map<Integer, Relationship> relationships = new LinkedHashMap<>();
         Map<UUID, Boolean> visibilityCache = new HashMap<>();
 
         for (MetadataValue primary : new ArrayList<>(item.getMetadata())) {
             Relationship relationship = primary.getRelationship();
-            if (relationship == null || !isConfigurationBacked(relationship)
-                    || !relationshipConfigurationService.isPrimaryMetadata(context, relationship, primary)) {
+
+            if (relationship == null || !isConfigurationBacked(relationship)) {
                 continue;
             }
+
+            ResolvedRelationshipConfiguration configuration =
+                getValidatedConfiguration(context, relationship, configurationCache);
+
+            if (!configuration.isPrimaryMetadata(primary)) {
+                continue;
+            }
+
             Item owner = (Item) primary.getDSpaceObject();
-            Set<String> targetFields = relationshipConfigurationService
-                    .getAdditionalMetadataFields(context, relationship, owner);
-            if (targetFields.isEmpty()) {
+
+            Map<String, RelationshipMetadataGenerator> generators =
+                configuration.getMetadataGenerators(owner);
+
+            if (generators.isEmpty()) {
                 continue;
             }
 
@@ -164,16 +211,12 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
                 }
             }
 
-            for (String targetField : targetFields) {
-                Optional<RelationshipMetadataGenerator> generator = relationshipConfigurationService
-                        .getMetadataGenerator(context, relationship, owner, targetField);
-                if (generator.isEmpty()) {
-                    continue;
-                }
+            for (Map.Entry<String, RelationshipMetadataGenerator> entry : generators.entrySet()) {
+                String targetField = entry.getKey();
 
                 List<MetadataValueDTO> extracted = source == null
-                        ? List.of()
-                        : generator.get().extract(source);
+                    ? List.of()
+                    : entry.getValue().extract(source);
                 List<MetadataValueDTO> desiredValues = values.computeIfAbsent(
                         new AdditionalKey(relationship.getID(), targetField), key -> new ArrayList<>());
                 if (!extracted.isEmpty()) {
@@ -235,30 +278,43 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
      * Collect the relationship additionals currently stored on the item, keyed by relationship and
      * target field.
      *
-     * @param context the DSpace context
-     * @param item    the item being enhanced
+     * @param context            the DSpace context
+     * @param item               the item being enhanced
+     * @param configurationCache validated configurations indexed by relationship ID
      * @return the current derived values
      * @throws SQLException if the relationship configuration cannot be resolved
      */
-    private Map<AdditionalKey, List<MetadataValue>> getCurrentRelationshipAdditionals(Context context, Item item)
-            throws SQLException {
+    private Map<AdditionalKey, List<MetadataValue>> getCurrentRelationshipAdditionals(
+        Context context, Item item, Map<Integer, ResolvedRelationshipConfiguration> configurationCache)
+        throws SQLException {
+
         Map<AdditionalKey, List<MetadataValue>> current = new LinkedHashMap<>();
+
         for (MetadataValue value : new ArrayList<>(item.getMetadata())) {
             Relationship relationship = value.getRelationship();
-            if (relationship == null || !isConfigurationBacked(relationship)
-                    || relationshipConfigurationService.isPrimaryMetadata(context, relationship, value)) {
+
+            if (relationship == null || !isConfigurationBacked(relationship)) {
+                continue;
+            }
+
+            ResolvedRelationshipConfiguration configuration =
+                getValidatedConfiguration(context, relationship, configurationCache);
+
+            if (configuration.isPrimaryMetadata(value)) {
                 continue;
             }
 
             Item owner = (Item) value.getDSpaceObject();
             String targetField = fieldName(value);
-            if (!relationshipConfigurationService.getAdditionalMetadataFields(context, relationship, owner)
-                    .contains(targetField)) {
+
+            if (!configuration.getMetadataGenerators(owner).containsKey(targetField)) {
                 continue;
             }
+
             current.computeIfAbsent(new AdditionalKey(relationship.getID(), targetField),
-                    key -> new ArrayList<>()).add(value);
+                                    key -> new ArrayList<>()).add(value);
         }
+
         return current;
     }
 
