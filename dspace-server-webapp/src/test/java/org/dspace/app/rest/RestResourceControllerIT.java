@@ -73,6 +73,19 @@ public class RestResourceControllerIT extends AbstractControllerIntegrationTest 
                 .andExpect(status().isNotFound());
     }
 
+    /**
+     * An identifier with a slash, on a repository whose identifiers are integers (#13347).
+     * "audio/x-wav" is routed as identifier "audio" and sub-path "x-wav". A string is not a valid
+     * identifier for this repository, so the resource does not exist: 404, not 500.
+     */
+    @Test
+    public void stringIdentifierWithSlashOnIntegerRepository() throws Exception {
+        getClient().perform(get("/api/core/bitstreamformats/audio/x-wav"))
+                .andExpect(status().isNotFound());
+        getClient().perform(get("/api/core/bitstreamformats/audio/1"))
+                .andExpect(status().isNotFound());
+    }
+
     @Test
     public void selfLinkContainsRequestParametersWhenProvided() throws Exception {
         // When we call a search endpoint with additional parameters

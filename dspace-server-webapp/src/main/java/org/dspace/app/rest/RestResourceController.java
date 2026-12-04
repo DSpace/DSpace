@@ -217,18 +217,35 @@ public class RestResourceController implements InitializingBean {
     private <ID extends Serializable> HALResource<RestAddressableModel> findOneInternal(String apiCategory,
                                                                                            String model, ID id) {
         DSpaceRestRepository<RestAddressableModel, ID> repository = utils.getResourceRepository(apiCategory, model);
-        Optional<RestAddressableModel> modelObject = Optional.empty();
-        try {
-            modelObject = repository.findById(id);
-        } catch (ClassCastException | IllegalArgumentException | AopInvocationException e) {
-            // These exceptions may be thrown if the "id" param above is not valid for DSpaceRestRepository.findById()
-            // (e.g. passing an Integer param when a UUID is expected, or similar).
-            // We can safely ignore these exceptions as they simply mean the object was not found (see below).
-        }
+        Optional<RestAddressableModel> modelObject = findByIdOfAnyType(repository, id);
         if (!modelObject.isPresent()) {
             throw new ResourceNotFoundException(apiCategory + "." + model + " with id: " + id + " not found");
         }
         return converter.toResource(modelObject.get());
+    }
+
+    /**
+     * Find a resource by an identifier that may not be of the type the repository uses.
+     *
+     * The request mappings choose a handler by the shape of the identifier (digits, UUID or string), not by the
+     * type of the repository. So a string can reach a repository that uses Integer identifiers: for example
+     * "audio" in /api/core/bitstreamformats/audio/x-wav. The repository call then fails with one of the
+     * exceptions below. An identifier of the wrong type cannot name an existing object, so it is "not found".
+     *
+     * @param repository the repository to search
+     * @param id         the identifier from the request
+     * @return the resource, or empty if it does not exist or the identifier is not of the repository's type
+     */
+    private <ID extends Serializable> Optional<RestAddressableModel> findByIdOfAnyType(
+            DSpaceRestRepository<RestAddressableModel, ID> repository, ID id) {
+        try {
+            return repository.findById(id);
+        } catch (ClassCastException | IllegalArgumentException | AopInvocationException e) {
+            // These exceptions may be thrown if the "id" param above is not valid for DSpaceRestRepository.findById()
+            // (e.g. passing an Integer param when a UUID is expected, or similar).
+            // We can safely ignore these exceptions as they simply mean the object was not found.
+            return Optional.empty();
+        }
     }
 
     /**
@@ -909,7 +926,7 @@ public class RestResourceController implements InitializingBean {
                 throw new RuntimeException(e);
             }
         }
-        RestModel modelObject = repository.findById(uuid).orElse(null);
+        RestModel modelObject = findByIdOfAnyType(repository, uuid).orElse(null);
 
         if (modelObject == null) {
             throw new ResourceNotFoundException(apiCategory + "." + model + " with id: " + uuid + " not found");
