@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.lyncode.xoai.dataprovider.xml.xoai.Element;
 import com.lyncode.xoai.dataprovider.xml.xoai.Metadata;
@@ -82,6 +83,11 @@ public class ItemUtils {
             = ContentAuthorityServiceFactory.getInstance().getChoiceAuthorityService();
 
     /**
+     * Whether an unknown value of "oai.bitstream.url.type" has already been logged
+     */
+    private static final AtomicBoolean unknownUrlTypeLogged = new AtomicBoolean(false);
+
+    /**
      * Default constructor
      */
     private ItemUtils() {
@@ -143,8 +149,7 @@ public class ItemUtils {
                 Element bitstream = create("bitstream");
                 bitstreams.getElement().add(bitstream);
 
-                String baseUrl = configurationService.getProperty("oai.bitstream.baseUrl");
-                String url = baseUrl + "/bitstreams/" + bit.getID().toString() + "/download";
+                String url = getBitstreamUrl(bit);
 
                 String cks = bit.getChecksum();
                 String cka = bit.getChecksumAlgorithm();
@@ -176,6 +181,34 @@ public class ItemUtils {
         }
 
         return bundles;
+    }
+
+    /**
+     * Build the URL exposed in the "url" field of a bitstream in the XOAI metadata.
+     * <P>
+     * Depends on the "oai.bitstream.url.type" configuration property:
+     * <ul>
+     *     <li>"ui" (default): the User Interface download page,
+     *     {@code ${oai.bitstream.baseUrl}/bitstreams/<uuid>/download}</li>
+     *     <li>"rest": the REST API content endpoint, which streams the file directly,
+     *     {@code ${dspace.server.url}/api/core/bitstreams/<uuid>/content}</li>
+     * </ul>
+     * Trailing slashes in the base URL are ignored.
+     * @param bitstream the bitstream
+     * @return URL of the bitstream
+     */
+    public static String getBitstreamUrl(Bitstream bitstream) {
+        String type = StringUtils.trimToEmpty(configurationService.getProperty("oai.bitstream.url.type", "ui"));
+        if ("rest".equalsIgnoreCase(type)) {
+            String serverUrl = StringUtils.stripEnd(configurationService.getProperty("dspace.server.url"), "/");
+            return serverUrl + "/api/core/bitstreams/" + bitstream.getID().toString() + "/content";
+        }
+        // Log only once, this method is called for every bitstream during "oai import"
+        if (!"ui".equalsIgnoreCase(type) && unknownUrlTypeLogged.compareAndSet(false, true)) {
+            log.warn("Unknown value '{}' for oai.bitstream.url.type, expected 'ui' or 'rest'. Using 'ui'.", type);
+        }
+        String baseUrl = StringUtils.stripEnd(configurationService.getProperty("oai.bitstream.baseUrl"), "/");
+        return baseUrl + "/bitstreams/" + bitstream.getID().toString() + "/download";
     }
 
     /**
