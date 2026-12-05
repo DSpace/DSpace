@@ -30,7 +30,10 @@ import org.dspace.app.solrdatabaseresync.SolrDatabaseResyncCli;
 import org.dspace.app.util.DSpaceContextListener;
 import org.dspace.google.GoogleAsyncEventListener;
 import org.dspace.utils.servlet.DSpaceWebappServletFilter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.autoconfigure.endpoint.web.CorsEndpointProperties;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -76,6 +79,12 @@ public class WebApplication {
 
     @Autowired
     private ApplicationConfig configuration;
+
+    @Autowired
+    private ObjectProvider<CorsEndpointProperties> actuatorCorsPropertiesProvider;
+
+    @Value("${management.endpoints.web.base-path:/actuator}")
+    private String actuatorBasePath;
 
     @Autowired
     private GoogleAsyncEventListener googleAsyncEventListener;
@@ -171,22 +180,32 @@ public class WebApplication {
     }
 
     /**
-     * CORS configuration for the DSpace REST API (/api/ paths), IIIF and Signposting endpoints, based on configured
-     * allowed origins. Spring Security's CORS support looks up this bean by name, so CORS is also enforced for
-     * requests handled by Spring Security filters (e.g. login). Spring MVC uses the same configuration (see
-     * {@link #webMvcConfigurer()}).
+     * CORS configuration for the DSpace REST API (/api/ paths), IIIF, Signposting and actuator endpoints, based
+     * on configured allowed origins. Spring Security's CORS support looks up this bean by name, so CORS is also
+     * enforced for requests handled by Spring Security filters (e.g. login). Spring MVC uses the same
+     * configuration (see {@link #webMvcConfigurer()}).
+     * <p>
+     * The actuator endpoints are included because Spring Security's CORS filter answers every preflight request
+     * itself: a path which is missing here would get a preflight response without any CORS headers.
      * @return CorsConfigurationSource
      */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
+        Map<String, CorsConfiguration> corsConfigurations = getCorsConfigurations();
+        CorsEndpointProperties actuatorCorsProperties = actuatorCorsPropertiesProvider.getIfAvailable();
+        CorsConfiguration actuatorCorsConfiguration =
+            actuatorCorsProperties != null ? actuatorCorsProperties.toCorsConfiguration() : null;
+        if (actuatorCorsConfiguration != null) {
+            corsConfigurations.put(actuatorBasePath + "/**", actuatorCorsConfiguration);
+        }
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.setCorsConfigurations(getCorsConfigurations());
+        source.setCorsConfigurations(corsConfigurations);
         return source;
     }
 
     /**
-     * Build the CORS configurations per path pattern. The actuator endpoints are configured using
-     * management.endpoints.web.cors.* properties.
+     * Build the CORS configurations per path pattern for the endpoints handled by Spring MVC. The actuator
+     * endpoints have their own handler mapping, configured using management.endpoints.web.cors.* properties.
      * @return CORS configurations keyed by path pattern
      */
     private Map<String, CorsConfiguration> getCorsConfigurations() {
