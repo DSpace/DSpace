@@ -81,8 +81,7 @@ public class SubscriptionDAOImpl extends AbstractHibernateDAO<Subscription> impl
         Query query = createQuery(context, hqlQuery);
         query.setParameter("dSpaceObject", dSpaceObject);
         query.executeUpdate();
-        detachBulkDeleted(context, Subscription.class, subscription -> subscription.getDSpaceObject() != null
-            && dSpaceObject.getID().equals(subscription.getDSpaceObject().getID()));
+        detachBulkDeleted(context, Subscription.class, subscription -> isFor(subscription, dSpaceObject));
     }
 
     @Override
@@ -91,6 +90,7 @@ public class SubscriptionDAOImpl extends AbstractHibernateDAO<Subscription> impl
         Query query = createQuery(context, hqlQuery);
         query.setParameter("ePerson", eperson);
         query.executeUpdate();
+        detachBulkDeleted(context, Subscription.class, subscription -> isOf(subscription, eperson));
     }
 
     @Override
@@ -101,6 +101,24 @@ public class SubscriptionDAOImpl extends AbstractHibernateDAO<Subscription> impl
         query.setParameter("dSpaceObject", dSpaceObject);
         query.setParameter("ePerson", eperson);
         query.executeUpdate();
+        detachBulkDeleted(context, Subscription.class,
+            subscription -> isFor(subscription, dSpaceObject) && isOf(subscription, eperson));
+    }
+
+    /**
+     * @return whether the subscription is for the given DSpaceObject (compared by ID, so proxies also match)
+     */
+    private static boolean isFor(Subscription subscription, DSpaceObject dSpaceObject) {
+        return subscription.getDSpaceObject() != null
+            && dSpaceObject.getID().equals(subscription.getDSpaceObject().getID());
+    }
+
+    /**
+     * @return whether the subscription is a subscription of the given EPerson (compared by ID, so proxies also
+     *         match)
+     */
+    private static boolean isOf(Subscription subscription, EPerson eperson) {
+        return subscription.getEPerson() != null && eperson.getID().equals(subscription.getEPerson().getID());
     }
 
     @Override
