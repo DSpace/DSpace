@@ -8,6 +8,7 @@
 package org.dspace.authorize.dao.impl;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
@@ -30,6 +31,7 @@ import org.dspace.core.AbstractHibernateDAO;
 import org.dspace.core.Context;
 import org.dspace.eperson.EPerson;
 import org.dspace.eperson.Group;
+import org.hibernate.Hibernate;
 
 /**
  * Hibernate implementation of the Database Access Object interface class for the ResourcePolicy object.
@@ -133,6 +135,8 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("rptype", type);
         query.setParameter("actionId", actionId);
         query.executeUpdate();
+        detachDeleted(context, policy -> isOf(policy, dso) && type.equals(policy.getRpType())
+            && actionId == policy.getAction());
 
     }
 
@@ -208,6 +212,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         Query query = createQuery(context, queryString);
         query.setParameter("dSpaceObject", dso);
         query.executeUpdate();
+        detachDeleted(context, policy -> isOf(policy, dso));
     }
 
     @Override
@@ -217,6 +222,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("dSpaceObject", dso);
         query.setParameter("actionId", actionId);
         query.executeUpdate();
+        detachDeleted(context, policy -> isOf(policy, dso) && actionId == policy.getAction());
     }
 
     @Override
@@ -226,6 +232,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("dsoId", dso.getID());
         query.setParameter("rptype", type);
         query.executeUpdate();
+        detachDeleted(context, policy -> isOf(policy, dso) && type.equals(policy.getRpType()));
     }
 
     @Override
@@ -234,8 +241,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         Query query = createQuery(context, queryString);
         query.setParameter("epersonGroup", group);
         query.executeUpdate();
-        detachBulkDeleted(context, ResourcePolicy.class,
-            policy -> isFor(policy, group));
+        detachDeleted(context, policy -> isFor(policy, group));
     }
 
     @Override
@@ -245,8 +251,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("dso", dso);
         query.setParameter("epersonGroup", group);
         query.executeUpdate();
-        detachBulkDeleted(context, ResourcePolicy.class,
-            policy -> isOf(policy, dso) && isFor(policy, group));
+        detachDeleted(context, policy -> isOf(policy, dso) && isFor(policy, group));
 
     }
 
@@ -257,8 +262,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("dso", dso);
         query.setParameter("eperson", ePerson);
         query.executeUpdate();
-        detachBulkDeleted(context, ResourcePolicy.class,
-            policy -> isOf(policy, dso) && isFor(policy, ePerson));
+        detachDeleted(context, policy -> isOf(policy, dso) && isFor(policy, ePerson));
 
     }
 
@@ -268,8 +272,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         Query query = createQuery(context, queryString);
         query.setParameter("eperson", ePerson);
         query.executeUpdate();
-        detachBulkDeleted(context, ResourcePolicy.class,
-            policy -> isFor(policy, ePerson));
+        detachDeleted(context, policy -> isFor(policy, ePerson));
 
     }
 
@@ -281,6 +284,8 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("dso", dso);
         query.setParameter("rptype", type);
         query.executeUpdate();
+        detachDeleted(context, policy -> isOf(policy, dso) && policy.getRpType() != null
+            && !type.equals(policy.getRpType()));
     }
 
     @Override
@@ -444,6 +449,26 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         criteriaQuery.select(resourcePolicyRoot);
         criteriaQuery.where(criteriaBuilder.equal(resourcePolicyRoot.get(ResourcePolicy_.id), id));
         return singleResult(context, criteriaQuery);
+    }
+
+    /**
+     * Detach the loaded policies removed by a bulk delete (see {@link #detachBulkDeleted}), and drop them from
+     * the loaded policies of their object: removing that object would otherwise cascade to the removed policies.
+     *
+     * @param context current DSpace context
+     * @param removed matches the policies removed by the bulk delete
+     * @throws SQLException if a database error occurs
+     */
+    private void detachDeleted(Context context, java.util.function.Predicate<ResourcePolicy> removed)
+        throws SQLException {
+        List<ResourcePolicy> detached = new ArrayList<>();
+        detachBulkDeleted(context, ResourcePolicy.class, policy -> removed.test(policy) && detached.add(policy));
+        for (ResourcePolicy policy : detached) {
+            DSpaceObject dso = policy.getdSpaceObject();
+            if (dso != null && Hibernate.isInitialized(dso) && Hibernate.isInitialized(dso.getResourcePolicies())) {
+                dso.getResourcePolicies().removeIf(loaded -> loaded == policy);
+            }
+        }
     }
 
     /**
