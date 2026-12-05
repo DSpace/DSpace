@@ -8,10 +8,10 @@
 package org.dspace.content.dao.impl;
 
 import java.sql.SQLException;
-import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.persistence.Query;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -44,9 +44,10 @@ public class MetadataFieldDAOImpl extends AbstractHibernateDAO<MetadataField> im
 
     /**
      * Cache for improvement the performance of searching metadata fields
-     * This cache only stores IDs, the actual MetadataField is retrieved from hibernate
+     * This cache only stores IDs, the actual MetadataField is retrieved from hibernate.
+     * It is shared by all threads, so it must be safe for concurrent use.
      */
-    private static Map<String, Integer> cachedFields = new HashMap();
+    private static Map<String, Integer> cachedFields = new ConcurrentHashMap<>();
 
     protected MetadataFieldDAOImpl() {
         super();
@@ -95,13 +96,16 @@ public class MetadataFieldDAOImpl extends AbstractHibernateDAO<MetadataField> im
     public MetadataField findByElement(Context context, String metadataSchema, String element, String qualifier)
         throws SQLException {
         String key = metadataSchema + "." + element + "." + qualifier;
-        if (cachedFields.containsKey(key)) {
+        // Read the ID once: another thread may remove the entry between two lookups, and asking the session for
+        // a reference with a null ID fails, which leaves the transaction unusable for the query below.
+        Integer cachedId = cachedFields.get(key);
+        if (cachedId != null) {
             Session session = getHibernateSession(context);
             MetadataField metadataField = null;
             try {
-                metadataField = session.getReference(MetadataField.class, cachedFields.get(key));
+                metadataField = session.getReference(MetadataField.class, cachedId);
             } catch (Throwable e) {
-                log.error("Failed to load metadata field " + key + " using ID " + cachedFields.get(key));
+                log.error("Failed to load metadata field " + key + " using ID " + cachedId);
             }
             try {
                 if (metadataField != null &&
@@ -113,7 +117,7 @@ public class MetadataFieldDAOImpl extends AbstractHibernateDAO<MetadataField> im
                 }
             } catch (Throwable e) {
                 log.error("Failed to verify consistence of metadata field " + key +
-                        " using ID " + cachedFields.get(key));
+                        " using ID " + cachedId);
                 cachedFields.clear();
             }
         }
