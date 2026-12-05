@@ -14,6 +14,8 @@ import org.dspace.app.rest.authorization.AuthorizationFeatureDocumentation;
 import org.dspace.app.rest.model.BaseObjectRest;
 import org.dspace.app.rest.model.ItemRest;
 import org.dspace.app.rest.model.SiteRest;
+import org.dspace.app.rest.model.WorkflowItemRest;
+import org.dspace.app.rest.model.WorkspaceItemRest;
 import org.dspace.app.rest.utils.Utils;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.Item;
@@ -25,6 +27,8 @@ import org.dspace.core.Context;
 import org.dspace.discovery.SearchServiceException;
 import org.dspace.eperson.EPerson;
 import org.dspace.profile.service.ResearcherProfileService;
+import org.dspace.xmlworkflow.storedcomponents.XmlWorkflowItem;
+import org.dspace.xmlworkflow.storedcomponents.service.XmlWorkflowItemService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -42,6 +46,9 @@ public class EditItemFeature implements AuthorizationFeature {
     WorkspaceItemService workspaceItemService;
 
     @Autowired
+    XmlWorkflowItemService workflowItemService;
+
+    @Autowired
     ResearcherProfileService researcherProfileService;
 
     @Autowired
@@ -51,15 +58,24 @@ public class EditItemFeature implements AuthorizationFeature {
     public boolean isAuthorized(Context context, BaseObjectRest object) throws SQLException, SearchServiceException {
         if (object instanceof SiteRest) {
             return itemService.countItemsWithEdit(context, "") > 0;
-        } else if (object instanceof ItemRest) {
-            Item item = (Item) utils.getDSpaceAPIObjectFromRest(context, object);
-            if (authService.authorizeActionBoolean(context, item, Constants.WRITE)) {
-                return true;
-            }
-            EPerson ePerson = context.getCurrentUser();
-            return canEditWorkspaceItem(context, item, ePerson);
         }
-        return false;
+        Item item = null;
+        if (object instanceof ItemRest) {
+            item = (Item) utils.getDSpaceAPIObjectFromRest(context, object);
+        } else if (object instanceof WorkspaceItemRest) {
+            WorkspaceItem workspaceItem = workspaceItemService.find(context, ((WorkspaceItemRest) object).getId());
+            item = workspaceItem != null ? workspaceItem.getItem() : null;
+        } else if (object instanceof WorkflowItemRest) {
+            XmlWorkflowItem workflowItem = workflowItemService.find(context, ((WorkflowItemRest) object).getId());
+            item = workflowItem != null ? workflowItem.getItem() : null;
+        }
+        if (item == null) {
+            return false;
+        }
+        if (authService.authorizeActionBoolean(context, item, Constants.WRITE)) {
+            return true;
+        }
+        return canEditWorkspaceItem(context, item, context.getCurrentUser());
     }
 
     private boolean canEditWorkspaceItem(Context context, Item item, EPerson ePerson) throws SQLException {
@@ -81,7 +97,9 @@ public class EditItemFeature implements AuthorizationFeature {
     public String[] getSupportedTypes() {
         return new String[] {
             ItemRest.CATEGORY + "." + ItemRest.NAME,
-            SiteRest.CATEGORY + "." + SiteRest.NAME
+            SiteRest.CATEGORY + "." + SiteRest.NAME,
+            WorkspaceItemRest.CATEGORY + "." + WorkspaceItemRest.NAME,
+            WorkflowItemRest.CATEGORY + "." + WorkflowItemRest.NAME
         };
     }
 }
