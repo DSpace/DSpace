@@ -66,11 +66,8 @@ import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.util.SolrUtils;
 import org.dspace.utils.DSpace;
-import org.dspace.xoai.exceptions.CompilingException;
 import org.dspace.xoai.services.api.CollectionsService;
 import org.dspace.xoai.services.api.cache.XOAICacheService;
-import org.dspace.xoai.services.api.cache.XOAIItemCacheService;
-import org.dspace.xoai.services.api.cache.XOAILastCompilationCacheService;
 import org.dspace.xoai.services.api.solr.SolrServerResolver;
 import org.dspace.xoai.solr.DSpaceSolrSearch;
 import org.dspace.xoai.solr.exceptions.DSpaceSolrException;
@@ -92,10 +89,6 @@ public class XOAI {
 
     @Autowired
     private SolrServerResolver solrServerResolver;
-    @Autowired
-    private XOAILastCompilationCacheService xoaiLastCompilationCacheService;
-    @Autowired
-    private XOAIItemCacheService xoaiItemCacheService;
     @Autowired
     private CollectionsService collectionsService;
 
@@ -174,8 +167,6 @@ public class XOAI {
             }
             solrServerResolver.getServer().commit();
 
-            // Set last compilation date
-            xoaiLastCompilationCacheService.put(Instant.now());
             return result;
         } catch (DSpaceSolrException | SolrServerException | IOException ex) {
             throw new DSpaceSolrIndexerException(ex.getMessage(), ex);
@@ -573,17 +564,13 @@ public class XOAI {
         }
     }
 
-    private static void cleanCache(XOAIItemCacheService xoaiItemCacheService, XOAICacheService xoaiCacheService)
-            throws IOException {
+    private static void cleanCache(XOAICacheService xoaiCacheService) throws IOException {
         System.out.println("Purging cached OAI responses.");
-        xoaiItemCacheService.deleteAll();
         xoaiCacheService.deleteAll();
     }
 
     private static final String COMMAND_IMPORT = "import";
     private static final String COMMAND_CLEAN_CACHE = "clean-cache";
-    private static final String COMMAND_COMPILE_ITEMS = "compile-items";
-    private static final String COMMAND_ERASE_COMPILED_ITEMS = "erase-compiled-items";
 
     public static void main(String[] argv) throws IOException, ConfigurationException {
 
@@ -591,7 +578,6 @@ public class XOAI {
                 new Class[] { BasicConfiguration.class });
 
         XOAICacheService cacheService = applicationContext.getBean(XOAICacheService.class);
-        XOAIItemCacheService itemCacheService = applicationContext.getBean(XOAIItemCacheService.class);
 
         Context ctx = null;
 
@@ -604,25 +590,9 @@ public class XOAI {
             options.addOption("n", "number", true, "FOR DEVELOPMENT MUST DELETE");
             CommandLine line = parser.parse(options, argv);
 
-            String[] validSolrCommands = { COMMAND_IMPORT, COMMAND_CLEAN_CACHE };
-            String[] validDatabaseCommands = { COMMAND_CLEAN_CACHE, COMMAND_COMPILE_ITEMS,
-                COMMAND_ERASE_COMPILED_ITEMS };
+            String[] validCommands = { COMMAND_IMPORT, COMMAND_CLEAN_CACHE };
 
-            boolean solr = true; // Assuming solr by default
-            solr = !("database").equals(configurationService.getProperty("oai.storage", "solr"));
-
-            boolean run = false;
-            if (line.getArgs().length > 0) {
-                if (solr) {
-                    if (Arrays.asList(validSolrCommands).contains(line.getArgs()[0])) {
-                        run = true;
-                    }
-                } else {
-                    if (Arrays.asList(validDatabaseCommands).contains(line.getArgs()[0])) {
-                        run = true;
-                    }
-                }
-            }
+            boolean run = line.getArgs().length > 0 && Arrays.asList(validCommands).contains(line.getArgs()[0]);
 
             if (!line.hasOption('h') && run) {
                 System.out.println("OAI 2.0 manager action started");
@@ -638,22 +608,10 @@ public class XOAI {
 
                     int imported = indexer.index();
                     if (imported > 0) {
-                        cleanCache(itemCacheService, cacheService);
+                        cleanCache(cacheService);
                     }
                 } else if (COMMAND_CLEAN_CACHE.equals(command)) {
-                    cleanCache(itemCacheService, cacheService);
-                } else if (COMMAND_COMPILE_ITEMS.equals(command)) {
-
-                    ctx = new Context();
-                    XOAI indexer = new XOAI(ctx, line.hasOption('v'));
-                    applicationContext.getAutowireCapableBeanFactory().autowireBean(indexer);
-
-                    indexer.compile();
-
-                    cleanCache(itemCacheService, cacheService);
-                } else if (COMMAND_ERASE_COMPILED_ITEMS.equals(command)) {
-                    cleanCompiledItems(itemCacheService);
-                    cleanCache(itemCacheService, cacheService);
+                    cleanCache(cacheService);
                 }
 
                 System.out.println("OAI 2.0 manager action ended. It took "
@@ -674,64 +632,16 @@ public class XOAI {
         }
     }
 
-    private static void cleanCompiledItems(XOAIItemCacheService itemCacheService) throws IOException {
-        System.out.println("Purging compiled items");
-        itemCacheService.deleteAll();
-    }
-
-    private void compile() throws CompilingException {
-        Iterator<Item> iterator;
-        try {
-            Instant last = xoaiLastCompilationCacheService.get();
-
-            if (last == null) {
-                System.out.println("Retrieving all items to be compiled");
-                iterator = itemService.findAll(context);
-            } else {
-                System.out.println("Retrieving items modified after " + last + " to be compiled");
-                iterator = itemService.findByLastModifiedSince(context, last);
-            }
-
-            while (iterator.hasNext()) {
-                Item item = iterator.next();
-                if (verbose) {
-                    System.out.println("Compiling item with handle: " + item.getHandle());
-                }
-                xoaiItemCacheService.put(item, retrieveMetadata(context, item));
-            }
-
-            xoaiLastCompilationCacheService.put(Instant.now());
-        } catch (SQLException | IOException e) {
-            throw new CompilingException(e);
-        }
-        System.out.println("Items compiled");
-    }
-
     private static void usage() {
-        boolean solr = true; // Assuming solr by default
-        solr = !("database").equals(configurationService.getProperty("oai.storage", "solr"));
-
-        if (solr) {
-            System.out.println("OAI Manager Script");
-            System.out.println("Syntax: oai <action> [parameters]");
-            System.out.println("> Possible actions:");
-            System.out.println("     " + COMMAND_IMPORT + " - To import DSpace items into OAI index and cache system");
-            System.out.println("     " + COMMAND_CLEAN_CACHE + " - Cleans the OAI cached responses");
-            System.out.println("> Parameters:");
-            System.out.println("     -c Clear index (" + COMMAND_IMPORT + " only)");
-            System.out.println("     -v Verbose output");
-            System.out.println("     -h Shows this text");
-        } else {
-            System.out.println("OAI Manager Script");
-            System.out.println("Syntax: oai <action> [parameters]");
-            System.out.println("> Possible actions:");
-            System.out.println("     " + COMMAND_CLEAN_CACHE + " - Cleans the OAI cached responses");
-            System.out.println("     " + COMMAND_COMPILE_ITEMS + " - Compiles all DSpace items");
-            System.out.println("     " + COMMAND_ERASE_COMPILED_ITEMS + " - Erase the OAI compiled items");
-            System.out.println("> Parameters:");
-            System.out.println("     -v Verbose output");
-            System.out.println("     -h Shows this text");
-        }
+        System.out.println("OAI Manager Script");
+        System.out.println("Syntax: oai <action> [parameters]");
+        System.out.println("> Possible actions:");
+        System.out.println("     " + COMMAND_IMPORT + " - To import DSpace items into OAI index and cache system");
+        System.out.println("     " + COMMAND_CLEAN_CACHE + " - Cleans the OAI cached responses");
+        System.out.println("> Parameters:");
+        System.out.println("     -c Clear index (" + COMMAND_IMPORT + " only)");
+        System.out.println("     -v Verbose output");
+        System.out.println("     -h Shows this text");
     }
 
 }
