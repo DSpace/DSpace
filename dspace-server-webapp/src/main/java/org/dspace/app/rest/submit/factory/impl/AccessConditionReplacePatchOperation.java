@@ -165,7 +165,7 @@ public class AccessConditionReplacePatchOperation extends ReplacePatchOperation<
         if (value instanceof JsonValueEvaluator) {
             JsonValueEvaluator jsonValue = (JsonValueEvaluator) value;
             if (jsonValue.getValueNode().properties().iterator().hasNext()) {
-                return jsonValue.getValueNode().properties().iterator().next().getValue().asText();
+                return jsonValue.getValueNode().properties().iterator().next().getValue().asString();
             }
         }
         return StringUtils.EMPTY;
