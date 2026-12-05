@@ -16,6 +16,7 @@ import static org.dspace.content.Item.ANY;
 import java.io.UnsupportedEncodingException;
 import java.sql.SQLException;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -293,7 +294,12 @@ public class OrcidAuthenticationBean implements AuthenticationMethod {
         if (CollectionUtils.isEmpty(emails)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(emails.get(0).getEmail());
+
+        return emails.stream()
+            .filter(email -> Boolean.TRUE.equals(email.isVerified()))
+            .filter(email -> StringUtils.isNotBlank(email.getEmail()))
+            .min(Comparator.comparing(email -> !Boolean.TRUE.equals(email.isPrimary())))
+            .map(Email::getEmail);
     }
 
     private Optional<String> getFirstName(Person person) {
