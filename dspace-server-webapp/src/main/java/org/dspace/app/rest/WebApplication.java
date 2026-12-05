@@ -10,7 +10,10 @@ package org.dspace.app.rest;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TimeZone;
 
 import jakarta.annotation.PostConstruct;
@@ -27,18 +30,26 @@ import org.dspace.app.solrdatabaseresync.SolrDatabaseResyncCli;
 import org.dspace.app.util.DSpaceContextListener;
 import org.dspace.google.GoogleAsyncEventListener;
 import org.dspace.utils.servlet.DSpaceWebappServletFilter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.autoconfigure.endpoint.web.CorsEndpointProperties;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.server.LinkRelationProvider;
+import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.context.request.RequestContextListener;
 import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.ContentNegotiationConfigurer;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
@@ -68,6 +79,12 @@ public class WebApplication {
 
     @Autowired
     private ApplicationConfig configuration;
+
+    @Autowired
+    private ObjectProvider<CorsEndpointProperties> actuatorCorsPropertiesProvider;
+
+    @Value("${management.endpoints.web.base-path:/actuator}")
+    private String actuatorBasePath;
 
     @Autowired
     private GoogleAsyncEventListener googleAsyncEventListener;
@@ -162,6 +179,75 @@ public class WebApplication {
         return new DSpaceLinkRelationProvider();
     }
 
+    /**
+     * CORS configuration for the DSpace REST API (/api/ paths), IIIF, Signposting and actuator endpoints, based
+     * on configured allowed origins. Spring Security's CORS support looks up this bean by name, so CORS is also
+     * enforced for requests handled by Spring Security filters (e.g. login). Spring MVC uses the same
+     * configuration (see {@link #webMvcConfigurer()}).
+     * <p>
+     * The actuator endpoints are included because Spring Security's CORS filter answers every preflight request
+     * itself: a path which is missing here would get a preflight response without any CORS headers.
+     * @return CorsConfigurationSource
+     */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        Map<String, CorsConfiguration> corsConfigurations = getCorsConfigurations();
+        CorsEndpointProperties actuatorCorsProperties = actuatorCorsPropertiesProvider.getIfAvailable();
+        CorsConfiguration actuatorCorsConfiguration =
+            actuatorCorsProperties != null ? actuatorCorsProperties.toCorsConfiguration() : null;
+        if (actuatorCorsConfiguration != null) {
+            corsConfigurations.put(actuatorBasePath + "/**", actuatorCorsConfiguration);
+        }
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.setCorsConfigurations(corsConfigurations);
+        return source;
+    }
+
+    /**
+     * Build the CORS configurations per path pattern for the endpoints handled by Spring MVC. The actuator
+     * endpoints have their own handler mapping, configured using management.endpoints.web.cors.* properties.
+     * @return CORS configurations keyed by path pattern
+     */
+    private Map<String, CorsConfiguration> getCorsConfigurations() {
+        Map<String, CorsConfiguration> corsConfigurations = new LinkedHashMap<>();
+        int corsMaxAge = configuration.getCorsMaxAge();
+        String[] corsAllowedOrigins = configuration
+                .getCorsAllowedOrigins(configuration.getCorsAllowedOriginsConfig());
+        if (corsAllowedOrigins != null) {
+            corsConfigurations.put("/api/**", buildCorsConfiguration(corsAllowedOrigins,
+                    configuration.getCorsAllowCredentials(), corsMaxAge));
+        }
+        String[] iiifAllowedOrigins = configuration
+                .getCorsAllowedOrigins(configuration.getIiifAllowedOriginsConfig());
+        if (iiifAllowedOrigins != null) {
+            corsConfigurations.put("/iiif/**", buildCorsConfiguration(iiifAllowedOrigins,
+                    configuration.getIiifAllowCredentials(), corsMaxAge));
+        }
+        String[] signpostingAllowedOrigins = configuration
+                .getCorsAllowedOrigins(configuration.getSignpostingAllowedOriginsConfig());
+        if (signpostingAllowedOrigins != null) {
+            corsConfigurations.put("/signposting/**", buildCorsConfiguration(signpostingAllowedOrigins,
+                    configuration.getSignpostingAllowCredentials(), corsMaxAge));
+        }
+        return corsConfigurations;
+    }
+
+    private CorsConfiguration buildCorsConfiguration(String[] allowedOrigins, boolean allowCredentials,
+                                                     int maxAge) {
+        CorsConfiguration corsConfiguration = new CorsConfiguration();
+        corsConfiguration.setAllowedMethods(List.of(CorsConfiguration.ALL));
+        // Set Access-Control-Allow-Credentials and specify which origins are valid
+        // for our Access-Control-Allow-Origin header
+        corsConfiguration.setAllowCredentials(allowCredentials);
+        corsConfiguration.setAllowedOrigins(Arrays.asList(allowedOrigins));
+        // Allow list of request preflight headers allowed to be sent to us from the client
+        corsConfiguration.setAllowedHeaders(Arrays.asList(CORS_ALLOWED_HEADERS));
+        // Allow list of response headers allowed to be sent by us (the server) to the client
+        corsConfiguration.setExposedHeaders(Arrays.asList(CORS_EXPOSED_HEADERS));
+        corsConfiguration.setMaxAge((long) maxAge);
+        return corsConfiguration;
+    }
+
     @Bean
     public WebMvcConfigurer webMvcConfigurer() {
 
@@ -172,53 +258,9 @@ public class WebApplication {
              */
             @Override
             public void addCorsMappings(@NonNull CorsRegistry registry) {
-                // Get allowed origins for api and iiif endpoints.
-                // The actuator endpoints are configured using management.endpoints.web.cors.* properties
-                String[] corsAllowedOrigins = configuration
-                        .getCorsAllowedOrigins(configuration.getCorsAllowedOriginsConfig());
-                String[] iiifAllowedOrigins = configuration
-                        .getCorsAllowedOrigins(configuration.getIiifAllowedOriginsConfig());
-                String[] signpostingAllowedOrigins = configuration
-                        .getCorsAllowedOrigins(configuration.getSignpostingAllowedOriginsConfig());
-
-                boolean corsAllowCredentials = configuration.getCorsAllowCredentials();
-                boolean iiifAllowCredentials = configuration.getIiifAllowCredentials();
-                boolean signpostingAllowCredentials = configuration.getSignpostingAllowCredentials();
-                int corsMaxAge = configuration.getCorsMaxAge();
-                if (corsAllowedOrigins != null) {
-                    registry.addMapping("/api/**").allowedMethods(CorsConfiguration.ALL)
-                            // Set Access-Control-Allow-Credentials to "true" and specify which origins are valid
-                            // for our Access-Control-Allow-Origin header
-                            // for our Access-Control-Allow-Origin header
-                            .allowCredentials(corsAllowCredentials).allowedOrigins(corsAllowedOrigins)
-                            // Allow list of request preflight headers allowed to be sent to us from the client
-                            .allowedHeaders(CORS_ALLOWED_HEADERS)
-                            // Allow list of response headers allowed to be sent by us (the server) to the client
-                            .exposedHeaders(CORS_EXPOSED_HEADERS)
-                            .maxAge(corsMaxAge);
-                }
-                if (iiifAllowedOrigins != null) {
-                    registry.addMapping("/iiif/**").allowedMethods(CorsConfiguration.ALL)
-                            // Set Access-Control-Allow-Credentials to "true" and specify which origins are valid
-                            // for our Access-Control-Allow-Origin header
-                            .allowCredentials(iiifAllowCredentials).allowedOrigins(iiifAllowedOrigins)
-                            // Allow list of request preflight headers allowed to be sent to us from the client
-                            .allowedHeaders(CORS_ALLOWED_HEADERS)
-                            // Allow list of response headers allowed to be sent by us (the server) to the client
-                            .exposedHeaders(CORS_EXPOSED_HEADERS)
-                            .maxAge(corsMaxAge);
-                }
-                if (signpostingAllowedOrigins != null) {
-                    registry.addMapping("/signposting/**").allowedMethods(CorsConfiguration.ALL)
-                            // Set Access-Control-Allow-Credentials to "true" and specify which origins are valid
-                            // for our Access-Control-Allow-Origin header
-                            .allowCredentials(signpostingAllowCredentials).allowedOrigins(signpostingAllowedOrigins)
-                            // Allow list of request preflight headers allowed to be sent to us from the client
-                            .allowedHeaders(CORS_ALLOWED_HEADERS)
-                            // Allow list of response headers allowed to be sent by us (the server) to the client
-                            .exposedHeaders(CORS_EXPOSED_HEADERS)
-                            .maxAge(corsMaxAge);
-                }
+                // Use the same CORS configuration as the corsConfigurationSource bean used by Spring Security
+                getCorsConfigurations().forEach((path, corsConfiguration) ->
+                        registry.addMapping(path).combine(corsConfiguration));
             }
 
             /**
@@ -254,6 +296,17 @@ public class WebApplication {
             @Override
             public void addArgumentResolvers(@NonNull List<HandlerMethodArgumentResolver> argumentResolvers) {
                 argumentResolvers.add(new SearchFilterResolver());
+            }
+
+            /**
+             * Keep "application/hal+json" as the response type when a client does not ask for a specific one.
+             * Spring Data REST 5 lists "application/vnd.hal+json" first for HAL responses, which would otherwise
+             * become the default. Any other type is still allowed for endpoints which do not produce HAL.
+             * @param configurer ContentNegotiationConfigurer
+             */
+            @Override
+            public void configureContentNegotiation(@NonNull ContentNegotiationConfigurer configurer) {
+                configurer.defaultContentType(MediaTypes.HAL_JSON, MediaType.ALL);
             }
         };
     }

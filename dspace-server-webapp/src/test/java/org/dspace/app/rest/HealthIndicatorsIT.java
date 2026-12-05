@@ -13,6 +13,8 @@ import static org.dspace.app.rest.link.search.HealthIndicatorMatcher.matchDataba
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,7 +22,7 @@ import java.util.Map;
 
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.junit.Test;
-import org.springframework.boot.actuate.health.Status;
+import org.springframework.boot.health.contributor.Status;
 
 /**
  * Integration tests to verify the health indicators configuration.
@@ -31,6 +33,48 @@ import org.springframework.boot.actuate.health.Status;
 public class HealthIndicatorsIT extends AbstractControllerIntegrationTest {
 
     private static final String HEALTH_PATH = "/actuator/health";
+
+    private static final String TRUSTED_ORIGIN = "http://localhost:4000";
+
+    @Test
+    public void testCorsPreflightFromTrustedOrigin() throws Exception {
+
+        getClient().perform(options(HEALTH_PATH)
+                .header("Origin", TRUSTED_ORIGIN)
+                .header("Access-Control-Request-Method", "GET"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", TRUSTED_ORIGIN))
+            .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+
+    }
+
+    @Test
+    public void testCorsPreflightFromUntrustedOrigin() throws Exception {
+
+        getClient().perform(options(HEALTH_PATH)
+                .header("Origin", "https://example.org")
+                .header("Access-Control-Request-Method", "GET"))
+            .andExpect(status().isForbidden())
+            .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+
+    }
+
+    @Test
+    public void testCorsRequestFromTrustedOrigin() throws Exception {
+
+        getClient().perform(get(HEALTH_PATH).header("Origin", TRUSTED_ORIGIN))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", TRUSTED_ORIGIN));
+
+    }
+
+    @Test
+    public void testCorsRequestFromUntrustedOrigin() throws Exception {
+
+        getClient().perform(get(HEALTH_PATH).header("Origin", "https://example.org"))
+            .andExpect(status().isForbidden());
+
+    }
 
     @Test
     public void testWithAnonymousUser() throws Exception {
