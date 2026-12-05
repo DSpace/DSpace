@@ -684,7 +684,9 @@ public class DOIIdentifierProvider extends FilteredIdentifierProvider {
             throws IdentifierNotFoundException, IdentifierNotResolvableException {
         String doi = null;
         try {
-            doi = getDOIByObject(context, dso);
+            // Only the DOI string is needed. A loaded DOI entity would stay in the Hibernate session with a
+            // reference to the dso, so Context#uncacheEntity could not release the dso any more (#13130).
+            doi = doiService.findDOIStringByDSpaceObject(context, dso, Arrays.asList(DELETED, TO_BE_DELETED));
         } catch (SQLException e) {
             throw new RuntimeException("Error retrieving DOI out of database.", e);
         }
@@ -695,7 +697,7 @@ public class DOIIdentifierProvider extends FilteredIdentifierProvider {
                 " with ID " + dso.getID() + " found.");
         }
 
-        return doi;
+        return DOI.SCHEME + doi;
     }
 
     /**

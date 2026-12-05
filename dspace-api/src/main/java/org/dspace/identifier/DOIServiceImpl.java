@@ -84,6 +84,12 @@ public class DOIServiceImpl implements DOIService {
     }
 
     @Override
+    public String findDOIStringByDSpaceObject(Context context, DSpaceObject dso, List<Integer> statusToExclude)
+        throws SQLException {
+        return doiDAO.findDOIStringByDSpaceObject(context, dso, statusToExclude);
+    }
+
+    @Override
     public String DOIToExternalForm(String identifier) throws IdentifierException {
         if (null == identifier) {
             throw new IllegalArgumentException("Identifier is null.", new NullPointerException());
