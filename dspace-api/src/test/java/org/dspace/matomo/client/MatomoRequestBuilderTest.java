@@ -37,6 +37,14 @@ public class MatomoRequestBuilderTest extends AbstractUnitTest {
     }
 
     @Test
+    public void testEmptyTokenIsLeftOut() throws JSONException {
+        String json = matomoRequestBuilder.buildJSON(new MatomoBulkRequest("", List.of()));
+        JSONObject jsonObject = new JSONObject(json);
+        assertThat(jsonObject.has("token_auth"), is(false));
+        assertThat(jsonObject.has("requests"), is(true));
+    }
+
+    @Test
     public void testNull() throws JSONException {
         matomoRequestBuilder = new MatomoRequestBuilder();
         String json = matomoRequestBuilder.buildJSON(null);

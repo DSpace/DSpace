@@ -62,12 +62,12 @@ public class JsonPatchConverter implements PatchConverter<JsonNode> {
 
             JsonNode opNode = elements.next();
 
-            String opType = opNode.get("op").asString();
-            String path = opNode.get("path").asString();
+            String opType = opNode.get("op").stringValue(null);
+            String path = opNode.get("path").stringValue(null);
 
             JsonNode valueNode = opNode.get("value");
             Object value = valueFromJsonNode(path, valueNode);
-            String from = opNode.has("from") ? opNode.get("from").asString() : null;
+            String from = opNode.has("from") ? opNode.get("from").stringValue(null) : null;
 
             //IDEA maybe if the operation have a universal name the PatchOperation can be retrieve here not in
             // WorkspaceItemRestRepository.evaluatePatch
@@ -131,7 +131,7 @@ public class JsonPatchConverter implements PatchConverter<JsonNode> {
         if (valueNode == null || valueNode.isNull()) {
             return null;
         } else if (valueNode.isTextual()) {
-            return valueNode.asText();
+            return valueNode.asString();
         } else if (valueNode.isFloatingPointNumber()) {
             return valueNode.asDouble();
         } else if (valueNode.isBoolean()) {

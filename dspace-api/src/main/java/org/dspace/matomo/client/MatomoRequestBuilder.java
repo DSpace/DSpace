@@ -21,6 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class MatomoRequestBuilder {
 
     private static final Logger log = LogManager.getLogger(MatomoRequestBuilder.class);
+    // NON_NULL instead of NON_EMPTY: Jackson 3 also applies NON_EMPTY to properties with a custom serializer,
+    // which would drop an empty "requests" array. MatomoBulkRequest still leaves out an empty token.
     private final JsonMapper objectMapper = JsonMapper.builder()
         .changeDefaultPropertyInclusion(v -> v.withValueInclusion(JsonInclude.Include.NON_NULL))
         .build();
