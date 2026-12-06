@@ -29,6 +29,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.audit.MetadataEvent;
+import org.dspace.app.ldn.LDNMessageEntity;
+import org.dspace.app.ldn.dao.LDNMessageDao;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.authority.Choices;
 import org.dspace.content.authority.service.ChoiceAuthorityService;
@@ -75,9 +77,31 @@ public abstract class DSpaceObjectServiceImpl<T extends DSpaceObject> implements
     protected MetadataAuthorityService metadataAuthorityService;
     @Autowired(required = true)
     protected RelationshipService relationshipService;
+    @Autowired(required = true)
+    protected LDNMessageDao ldnMessageDao;
 
     public DSpaceObjectServiceImpl() {
 
+    }
+
+    /**
+     * Clear the references of LDN messages to an object which is about to be deleted. The database does the
+     * same (ON DELETE SET NULL), but messages loaded in this session would otherwise still reference the
+     * removed object when flushed.
+     *
+     * @param context current DSpace context
+     * @param dso     the object which is about to be deleted
+     * @throws SQLException if a database error occurs
+     */
+    protected void clearLDNMessageReferences(Context context, T dso) throws SQLException {
+        for (LDNMessageEntity ldnMessage : ldnMessageDao.findByDSpaceObject(context, dso)) {
+            if (dso.equals(ldnMessage.getObject())) {
+                ldnMessage.setObject(null);
+            }
+            if (dso.equals(ldnMessage.getContext())) {
+                ldnMessage.setContext(null);
+            }
+        }
     }
 
     @Override

@@ -823,6 +823,8 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
             owningCommunity.removeCollection(collection);
         }
 
+        clearLDNMessageReferences(context, collection);
+
         collectionDAO.delete(context, collection);
     }
 
