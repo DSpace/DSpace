@@ -908,6 +908,126 @@ public class AuthenticationRestControllerIT extends AbstractControllerIntegratio
     }
 
     @Test
+    public void testLoginWithSetCookieParamIgnoredWhenDisabled() throws Exception {
+        // By default, "rest.authn.login.allow-auth-cookie" is disabled. So, the "setCookie" param must be ignored
+        // & the login must behave as usual (token only in Authorization header)
+        getClient().perform(post("/api/authn/login")
+                                .param("user", eperson.getEmail())
+                                .param("password", password)
+                                .param("setCookie", "true"))
+                   .andExpect(status().isOk())
+                   .andExpect(header().exists(AUTHORIZATION_HEADER))
+                   .andExpect(cookie().doesNotExist(AUTHORIZATION_COOKIE))
+                   // CSRF token is changed on login, as usual
+                   .andExpect(cookie().exists("DSPACE-XSRF-COOKIE"))
+                   .andExpect(header().exists("DSPACE-XSRF-TOKEN"));
+    }
+
+    @Test
+    public void testLoginWithoutSetCookieParamWhenEnabled() throws Exception {
+        configurationService.setProperty("rest.authn.login.allow-auth-cookie", true);
+
+        // Without the "setCookie" param, the login must behave as usual (token only in Authorization header)
+        getClient().perform(post("/api/authn/login")
+                                .param("user", eperson.getEmail())
+                                .param("password", password))
+                   .andExpect(status().isOk())
+                   .andExpect(header().exists(AUTHORIZATION_HEADER))
+                   .andExpect(cookie().doesNotExist(AUTHORIZATION_COOKIE))
+                   .andExpect(cookie().exists("DSPACE-XSRF-COOKIE"))
+                   .andExpect(header().exists("DSPACE-XSRF-TOKEN"));
+
+        // Same if the "setCookie" param is not "true"
+        getClient().perform(post("/api/authn/login")
+                                .param("user", eperson.getEmail())
+                                .param("password", password)
+                                .param("setCookie", "false"))
+                   .andExpect(status().isOk())
+                   .andExpect(header().exists(AUTHORIZATION_HEADER))
+                   .andExpect(cookie().doesNotExist(AUTHORIZATION_COOKIE));
+    }
+
+    @Test
+    public void testFailedLoginWithSetCookieParamWhenEnabled() throws Exception {
+        configurationService.setProperty("rest.authn.login.allow-auth-cookie", true);
+
+        getClient().perform(post("/api/authn/login")
+                                .param("user", eperson.getEmail())
+                                .param("password", "fakePassword")
+                                .param("setCookie", "true"))
+                   .andExpect(status().isUnauthorized())
+                   .andExpect(header().doesNotExist(AUTHORIZATION_HEADER))
+                   .andExpect(cookie().doesNotExist(AUTHORIZATION_COOKIE));
+    }
+
+    @Test
+    public void testLoginWithSetCookieParamWhenEnabled() throws Exception {
+        configurationService.setProperty("rest.authn.login.allow-auth-cookie", true);
+
+        String uiURL = configurationService.getProperty("dspace.ui.url");
+
+        // (1) A client (e.g. a custom login page) logs in with password & asks for the temporary auth cookie.
+        // The token is returned both in the Authorization header (as usual) and in the temporary auth cookie.
+        MvcResult loginResult = getClient().perform(post("/api/authn/login")
+                                                        .secure(true)
+                                                        .param("user", eperson.getEmail())
+                                                        .param("password", password)
+                                                        .param("setCookie", "true"))
+                .andExpect(status().isOk())
+                .andExpect(header().exists(AUTHORIZATION_HEADER))
+                .andExpect(cookie().exists(AUTHORIZATION_COOKIE))
+                .andExpect(cookie().httpOnly(AUTHORIZATION_COOKIE, true))
+                .andExpect(cookie().secure(AUTHORIZATION_COOKIE, true))
+                .andExpect(cookie().sameSite(AUTHORIZATION_COOKIE, "None"))
+                .andExpect(cookie().path(AUTHORIZATION_COOKIE, "/server/api/authn"))
+                // Same as after a Shibboleth login: creating the auth cookie should NOT change our CSRF token.
+                // The CSRF token is changed when the cookie is exchanged via /login (see below)
+                .andExpect(cookie().doesNotExist("DSPACE-XSRF-COOKIE"))
+                .andExpect(header().doesNotExist("DSPACE-XSRF-TOKEN"))
+                .andReturn();
+
+        Cookie authCookie = loginResult.getResponse().getCookie(AUTHORIZATION_COOKIE);
+        assertNotNull(authCookie);
+        String cookieToken = authCookie.getValue();
+        String loginHeaderToken = loginResult.getResponse().getHeader(AUTHORIZATION_HEADER)
+                                             .replace(AUTHORIZATION_TYPE, "");
+        assertTrue("Check tokens " + cookieToken + " and " + loginHeaderToken + " have same claims",
+                   tokenClaimsEqual(cookieToken, loginHeaderToken));
+
+        // (2) Another client (e.g. the Angular UI) takes over the session by passing the auth cookie to "/login".
+        // As after a Shibboleth login, the cookie is read, verified & destroyed, and the token is sent in the
+        // Authorization header.
+        String headerToken = getClient().perform(post("/api/authn/login").header("Origin", uiURL)
+                                                                          .secure(true)
+                                                                          .cookie(authCookie))
+                .andExpect(status().isOk())
+                // Verify the Auth cookie has been destroyed
+                .andExpect(cookie().value(AUTHORIZATION_COOKIE, ""))
+                // Verify Authorization header is returned
+                .andExpect(header().exists(AUTHORIZATION_HEADER))
+                // Verify that the CSRF token has been changed
+                .andExpect(cookie().exists("DSPACE-XSRF-COOKIE"))
+                .andExpect(header().exists("DSPACE-XSRF-TOKEN"))
+                .andReturn().getResponse()
+                .getHeader(AUTHORIZATION_HEADER).replace(AUTHORIZATION_TYPE, "");
+
+        assertTrue("Check tokens " + cookieToken + " and " + headerToken + " have same claims",
+                   tokenClaimsEqual(cookieToken, headerToken));
+
+        // (3) The token from the header is valid
+        getClient(headerToken).perform(get("/api/authn/status").header("Origin", uiURL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.okay", is(true)))
+                .andExpect(jsonPath("$.authenticated", is(true)))
+                .andExpect(jsonPath("$.authenticationMethod", is("password")))
+                .andExpect(jsonPath("$.type", is("status")));
+
+        // Logout, invalidating the token
+        getClient(headerToken).perform(post("/api/authn/logout").header("Origin", uiURL))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     public void testLoginLogoutStatusLink() throws Exception {
         getClient().perform(get("/api/authn"))
                    .andExpect(status().isOk())
