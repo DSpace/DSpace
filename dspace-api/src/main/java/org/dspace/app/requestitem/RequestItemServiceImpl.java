@@ -273,6 +273,50 @@ public class RequestItemServiceImpl implements RequestItemService {
     }
 
     /**
+     * Ensure that a requested bitstream belongs to the item for a given authorized item request
+     * 
+     * @param context DSpace context
+     * @param bitstream Requested bitstream
+     * @param requestItem the RequestItem object (authorizing a file or 'allfiles')
+     * @return true if bitstream is referenced in requestitem or is in the ORIGINAL bundle of the requested item,
+     *         otherwise false
+     * @throws AuthorizeException if the request, item or bitstream is null
+     */
+    protected boolean requestedBitstreamBelongsToItem(Context context, Bitstream bitstream, RequestItem requestItem)
+        throws AuthorizeException {
+
+        if (requestItem == null) {
+            throw new AuthorizeException("Requested requestItem is null");
+        }
+        Item item = requestItem.getItem();
+        if (item == null) {
+            throw new AuthorizeException("Requested item is null, RequestItem=" + requestItem.getID());
+        }
+        if (bitstream == null) {
+            throw new AuthorizeException("Requested bitstream is null, item=" + item.getID());
+        }
+
+        // If the request is for a single bitstream, check it against the requested bitstream ID
+        if (requestItem.getBitstream() != null && requestItem.getBitstream().getID().equals(bitstream.getID())) {
+            return true;
+        }
+
+        // If the request is for 'allfiles', ensure the requested bitstream is in the ORIGINAL bundle of the
+        // requested item. This matches the files that are attached to the email when the request is approved.
+        if (requestItem.isAllfiles()) {
+            for (Bundle bundle : item.getBundles(Constants.CONTENT_BUNDLE_NAME)) {
+                for (Bitstream b : bundle.getBitstreams()) {
+                    if (bitstream.getID().equals(b.getID())) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Taking into account 'accepted' flag, bitstream id or allfiles flag, decision date and access period,
      * either return cleanly or throw an AuthorizeException
      *
@@ -292,8 +336,8 @@ public class RequestItemServiceImpl implements RequestItemService {
         if (requestItem.isAccept_request()
                 // 2. Request access token is not null and matches supplied string
                 && (requestItem.getAccess_token() != null && requestItem.getAccess_token().equals(accessToken))
-                // 3. Request is 'allfiles' or for this bitstream ID
-                && (requestItem.isAllfiles() || bitstream.equals(requestItem.getBitstream()))
+                // 3. The requested bitstream belongs to the requested item or is linked to the requestItem
+                && requestedBitstreamBelongsToItem(context, bitstream, requestItem)
                 // 4. access expiry timestamp is null (forever), or is *after* the current time
                 && (requestItem.getAccess_expiry() == null || requestItem.getAccess_expiry().isAfter(Instant.now()))
         ) {
