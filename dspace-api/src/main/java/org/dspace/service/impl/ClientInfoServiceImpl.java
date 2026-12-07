@@ -60,10 +60,12 @@ public class ClientInfoServiceImpl implements ClientInfoService {
         String ip = remoteIp;
 
         if (isUseProxiesEnabled()) {
-            String xForwardedForIp = getXForwardedForIpValue(remoteIp, xForwardedForHeaderValue);
-
-            if (StringUtils.isNotBlank(xForwardedForIp) && isRequestFromTrustedProxy(ip)) {
-                ip = xForwardedForIp;
+            // Check the sender first: the header of a client that is not a trusted proxy is not read at all
+            if (StringUtils.isNotBlank(xForwardedForHeaderValue) && isRequestFromTrustedProxy(ip)) {
+                String xForwardedForIp = getXForwardedForIpValue(remoteIp, xForwardedForHeaderValue);
+                if (StringUtils.isNotBlank(xForwardedForIp)) {
+                    ip = xForwardedForIp;
+                }
             }
 
         } else if (StringUtils.isNotBlank(xForwardedForHeaderValue)) {
@@ -118,13 +120,14 @@ public class ClientInfoServiceImpl implements ClientInfoService {
         if (!ArrayUtils.contains(trustedIpRanges, localhostIP)) {
             trustedIpRanges = ArrayUtils.add(trustedIpRanges, localhostIP);
         }
-        try {
-            // Load all IPs into our IP Table
-            for (String ipRange : trustedIpRanges) {
+        // Load all IPs into our IP Table. An invalid range is skipped, so that it does not prevent the
+        // ranges after it (including localhost) from being loaded
+        for (String ipRange : trustedIpRanges) {
+            try {
                 ipTable.add(ipRange);
+            } catch (IPTable.IPFormatException e) {
+                log.error("Property 'proxies.trusted.ipranges' contains an invalid IP range", e);
             }
-        } catch (IPTable.IPFormatException e) {
-            log.error("Property 'proxies.trusted.ipranges' contains an invalid IP range", e);
         }
 
         // Is the UI IP address always trusted (default = true)
@@ -167,11 +170,21 @@ public class ClientInfoServiceImpl implements ClientInfoService {
     @Override
     public boolean isRequestFromTrustedProxy(String ipAddress) {
         try {
-            return trustedProxies != null && trustedProxies.contains(ipAddress);
+            // Only an IP address is checked, as contains() would look up a host name in DNS
+            return trustedProxies != null && ipAddress != null && InetAddresses.isInetAddress(ipAddress)
+                && trustedProxies.contains(ipAddress);
         } catch (IPTable.IPFormatException e) {
             log.error("Request contains invalid remote address", e);
             return false;
         }
+    }
+
+    @Override
+    public String getTrustedProxiesRegex() {
+        if (!isUseProxiesEnabled() || trustedProxies == null) {
+            return null;
+        }
+        return trustedProxies.toRegex();
     }
 
     /**
@@ -237,6 +250,7 @@ public class ClientInfoServiceImpl implements ClientInfoService {
     }
 
     private boolean isIPv4Address(String ipAddress) {
-        return InetAddresses.forString(ipAddress) instanceof Inet4Address;
+        // forString() throws an exception for a value that is not an IP address (e.g. "unknown" sent by a proxy)
+        return InetAddresses.isInetAddress(ipAddress) && InetAddresses.forString(ipAddress) instanceof Inet4Address;
     }
 }
