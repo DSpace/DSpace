@@ -30,6 +30,8 @@ import org.dspace.content.service.EntityService;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Context;
 import org.dspace.core.Utils;
+import org.dspace.core.factory.CoreServiceFactory;
+import org.dspace.service.ClientInfoService;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.statistics.export.factory.OpenURLTrackerLoggerServiceFactory;
@@ -56,6 +58,8 @@ public abstract class ExportEventProcessor {
             = ContentServiceFactory.getInstance().getItemService();
     private final OpenUrlService openUrlService
             = OpenURLTrackerLoggerServiceFactory.getInstance().getOpenUrlService();
+    private final ClientInfoService clientInfoService
+            = CoreServiceFactory.getInstance().getClientInfoService();
 
     private final Context context;
     private final HttpServletRequest request;
@@ -108,20 +112,8 @@ public abstract class ExportEventProcessor {
             throws UnsupportedEncodingException {
 
         //We have a valid url collect the rest of the data
-        String clientIP = request.getRemoteAddr();
-        if (configurationService.getBooleanProperty("useProxies", false) && request
-                .getHeader("X-Forwarded-For") != null) {
-            /* This header is a comma delimited list */
-            for (String xfip : request.getHeader("X-Forwarded-For").split(",")) {
-                /* proxy itself will sometime populate this header with the same value in
-                    remote address. ordering in spec is vague, we'll just take the last
-                    not equal to the proxy
-                */
-                if (!request.getHeader("X-Forwarded-For").contains(clientIP)) {
-                    clientIP = xfip.trim();
-                }
-            }
-        }
+        // Only honour X-Forwarded-For when it comes from a trusted proxy (see "proxies.trusted.ipranges")
+        String clientIP = clientInfoService.getClientIp(request);
         String clientUA = StringUtils.defaultIfBlank(request.getHeader("USER-AGENT"), "");
         String referer = StringUtils.defaultIfBlank(request.getHeader("referer"), "");
 
