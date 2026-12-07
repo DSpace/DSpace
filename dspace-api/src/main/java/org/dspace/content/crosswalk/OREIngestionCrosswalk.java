@@ -10,8 +10,10 @@ package org.dspace.content.crosswalk;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.UnknownHostException;
 import java.sql.SQLException;
 import java.text.NumberFormat;
 import java.time.Instant;
@@ -30,7 +32,9 @@ import org.apache.http.HttpStatus;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.utils.URIBuilder;
+import org.apache.http.conn.DnsResolver;
 import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.conn.SystemDefaultDnsResolver;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.client.DSpaceHttpClientFactory;
 import org.dspace.authorize.AuthorizeException;
@@ -85,6 +89,8 @@ public class OREIngestionCrosswalk
             Namespace.getNamespace("ds", "http://www.dspace.org/objectModel/");
 
     private String[] forbiddenHostUrls = null;
+    private Set<String> forbiddenHostnames = null;
+    private Set<InetAddress> forbiddenAddresses = null;
 
     protected BitstreamService bitstreamService = ContentServiceFactory.getInstance().getBitstreamService();
     protected BitstreamFormatService bitstreamFormatService = ContentServiceFactory.getInstance()
@@ -196,8 +202,7 @@ public class OREIngestionCrosswalk
             if (StringUtils.isBlank(href)) {
                 throw new CrosswalkException("The href attribute is required for the ORE ingestion.");
             }
-            try (CloseableHttpClient httpClient = DSpaceHttpClientFactory.getInstance()
-                    .buildWithRequestConfig(requestConfig)) {
+            try (CloseableHttpClient httpClient = buildHttpClient(requestConfig)) {
                 if (!validResourceUri(processedURL)) {
                     throw new FileNotFoundException("Invalid resource URI: " + processedURL);
                 }
@@ -316,8 +321,6 @@ public class OREIngestionCrosswalk
             log.error("Invalid resource URI: " + resourceUrl);
             return false;
         }
-        String resourceHost = resourceUri.getHost();
-
         Set<String> allowedSchemes = Set.of("http", "https");
         String resourceScheme = resourceUri.getScheme();
         if (resourceScheme == null ||
@@ -326,15 +329,14 @@ public class OREIngestionCrosswalk
             return false;
         }
 
-        initializeForbiddenHosts();
-        if (forbiddenHostUrls != null) {
-            for (String forbiddenHostUrl : forbiddenHostUrls) {
-                String forbiddenHost = extractHostname(forbiddenHostUrl);
-                if (forbiddenHost != null && Objects.equals(forbiddenHost, resourceHost)) {
-                    log.warn("Forbidden hostname in ORE resource URL: {}", resourceUrl);
-                    return false;
-                }
-            }
+        if (resourceUri.getHost() == null) {
+            log.warn("No hostname in ORE resource URL: {}", resourceUrl);
+            return false;
+        }
+        String resourceHost = resourceUri.getHost().toLowerCase(Locale.ROOT);
+        if (isForbiddenHost(resourceHost)) {
+            log.warn("Forbidden hostname in ORE resource URL: {}", resourceUrl);
+            return false;
         }
 
         // This is now very strict - it is up to administrators to configure a list of allowed URL prefixes.
@@ -343,8 +345,7 @@ public class OREIngestionCrosswalk
         if (configurationService.getBooleanProperty("oai.harvester.ore.file.validateHost", false)) {
             for (String allowedHost : configurationService
                     .getArrayProperty("oai.harvester.ore.file.allowedHosts")) {
-                if (Objects.equals(resourceUri.getHost().toLowerCase(Locale.ROOT),
-                        allowedHost.toLowerCase(Locale.ROOT))) {
+                if (Objects.equals(resourceHost, allowedHost.toLowerCase(Locale.ROOT))) {
                     return true;
                 }
             }
@@ -352,6 +353,85 @@ public class OREIngestionCrosswalk
             return true;
         }
         return false;
+    }
+
+    /**
+     * Check a hostname against the forbidden hosts. Names are compared case-insensitively and IP address
+     * literals in any notation (for example {@code [0:0:0:0:0:0:0:1]} or {@code [::ffff:127.0.0.1]}) are
+     * compared as addresses. This check does not resolve hostnames: names that resolve to a forbidden address
+     * are rejected when the connection is made, see {@link #buildHttpClient(RequestConfig)}.
+     * @param host hostname or IP address literal, IPv6 literals with or without brackets
+     * @return true if the host must not be requested
+     */
+    boolean isForbiddenHost(String host) {
+        initializeForbiddenHosts();
+        String hostname = StringUtils.removeEnd(StringUtils.removeStart(host, "["), "]").toLowerCase(Locale.ROOT);
+        if (forbiddenHostnames.contains(hostname)) {
+            return true;
+        }
+        InetAddress address = parseAddressLiteral(hostname);
+        return address != null && isForbiddenAddress(address);
+    }
+
+    /**
+     * Check an address against the forbidden addresses. Loopback, wildcard and link-local addresses (which
+     * include the 169.254.169.254 cloud metadata endpoint) are always forbidden, as are the IP addresses
+     * configured in oai.harvester.ore.file.forbiddenHostUrls.
+     * @param address the address to check
+     * @return true if the address must not be requested
+     */
+    boolean isForbiddenAddress(InetAddress address) {
+        initializeForbiddenHosts();
+        return address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isLinkLocalAddress()
+                || forbiddenAddresses.contains(address);
+    }
+
+    /**
+     * Build the HTTP client for ORE resources. Its DNS resolver rejects hosts that resolve to a forbidden
+     * address, so the check also applies to hostnames that point to internal addresses and to redirects
+     * (if enabled). When an outbound proxy is configured, the proxy resolves the target host, so only
+     * {@link #validResourceUri(String)} applies.
+     * @param requestConfig the request configuration
+     * @return the client
+     */
+    CloseableHttpClient buildHttpClient(RequestConfig requestConfig) {
+        String proxyHost = configurationService.getProperty("http.proxy.host");
+        DnsResolver dnsResolver = host -> {
+            if (StringUtils.equalsIgnoreCase(host, proxyHost)) {
+                return SystemDefaultDnsResolver.INSTANCE.resolve(host);
+            }
+            if (isForbiddenHost(host)) {
+                throw new UnknownHostException("Forbidden host for ORE resource: " + host);
+            }
+            InetAddress[] addresses = SystemDefaultDnsResolver.INSTANCE.resolve(host);
+            for (InetAddress address : addresses) {
+                if (isForbiddenAddress(address)) {
+                    log.warn("ORE resource host {} resolves to forbidden address {}", host, address.getHostAddress());
+                    throw new UnknownHostException("Forbidden address for ORE resource host: " + host);
+                }
+            }
+            return addresses;
+        };
+        return DSpaceHttpClientFactory.getInstance().builder(true)
+                .setDefaultRequestConfig(requestConfig)
+                .setDnsResolver(dnsResolver)
+                .build();
+    }
+
+    /**
+     * Parse an IP address literal without a DNS lookup.
+     * @param host hostname or IP address literal without brackets
+     * @return the address, or null if the host is not an IP address literal
+     */
+    private InetAddress parseAddressLiteral(String host) {
+        if (StringUtils.isBlank(host) || !(host.contains(":") || host.matches("[0-9.]+"))) {
+            return null;
+        }
+        try {
+            return InetAddress.getByName(host);
+        } catch (UnknownHostException e) {
+            return null;
+        }
     }
 
     /**
@@ -397,6 +477,25 @@ public class OREIngestionCrosswalk
             forbiddenHostUrls = configurationService.getArrayProperty(
                     "oai.harvester.ore.file.forbiddenHostUrls",
                     defaultForbiddenUrlPrefixes.toArray(new String[0]));
+        }
+        if (forbiddenHostnames == null) {
+            Set<String> hostnames = new HashSet<>();
+            Set<InetAddress> addresses = new HashSet<>();
+            for (String forbiddenHostUrl : forbiddenHostUrls) {
+                String forbiddenHost = extractHostname(forbiddenHostUrl);
+                if (forbiddenHost == null) {
+                    continue;
+                }
+                forbiddenHost = StringUtils.removeEnd(StringUtils.removeStart(forbiddenHost, "["), "]");
+                InetAddress address = parseAddressLiteral(forbiddenHost);
+                if (address != null) {
+                    addresses.add(address);
+                } else {
+                    hostnames.add(forbiddenHost);
+                }
+            }
+            forbiddenAddresses = addresses;
+            forbiddenHostnames = hostnames;
         }
     }
 
