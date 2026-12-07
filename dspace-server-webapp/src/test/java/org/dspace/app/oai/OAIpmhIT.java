@@ -11,9 +11,7 @@ package org.dspace.app.oai;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -44,14 +42,12 @@ import org.dspace.builder.CommunityBuilder;
 import org.dspace.content.Community;
 import org.dspace.services.ConfigurationService;
 import org.dspace.xoai.services.api.EarliestDateResolver;
-import org.dspace.xoai.services.api.cache.XOAICacheService;
 import org.dspace.xoai.services.api.config.XOAIManagerResolver;
 import org.dspace.xoai.services.api.xoai.DSpaceFilterResolver;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -82,10 +78,6 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
     private final String DEFAULT_CONTEXT_PATH = "request";
     private final String DEFAULT_CONTEXT = ROOT_PATH + DEFAULT_CONTEXT_PATH;
 
-    // Mock to ensure XOAI caching is disabled for all tests (see @Before method)
-    @MockBean
-    private XOAICacheService xoaiCacheService;
-
     // Spy on the current EarliestDateResolver bean, to allow us to change behavior in tests below
     @SpyBean
     private EarliestDateResolver earliestDateResolver;
@@ -115,10 +107,6 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
         } catch (ClassNotFoundException ce) {
             Assume.assumeNoException(ce);
         }
-
-        // Disable XOAI Caching for ALL tests
-        when(xoaiCacheService.isActive()).thenReturn(false);
-        when(xoaiCacheService.hasCache(anyString())).thenReturn(false);
     }
 
     @Test

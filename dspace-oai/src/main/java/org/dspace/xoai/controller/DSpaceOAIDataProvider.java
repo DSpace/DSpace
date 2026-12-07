@@ -42,7 +42,6 @@ import org.apache.logging.log4j.Logger;
 import org.dspace.app.util.XMLUtils;
 import org.dspace.core.Context;
 import org.dspace.services.ConfigurationService;
-import org.dspace.xoai.services.api.cache.XOAICacheService;
 import org.dspace.xoai.services.api.config.XOAIManagerResolver;
 import org.dspace.xoai.services.api.config.XOAIManagerResolverException;
 import org.dspace.xoai.services.api.context.ContextService;
@@ -76,8 +75,6 @@ public class DSpaceOAIDataProvider {
     private TransformerFactory htmlTransformerFactory = null;
     private byte[] htmlTransformerSource = null;
 
-    @Autowired
-    XOAICacheService cacheService;
     @Autowired
     ContextService contextService;
     @Autowired
@@ -174,17 +171,7 @@ public class DSpaceOAIDataProvider {
             }
             response.setCharacterEncoding("UTF-8");
 
-            String identification = xoaiContext + parameters.requestID();
-
-            if (cacheService.isActive()) {
-                if (!cacheService.hasCache(identification)) {
-                    cacheService.store(identification, dataProvider.handle(parameters));
-                }
-
-                cacheService.handle(identification, out);
-            } else {
-                dataProvider.handle(parameters, out);
-            }
+            dataProvider.handle(parameters, out);
 
             if (shouldServeAsHTML) {
                 OutputStream responseOut = response.getOutputStream();
