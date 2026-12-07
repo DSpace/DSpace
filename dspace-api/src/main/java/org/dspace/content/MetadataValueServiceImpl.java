@@ -55,8 +55,10 @@ public class MetadataValueServiceImpl implements MetadataValueService {
 //An update here isn't needed, this is persisted upon the merge of the owning object
 //        metadataValueDAO.save(context, metadataValue);
         metadataValue = metadataValueDAO.create(context, metadataValue);
-        log.info(LogHelper.getHeader(context, "add_metadatavalue",
-                                     "metadata_value_id=" + metadataValue.getID()));
+        // local alias: the lambda below needs an effectively final variable
+        MetadataValue createdValue = metadataValue;
+        LogHelper.logContentChange(log, context, "add_metadatavalue",
+                                   () -> "metadata_value_id=" + createdValue.getID());
 
         return metadataValue;
     }
@@ -82,8 +84,8 @@ public class MetadataValueServiceImpl implements MetadataValueService {
     @Override
     public void update(Context context, MetadataValue metadataValue) throws SQLException {
         metadataValueDAO.save(context, metadataValue);
-        log.info(LogHelper.getHeader(context, "update_metadatavalue",
-                                      "metadata_value_id=" + metadataValue.getID()));
+        LogHelper.logContentChange(log, context, "update_metadatavalue",
+                                   () -> "metadata_value_id=" + metadataValue.getID());
 
     }
 
@@ -104,8 +106,8 @@ public class MetadataValueServiceImpl implements MetadataValueService {
 
     @Override
     public void delete(Context context, MetadataValue metadataValue) throws SQLException {
-        log.info(LogHelper.getHeader(context, "delete_metadata_value",
-                                      " metadata_value_id=" + metadataValue.getID()));
+        LogHelper.logContentChange(log, context, "delete_metadata_value",
+                                   () -> " metadata_value_id=" + metadataValue.getID());
         metadataValueDAO.delete(context, metadataValue);
     }
 

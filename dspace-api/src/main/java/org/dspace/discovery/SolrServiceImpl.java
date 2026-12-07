@@ -165,7 +165,11 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                     getIndexableObjectFactory(indexableObject);
             if (force || requiresIndexing(indexableObject.getUniqueIndexID(), indexableObject.getLastModified())) {
                 update(context, indexableObjectFactory, indexableObject);
-                log.info(LogHelper.getHeader(context, "indexed_object", indexableObject.getUniqueIndexID()));
+                // An INFO line per indexed object floods the logs during a (re)index run;
+                // the object change itself is recorded by the audit trail.
+                if (log.isDebugEnabled()) {
+                    log.debug(LogHelper.getHeader(context, "indexed_object", indexableObject.getUniqueIndexID()));
+                }
             }
         } catch (IOException | SQLException | SolrServerException | SearchServiceException e) {
             log.error(e.getMessage(), e);
@@ -1601,7 +1605,10 @@ public class SolrServiceImpl implements SearchService, IndexingService {
                         getIndexableObjectFactory(indexableObject);
                 if (force || requiresIndexing(indexableObject.getUniqueIndexID(), indexableObject.getLastModified())) {
                     update(context, indexableObjectFactory, indexableObject, true);
-                    log.info(LogHelper.getHeader(context, "indexed_object", indexableObject.getUniqueIndexID()));
+                    if (log.isDebugEnabled()) {
+                        log.debug(LogHelper.getHeader(context, "indexed_object",
+                                                      indexableObject.getUniqueIndexID()));
+                    }
                 }
             } catch (IOException | SQLException | SolrServerException | SearchServiceException e) {
                 log.error(e.getMessage(), e);

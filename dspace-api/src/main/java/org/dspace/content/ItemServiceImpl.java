@@ -271,17 +271,12 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             throw new IllegalArgumentException(
                     "Attempting to create an item for a workspace item that already contains an item");
         }
-        Item item = null;
-        if (uuid != null) {
-            item = createItem(context, uuid);
-        } else {
-            item = createItem(context);
-        }
+        Item item = uuid != null ? createItem(context, uuid) : createItem(context);
         workspaceItem.setItem(item);
 
 
-        log.info(LogHelper.getHeader(context, "create_item", "item_id="
-                + item.getID()));
+        LogHelper.logContentChange(log, context, "create_item", () -> "item_id="
+                + item.getID());
 
         return item;
     }
@@ -298,9 +293,9 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             collection.setTemplateItem(template);
             template.setTemplateItemOf(collection);
 
-            log.info(LogHelper.getHeader(context, "create_template_item",
-                                          "collection_id=" + collection.getID() + ",template_item_id="
-                                              + template.getID()));
+            LogHelper.logContentChange(log, context, "create_template_item",
+                                       () -> "collection_id=" + collection.getID()
+                                           + ",template_item_id=" + template.getID());
 
             return template;
         }
@@ -489,8 +484,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         // Check authorisation
         authorizeService.authorizeAction(context, item, Constants.ADD);
 
-        log.info(LogHelper.getHeader(context, "add_bundle", "item_id="
-            + item.getID() + ",bundle_id=" + bundle.getID()));
+        LogHelper.logContentChange(log, context, "add_bundle", () -> "item_id="
+            + item.getID() + ",bundle_id=" + bundle.getID());
 
         // Check it's not already there
         if (item.getBundles().contains(bundle)) {
@@ -527,8 +522,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         // Check authorisation
         authorizeService.authorizeAction(context, item, Constants.REMOVE);
 
-        log.info(LogHelper.getHeader(context, "remove_bundle", "item_id="
-            + item.getID() + ",bundle_id=" + bundle.getID()));
+        LogHelper.logContentChange(log, context, "remove_bundle", () -> "item_id="
+            + item.getID() + ",bundle_id=" + bundle.getID());
 
         context.addEvent(new Event(Event.REMOVE, Constants.ITEM, item.getID(),
             Constants.BUNDLE, bundle.getID(), bundle.getName(), DetailType.DSO_NAME,
@@ -597,7 +592,7 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         context.addEvent(new Event(Event.CREATE, Constants.ITEM, item.getID(), null,
                                    DetailType.DSO_SUMMARY, getIdentifiers(context, item)));
 
-        log.info(LogHelper.getHeader(context, "create_item", "item_id=" + item.getID()));
+        LogHelper.logContentChange(log, context, "create_item", () -> "item_id=" + item.getID());
 
         return item;
     }
@@ -616,7 +611,7 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         context.addEvent(new Event(Event.CREATE, Constants.ITEM, item.getID(), null,
                                    DetailType.DSO_SUMMARY, getIdentifiers(context, item)));
 
-        log.info(LogHelper.getHeader(context, "create_item", "item_id=" + item.getID()));
+        LogHelper.logContentChange(log, context, "create_item", () -> "item_id=" + item.getID());
 
         return item;
     }
@@ -674,8 +669,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             authorizeService.authorizeAction(context, item, Constants.WRITE);
         }
 
-        log.info(LogHelper.getHeader(context, "update_item", "item_id="
-            + item.getID()));
+        LogHelper.logContentChange(log, context, "update_item", () -> "item_id="
+            + item.getID());
 
         super.update(context, item);
 
@@ -781,8 +776,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         }
 
         // Write log
-        log.info(LogHelper.getHeader(context, "withdraw_item", "user="
-            + e.getEmail() + ",item_id=" + item.getID()));
+        LogHelper.logContentChange(log, context, "withdraw_item", () -> "user="
+            + e.getEmail() + ",item_id=" + item.getID());
     }
 
     @Override
@@ -847,8 +842,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         }
 
         // Write log
-        log.info(LogHelper.getHeader(context, "reinstate_item", "user="
-            + e.getEmail() + ",item_id=" + item.getID()));
+        LogHelper.logContentChange(log, context, "reinstate_item", () -> "user="
+            + e.getEmail() + ",item_id=" + item.getID());
     }
 
     @Override
@@ -868,8 +863,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         context.addEvent(new Event(Event.DELETE, Constants.ITEM, item.getID(),
             item.getHandle(), DetailType.HANDLE, getIdentifiers(context, item)));
 
-        log.info(LogHelper.getHeader(context, "delete_item", "item_id="
-            + item.getID()));
+        LogHelper.logContentChange(log, context, "delete_item", () -> "item_id="
+            + item.getID());
         //remove subscription related with it
         subscribeService.deleteByDspaceObject(context, item);
         // Remove relationships
@@ -1104,8 +1099,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
 
         bundleService.delete(context, b);
 
-        log.info(LogHelper.getHeader(context, "remove_bundle", "item_id="
-            + item.getID() + ",bundle_id=" + b.getID()));
+        LogHelper.logContentChange(log, context, "remove_bundle", () -> "item_id="
+            + item.getID() + ",bundle_id=" + b.getID());
         context
             .addEvent(new Event(Event.REMOVE, Constants.ITEM, item.getID(), Constants.BUNDLE, b.getID(),
                 b.getName(), DetailType.DSO_NAME));
@@ -1376,16 +1371,14 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         // If we are moving from the owning collection, update that too
         if (isOwningCollection(item, from)) {
             // Update the owning collection
-            log.info(LogHelper.getHeader(context, "move_item",
-                                          "item_id=" + item.getID() + ", from " +
+            LogHelper.logContentChange(log, context, "move_item", () -> "item_id=" + item.getID() + ", from " +
                                               "collection_id=" + from.getID() + " to " +
-                                              "collection_id=" + to.getID()));
+                                              "collection_id=" + to.getID());
             item.setOwningCollection(to);
 
             // If applicable, update the item policies
             if (inheritDefaultPolicies) {
-                log.info(LogHelper.getHeader(context, "move_item",
-                                              "Updating item with inherited policies"));
+                LogHelper.logContentChange(log, context, "move_item", () -> "Updating item with inherited policies");
                 inheritCollectionDefaultPolicies(context, item, to);
             }
 
