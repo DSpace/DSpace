@@ -67,6 +67,7 @@ public class RequestItemTest extends AbstractUnitTest {
     private Community parentCommunity;
     private Collection collection;
     private Item item;
+    private Item item2;
     private Bitstream bitstream;
     private Context context;
 
@@ -115,6 +116,10 @@ public class RequestItemTest extends AbstractUnitTest {
             item = ItemBuilder
                     .createItem(context, collection)
                     .withTitle("Item")
+                    .build();
+            item2 = ItemBuilder
+                    .createItem(context, collection)
+                    .withTitle("Item 2")
                     .build();
             InputStream is = new ByteArrayInputStream(new byte[0]);
             bitstream = BitstreamBuilder
@@ -264,6 +269,57 @@ public class RequestItemTest extends AbstractUnitTest {
 
         // Try to access different bitstream when allfiles=false
         requestItemService.authorizeAccessByAccessToken(context, request, otherBitstream, request.getAccess_token());
+    }
+
+    @Test(expected = AuthorizeException.class)
+    public void testCrossItemAuthorizeWithAllFiles() throws Exception {
+        // Create request for all files on item 2
+        RequestItem request = RequestItemBuilder
+                .createRequestItem(context, item2, null)
+                .withAcceptRequest(true)
+                .withAccessToken("test-token")
+                .withAllFiles(true)
+                .build();
+
+        // Try to access restricted bitstream belonging to item 1
+        // using 'allfiles' request token for item 2
+        requestItemService.authorizeAccessByAccessToken(context, request, bitstream, request.getAccess_token());
+    }
+
+    @Test
+    public void testSameItemAuthorizeWithAllFiles() throws Exception {
+        // Create request for all files on item 1
+        RequestItem request = RequestItemBuilder
+                .createRequestItem(context, item, null)
+                .withAcceptRequest(true)
+                .withAccessToken("test-token")
+                .withAllFiles(true)
+                .build();
+
+        // Access to a bitstream in the ORIGINAL bundle of the same item should be allowed
+        requestItemService.authorizeAccessByAccessToken(context, request, bitstream, request.getAccess_token());
+    }
+
+    @Test(expected = AuthorizeException.class)
+    public void testAuthorizeWithAllFilesOtherBundle() throws Exception {
+        // Create request for all files on item 1
+        RequestItem request = RequestItemBuilder
+                .createRequestItem(context, item, null)
+                .withAcceptRequest(true)
+                .withAccessToken("test-token")
+                .withAllFiles(true)
+                .build();
+
+        // Create bitstream on item 1 outside the ORIGINAL bundle
+        InputStream is = new ByteArrayInputStream(new byte[0]);
+        Bitstream otherBundleBitstream = BitstreamBuilder
+                .createBitstream(context, item, is, "PRIVATE")
+                .withName("OtherBundleBitstream")
+                .build();
+
+        // Try to access it using the 'allfiles' request token for item 1
+        requestItemService.authorizeAccessByAccessToken(context, request, otherBundleBitstream,
+                request.getAccess_token());
     }
 
     @Test
