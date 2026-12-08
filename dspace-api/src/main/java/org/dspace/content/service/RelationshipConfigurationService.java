@@ -8,6 +8,7 @@
 package org.dspace.content.service;
 
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -15,7 +16,7 @@ import org.dspace.content.Item;
 import org.dspace.content.MetadataValue;
 import org.dspace.content.Relationship;
 import org.dspace.content.RelationshipTypeConfiguration;
-import org.dspace.content.authority.ItemAuthorityExtraMetadataGenerator;
+import org.dspace.content.enhancer.generator.RelationshipMetadataGenerator;
 import org.dspace.core.Context;
 
 /**
@@ -25,8 +26,8 @@ import org.dspace.core.Context;
  * {@link org.dspace.content.RelationshipType} database entity. A persisted {@link org.dspace.content.Relationship}
  * may store a configuration key identifying which configured semantics apply to that relationship.
  *
- * Implementations may also provide compatibility mappings from existing authority configuration, for example while
- * migrating existing CRIS authority-backed relationships to the configuration-backed relationship model.
+ * Implementations may also resolve relationships created from the authority configuration while a repository moves
+ * to configuration-backed relationships.
  */
 public interface RelationshipConfigurationService {
 
@@ -46,6 +47,21 @@ public interface RelationshipConfigurationService {
     RelationshipTypeConfiguration findForMetadataValue(Context context, MetadataValue value) throws SQLException;
 
     /**
+     * Resolves the relationship configuration applicable to the supplied metadata value
+     * for relationship creation, without validating fields against the metadata registry.
+     *
+     * Metadata registry validation is deferred to {@link #validateForCreation}.
+     *
+     * @param context current DSpace context
+     * @param value   metadata value for which relationship configuration should be resolved
+     * @return the matching relationship configuration, or {@code null} if no configuration applies
+     * @throws IllegalArgumentException if multiple configurations match
+     * @throws SQLException if a database error occurs during resolution
+     */
+    RelationshipTypeConfiguration findForMetadataValueForCreation(Context context, MetadataValue value)
+        throws SQLException;
+
+    /**
      * Resolves the configuration associated with a relationship using its persisted
      * configuration key.
      *
@@ -57,6 +73,39 @@ public interface RelationshipConfigurationService {
      * @throws SQLException                       if an error occurs while accessing the metadata registry
      */
     RelationshipTypeConfiguration getRelationshipConfig(Context context, Relationship relationship) throws SQLException;
+
+    /**
+     * Resolves and validates the configuration applicable to the supplied
+     * relationship for reuse within a single operation.
+     *
+     * The returned object provides access to the relationship's primary metadata
+     * classification and validated metadata generators without repeatedly
+     * resolving or validating the configuration.
+     *
+     * @param context      current DSpace context
+     * @param relationship relationship whose configuration should be resolved
+     * @return the resolved relationship configuration
+     * @throws IllegalArgumentException           if the relationship configuration cannot be resolved
+     * @throws RelationshipConfigurationException if a configured primary metadata field does not exist
+     * @throws SQLException                       if an error occurs while accessing the metadata registry
+     */
+    ResolvedRelationshipConfiguration resolveRelationshipConfiguration(Context context, Relationship relationship)
+        throws SQLException;
+
+    /**
+     * Resolves the configuration associated with a relationship for relationship creation,
+     * without validating fields against the metadata registry.
+     *
+     * Metadata registry validation is deferred to {@link #validateForCreation}.
+     *
+     * @param context      current DSpace context
+     * @param relationship relationship whose configuration should be resolved
+     * @return the resolved relationship configuration
+     * @throws IllegalArgumentException if the configuration key is missing or not resolvable
+     * @throws SQLException if a database error occurs during resolution
+     */
+    RelationshipTypeConfiguration getRelationshipConfigForCreation(Context context, Relationship relationship)
+        throws SQLException;
 
     /**
      * Validates that the supplied Items can be used as the left and right endpoints of a relationship using the given
@@ -129,6 +178,27 @@ public interface RelationshipConfigurationService {
         throws SQLException;
 
     /**
+     * Checks whether the supplied relationship-backed metadata value may be removed.
+     *
+     * A value is deletable when it is the primary metadata value of its relationship under a resolvable
+     * configuration. A value whose configuration key is unknown is also deletable, so that relationships whose
+     * configuration has disappeared can still be cleaned up. A resolvable additional (enhancer-managed) value is not
+     * deletable: those values are owned by the enhancer and must survive user-facing removals.
+     *
+     * Other resolution failures raise the same errors as normal configuration resolution: missing or duplicate
+     * keys and authority-derived configurations that do not support the relationship endpoints.
+     *
+     * @param context       current DSpace context
+     * @param relationship  relationship containing the metadata value's Item
+     * @param metadataValue metadata value to check
+     * @return {@code true} if the value may be removed, {@code false} otherwise
+     * @throws IllegalArgumentException if the relationship configuration is invalid
+     * @throws SQLException             if an error occurs while accessing the metadata registry
+     */
+    boolean isMetadataDeletable(Context context, Relationship relationship, MetadataValue metadataValue)
+        throws SQLException;
+
+    /**
      * Returns the primary metadata field configured for the specified relationship endpoint.
      * A relationship endpoint may have no primary metadata field configured.
      *
@@ -194,7 +264,38 @@ public interface RelationshipConfigurationService {
      *                                  is not an endpoint of the relationship
      * @throws SQLException             if an error occurs while accessing the metadata registry
      */
-    Optional<ItemAuthorityExtraMetadataGenerator> getMetadataGenerator(Context context, Relationship relationship,
-                                                                       Item endpoint, String metadataField)
+    Optional<RelationshipMetadataGenerator> getMetadataGenerator(Context context, Relationship relationship,
+                                                                 Item endpoint, String metadataField)
         throws SQLException;
+
+    /**
+     * Provides access to the validated configuration of a specific relationship.
+     *
+     * Instances are intended for reuse within a single operation and should not
+     * be retained across operations.
+     */
+    interface ResolvedRelationshipConfiguration {
+
+        /**
+         * Checks whether the supplied metadata value belongs to the primary
+         * metadata field configured for its relationship endpoint.
+         *
+         * @param metadataValue the metadata value to classify
+         * @return true if the metadata value belongs to the primary field
+         * @throws IllegalArgumentException if the metadata value does not belong
+         *                                  to the resolved relationship or its endpoints
+         */
+        boolean isPrimaryMetadata(MetadataValue metadataValue);
+
+        /**
+         * Returns the validated metadata generators for the specified endpoint.
+         * Generators referencing unregistered target or source metadata fields
+         * are excluded.
+         *
+         * @param endpoint the relationship endpoint
+         * @return the configured and validated metadata generators
+         * @throws IllegalArgumentException if the Item is not a relationship endpoint
+         */
+        Map<String, RelationshipMetadataGenerator> getMetadataGenerators(Item endpoint);
+    }
 }
