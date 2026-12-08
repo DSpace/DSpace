@@ -11,7 +11,10 @@ import static org.dspace.app.rest.utils.ContextUtil.obtainContext;
 import static org.dspace.app.rest.utils.RegexUtils.REGEX_REQUESTMAPPING_IDENTIFIER_AS_UUID;
 import static org.springframework.web.bind.annotation.RequestMethod.PUT;
 
+import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
@@ -45,6 +48,7 @@ import org.dspace.usage.UsageEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRange;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -189,6 +193,9 @@ public class BitstreamRestController {
             // Generate a special bitstream resource stream depending on whether we are accessing by token
             // or eperson / group access
             org.dspace.app.rest.utils.BitstreamResource bitstreamResource;
+            // Check configuration to determine if authors can bypass authorization for restricted bitstreams
+            boolean skipAuth = configurationService.getBooleanProperty(
+                    "core.authorization.bitstream.author.bypass-restrictions", false);
             if (authorizedByAccessToken) {
                 // Get input stream using temporary privileged context
                 bitstreamResource = new org.dspace.app.rest.utils.BitstreamResourceAccessByToken(name, uuid,
@@ -196,18 +203,15 @@ public class BitstreamRestController {
                                 context.getSpecialGroupUuids(), citationEnabledForBitstream, accessToken);
             } else {
                 // Get input stream using default user/group authorization
-                // Check configuration to determine if authors can bypass authorization for restricted bitstreams
-                boolean skipAuth = configurationService.getBooleanProperty(
-                        "core.authorization.bitstream.author.bypass-restrictions", false);
                 bitstreamResource =
                         new org.dspace.app.rest.utils.BitstreamResource(name, uuid,
                                 currentUser != null ? currentUser.getID() : null,
                                 context.getSpecialGroupUuids(), citationEnabledForBitstream, skipAuth);
             }
 
-            // We have all the data we need, close the connection to the database so that it doesn't stay open during
-            // download/streaming
-            context.complete();
+            // The database connection is still needed below to check whether the assetstore supports native
+            // range retrieval. Each branch below completes the context before the data is streamed, so that the
+            // connection doesn't stay open during download/streaming.
 
             // Set http headers
             HttpHeadersInitializer httpHeadersInitializer = new HttpHeadersInitializer()
@@ -240,20 +244,131 @@ public class BitstreamRestController {
             // Send the data
             if (httpHeadersInitializer.isValid()) {
                 HttpHeaders httpHeaders = httpHeadersInitializer.initialiseHeaders();
-
+                // HEAD requests do not require an S3 input stream.
                 if (RequestMethod.HEAD.name().equals(request.getMethod())) {
                     log.debug("HEAD request - no response body");
+                    context.complete();
                     return ResponseEntity.ok().headers(httpHeaders).build();
                 }
+                String rangeHeader = request.getHeader(HttpHeaders.RANGE);
+                // Native range retrieval for supported assetstores. Requests authorized by access token, with
+                // citation cover page or with the author bypass enabled keep using the default mechanism below,
+                // because native range retrieval always performs a regular READ authorization check.
+                if (RequestMethod.GET.name().equals(request.getMethod())
+                    && !authorizedByAccessToken
+                    && !skipAuth
+                    && !Boolean.TRUE.equals(citationEnabledForBitstream)
+                    && StringUtils.isNotBlank(rangeHeader)
+                    && request.getHeader(HttpHeaders.IF_RANGE) == null
+                    && bitstreamService.supportsRange(bit)) {
 
+                    List<HttpRange> ranges;
+                    try {
+                        ranges = HttpRange.parseRanges(rangeHeader);
+                    } catch (IllegalArgumentException e) {
+                        context.complete();
+                        return ResponseEntity.status(416).header(HttpHeaders.CONTENT_RANGE, "bytes */" + filesize)
+                                             .build();
+                    }
+                    // Optimize single-range requests only.
+                    if (ranges.size() == 1) {
+                        long start;
+                        long end;
+                        try {
+                            if (filesize <= 0) {
+                                throw new IllegalArgumentException("Empty bitstream");
+                            }
+                            HttpRange range = ranges.get(0);
+                            start = range.getRangeStart(filesize);
+                            end = range.getRangeEnd(filesize);
+                            if (start < 0 || start >= filesize || end < start || end >= filesize) {
+                                throw new IllegalArgumentException("Invalid byte range");
+                            }
+                        } catch (IllegalArgumentException e) {
+                            context.complete();
+                            return ResponseEntity.status(416).header(HttpHeaders.CONTENT_RANGE, "bytes */" + filesize)
+                                                 .build();
+                        }
+                        long length = end - start + 1;
+                        sendNativeRange(context, bit, start, length, filesize, httpHeaders, response);
+                        return null;
+                    }
+                }
+                // Existing DSpace download mechanism.
+                context.complete();
                 return ResponseEntity.ok().headers(httpHeaders).body(bitstreamResource);
             }
+            context.complete();
 
         } catch (ClientAbortException ex) {
             log.debug("Client aborted the request before the download was completed. " +
                           "Client is probably switching to a Range request.", ex);
         }
         return null;
+    }
+
+    /**
+     * Stream a single byte range directly from a range-aware assetstore
+     * (see {@link org.dspace.storage.bitstore.RangeReadableBitStore}) as a
+     * {@code 206 Partial Content} response. The context is always completed by this method,
+     * so that the database connection is released before the data is streamed to the client.
+     *
+     * @param context   DSpace context, completed by this method
+     * @param bitstream the bitstream to stream
+     * @param offset    zero-based position of the first byte to send
+     * @param length    number of bytes to send
+     * @param totalSize total size of the bitstream in bytes, used for the {@code Content-Range} header
+     * @param headers   response headers prepared for the download; {@code Content-Length} and
+     *                  {@code Content-Range} are replaced by range specific values
+     * @param response  the HTTP response to write to
+     * @throws IOException        if reading from the assetstore or writing the response fails,
+     *                            including a premature end of the range stream
+     * @throws SQLException       if database error
+     * @throws AuthorizeException if the current user is not allowed to READ the bitstream
+     */
+    private void sendNativeRange(Context context, Bitstream bitstream, long offset, long length, long totalSize,
+                                 HttpHeaders headers, HttpServletResponse response)
+        throws IOException, SQLException, AuthorizeException {
+
+        long end = offset + length - 1;
+        log.debug("Native range retrieval: bitstream={}, offset={}, length={}, totalSize={}", bitstream.getID(),
+                  offset, length, totalSize);
+
+        InputStream rangeStream;
+        try {
+            rangeStream = bitstreamService.retrieveRange(context, bitstream, offset, length);
+        } finally {
+            // Release the database connection before streaming, also if the retrieval failed.
+            context.complete();
+        }
+
+        try (InputStream input = rangeStream) {
+            headers.forEach((name, values) -> {
+                if (!HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name) &&
+                    !HttpHeaders.CONTENT_RANGE.equalsIgnoreCase(name)) {
+                    values.forEach(value -> response.addHeader(name, value));
+                }
+            });
+
+            response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+            response.setHeader(HttpHeaders.CONTENT_RANGE, "bytes " + offset + "-" + end + "/" + totalSize);
+            response.setContentLengthLong(length);
+            OutputStream output = response.getOutputStream();
+            byte[] buffer = new byte[BUFFER_SIZE];
+            long remaining = length;
+            while (remaining > 0) {
+                int bytesToRead = (int) Math.min(buffer.length, remaining);
+
+                int bytesRead = input.read(buffer, 0, bytesToRead);
+
+                if (bytesRead == -1) {
+                    throw new EOFException("Unexpected end of S3 range stream");
+                }
+                output.write(buffer, 0, bytesRead);
+                remaining -= bytesRead;
+            }
+            output.flush();
+        }
     }
 
     /**

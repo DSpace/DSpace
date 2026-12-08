@@ -181,6 +181,35 @@ public interface BitstreamService extends DSpaceObjectService<Bitstream>, DSpace
         throws IOException, SQLException, AuthorizeException;
 
     /**
+     * Retrieve a byte range of a bitstream directly from its assetstore, without reading
+     * the whole file. Only supported if {@link #supportsRange(Bitstream)} returns true.
+     * The caller is responsible for closing the stream.
+     *
+     * @param context   DSpace context object
+     * @param bitstream the bitstream to read from
+     * @param offset    zero-based position of the first byte to return
+     * @param length    number of bytes to return, starting at {@code offset}
+     * @return an input stream containing exactly the requested bytes
+     * @throws IOException                   if the range cannot be read from the assetstore
+     * @throws SQLException                  if database error
+     * @throws AuthorizeException            if the current user is not allowed to READ the bitstream
+     * @throws IllegalArgumentException      if the requested range lies outside the bitstream
+     * @throws UnsupportedOperationException if the assetstore does not support range retrieval
+     */
+    InputStream retrieveRange(Context context, Bitstream bitstream, long offset, long length)
+        throws IOException, SQLException, AuthorizeException;
+
+    /**
+     * Check whether the assetstore of the given bitstream supports
+     * native byte range retrieval (see {@link #retrieveRange}).
+     *
+     * @param bitstream the bitstream to check
+     * @return true if a byte range of this bitstream can be retrieved natively, false otherwise
+     * @throws IOException if the assetstore cannot be determined
+     */
+    boolean supportsRange(Bitstream bitstream) throws IOException;
+
+    /**
      * Determine if this bitstream is registered (available elsewhere on
      * filesystem than in assetstore). More about registered items:
      * https://wiki.lyrasis.org/display/DSDOC3x/Registering+(not+Importing)+Bitstreams+via+Simple+Archive+Format
