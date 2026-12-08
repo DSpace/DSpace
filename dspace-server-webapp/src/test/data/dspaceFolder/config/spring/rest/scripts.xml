@@ -58,4 +58,9 @@
         <property name="dspaceRunnableClass" value="org.dspace.deletion.process.DSpaceObjectDeletionProcess"/>
     </bean>
 
+    <!-- Not runnable from REST: the solr-core-management script is CLI-only -->
+    <bean id="solr-core-management" class="org.dspace.app.solr.SolrCoreExportImportScriptConfiguration" primary="true">
+        <property name="description" value="Unsupported REST solr-core-management script"/>
+    </bean>
+
 </beans>
