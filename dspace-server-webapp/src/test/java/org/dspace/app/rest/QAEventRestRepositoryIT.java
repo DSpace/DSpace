@@ -1157,6 +1157,32 @@ public class QAEventRestRepositoryIT extends AbstractControllerIntegrationTest {
         assertThat(processedEvent.getEperson().getID(), is(admin.getID()));
     }
 
+    /**
+     * This test assures an unauthorized user can not delete QAEvents
+     */
+    @Test
+    public void unAuthorizedDeletionTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                .withName("Parent Community")
+                .build();
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+                .withName("Collection 1")
+                .build();
+        QAEvent event1 = QAEventBuilder.createTarget(context, col1, "Science and Freedom")
+                .withTopic(QANotifyPatterns.TOPIC_ENRICH_MISSING_PID)
+                .withMessage("{\"pids[0].type\":\"doi\",\"pids[0].value\":\"10.2307/2144300\"}")
+                .build();
+        context.restoreAuthSystemState();
+        // Checks with actually existing QAevent.
+        getClient().perform(delete("/api/integration/qualityassuranceevents/" + event1.getEventId()))
+                .andExpect(status().isUnauthorized());
+        // Checks with fake id in order to handle this case correctly.
+        String dummyID = "poc-123";
+        getClient().perform(delete("/api/integration/qualityassuranceevents/" + dummyID))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     public void createQAEventByCorrectionTypeUnAuthorizedTest() throws Exception {
         getClient().perform(post("/api/integration/qualityassuranceevents")
