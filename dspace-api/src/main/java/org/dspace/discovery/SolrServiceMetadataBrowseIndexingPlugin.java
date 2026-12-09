@@ -82,8 +82,9 @@ public class SolrServiceMetadataBrowseIndexingPlugin implements SolrServiceIndex
         // variants to go in the facet... they are sorted by count so just the
         // preferred label is relevant
         for (BrowseIndex bi : bis) {
-            log.debug("Indexing for item " + item.getID() + ", for index: "
-                          + bi.getTableName());
+            if (log.isDebugEnabled()) {
+                log.debug("Indexing for item {}, for index: {}", item.getID(), bi.getTableName());
+            }
 
             // ONLY perform indexing for "metadata" type indices
             if (bi.isMetadataIndex()) {
@@ -145,15 +146,10 @@ public class SolrServiceMetadataBrowseIndexingPlugin implements SolrServiceIndex
                                             && (val.getAuthority() == null || val.getConfidence() < minConfidence)) {
                                         // if we have an authority index only
                                         // authored metadata will go here!
-                                        log.debug("Skipping item="
-                                                      + item.getID() + ", field="
-                                                      + val.getMetadataField().toString()
-                                                      + ", value=" + val.getValue()
-                                                      + ", authority="
-                                                      + val.getAuthority()
-                                                      + ", confidence="
-                                                      + val.getConfidence()
-                                                      + " (BAD AUTHORITY)");
+                                        log.debug("Skipping item={}, field={}, value={}, authority={}, confidence={} "
+                                                      + "(BAD AUTHORITY)",
+                                                  item.getID(), val.getMetadataField(), val.getValue(),
+                                                  val.getAuthority(), val.getConfidence());
                                         continue;
                                     }
 

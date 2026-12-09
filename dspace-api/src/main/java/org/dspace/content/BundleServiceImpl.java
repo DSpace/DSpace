@@ -111,8 +111,8 @@ public class BundleServiceImpl extends DSpaceObjectServiceImpl<Bundle> implement
         }
 
 
-        log.info(LogHelper.getHeader(context, "create_bundle", "bundle_id="
-                + bundle.getID()));
+        LogHelper.logContentChange(log, context, "create_bundle",
+                                   () -> "bundle_id=" + bundle.getID());
 
         // if we ever use the identifier service for bundles, we should
          // create the bundle before we create the Event and should add all
@@ -145,8 +145,8 @@ public class BundleServiceImpl extends DSpaceObjectServiceImpl<Bundle> implement
         // Check authorisation
         authorizeService.authorizeAction(context, bundle, Constants.ADD);
 
-        log.info(LogHelper.getHeader(context, "add_bitstream", "bundle_id="
-                + bundle.getID() + ",bitstream_id=" + bitstream.getID()));
+        LogHelper.logContentChange(log, context, "add_bitstream",
+                                   () -> "bundle_id=" + bundle.getID() + ",bitstream_id=" + bitstream.getID());
 
         // First check that the bitstream isn't already in the list
         List<Bitstream> bitstreams = bundle.getBitstreams();
@@ -251,8 +251,8 @@ public class BundleServiceImpl extends DSpaceObjectServiceImpl<Bundle> implement
         // Check authorisation
         authorizeService.authorizeAction(context, bundle, Constants.REMOVE);
 
-        log.info(LogHelper.getHeader(context, "remove_bitstream",
-                "bundle_id=" + bundle.getID() + ",bitstream_id=" + bitstream.getID()));
+        LogHelper.logContentChange(log, context, "remove_bitstream",
+                                   () -> "bundle_id=" + bundle.getID() + ",bitstream_id=" + bitstream.getID());
 
 
         context.addEvent(new Event(Event.REMOVE, Constants.BUNDLE, bundle.getID(),
@@ -550,8 +550,8 @@ public class BundleServiceImpl extends DSpaceObjectServiceImpl<Bundle> implement
     public void update(Context context, Bundle bundle) throws SQLException, AuthorizeException {
         // Check authorisation
         //AuthorizeManager.authorizeAction(ourContext, this, Constants.WRITE);
-        log.info(LogHelper.getHeader(context, "update_bundle", "bundle_id="
-                + bundle.getID()));
+        LogHelper.logContentChange(log, context, "update_bundle",
+                                   () -> "bundle_id=" + bundle.getID());
 
         super.update(context, bundle);
         bundleDAO.save(context, bundle);
@@ -571,8 +571,8 @@ public class BundleServiceImpl extends DSpaceObjectServiceImpl<Bundle> implement
 
     @Override
     public void delete(Context context, Bundle bundle) throws SQLException, AuthorizeException, IOException {
-        log.info(LogHelper.getHeader(context, "delete_bundle", "bundle_id="
-                + bundle.getID()));
+        LogHelper.logContentChange(log, context, "delete_bundle",
+                                   () -> "bundle_id=" + bundle.getID());
 
         authorizeService.authorizeAction(context, bundle, Constants.DELETE);
 

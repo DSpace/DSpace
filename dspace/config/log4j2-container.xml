@@ -24,6 +24,37 @@
             <Layout type='PatternLayout'
                     pattern='%m%n'/>
         </Appender>
+
+        <!-- Asynchronous wrappers around the console appenders.
+             See https://logging.apache.org/log4j/2.x/manual/async.html
+
+             Rationale: writing to stdout is a synchronous system call executed on
+             the thread that logs. When the container runtime or the log collector
+             reading the container logs is slower than the application (the normal
+             case on a busy instance), those writes block request threads. With
+             blocking='true' a full queue slows the producer instead of discarding
+             events, so nothing is lost as long as the process shuts down cleanly
+             (see shutdownTimeout).
+             includeLocation='false' because the PatternLayouts below use no
+             location converter (%location/%class/%file/%line): capturing the
+             caller stack trace would be pure CPU cost per event.
+             NOTE: events still queued are lost if the JVM is killed with SIGKILL. -->
+        <Async name='AsyncA1'
+               bufferSize='8192'
+               blocking='true'
+               includeLocation='false'
+               shutdownTimeout='2000'>
+            <AppenderRef ref='A1'/>
+        </Async>
+        <!-- Separate queue for the checksum checker: a long checksum sweep must not
+             fill the queue used by the request threads. -->
+        <Async name='AsyncA2'
+               bufferSize='4096'
+               blocking='true'
+               includeLocation='false'
+               shutdownTimeout='2000'>
+            <AppenderRef ref='A2'/>
+        </Async>
     </Appenders>
 
     <Loggers>
@@ -32,15 +63,36 @@
         <Logger name='org.dspace'
                 level='${loglevel.dspace}'
                 additivity='false'>
-            <AppenderRef ref='A1'/>
+            <AppenderRef ref='AsyncA1'/>
         </Logger>
 
         <!-- The checksum checker -->
         <Logger name='org.dspace.checker'
                 level='INFO'
                 additivity='false'>
-            <AppenderRef ref='A2'/>
+            <AppenderRef ref='AsyncA2'/>
         </Logger>
+
+        <!-- Content changes (creation, update, deletion of DSpace objects) are
+             written by LogHelper.logContentChange() on a dedicated logger
+             hierarchy, so they can be tuned without touching the logger of the
+             service that emits them:
+
+                org.dspace.content.change                     all services
+                org.dspace.content.change.<ServiceClassName>  a single service
+
+             The entries are written at INFO, so DEBUG does NOT hide them: use WARN
+             or OFF. Examples:
+                <Logger name='org.dspace.content.change' level='WARN'/>
+                     hides the content changes of every service
+                <Logger name='org.dspace.content.change.ItemServiceImpl' level='WARN'/>
+                     hides the content changes of ItemServiceImpl only
+                <Logger name='org.dspace.content.change.GroupServiceImpl' level='INFO'/>
+                     forces them back on for a single service
+
+             Services involved: Item, Collection, Community, Bundle, Bitstream,
+             BitstreamFormat, WorkspaceItem, MetadataSchema, MetadataField,
+             MetadataValue, EPerson, Group, Subscribe and XmlWorkflowItem. -->
 
         <!-- Block services logging except on exceptions -->
         <Logger name='org.dspace.kernel'
@@ -59,7 +111,7 @@
                 level='INFO'/>
         <!-- Anything not a part of DSpace -->
         <Root level='${loglevel.other}'>
-            <AppenderRef ref='A1'/>
+            <AppenderRef ref='AsyncA1'/>
         </Root>
     </Loggers>
 </Configuration>

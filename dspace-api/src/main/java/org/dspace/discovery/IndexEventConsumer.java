@@ -129,7 +129,7 @@ public class IndexEventConsumer implements Consumer {
                             Optional<IndexableObject> indexableObject = Optional.empty();
                             indexableObject = indexableObjectService.findIndexableObject(ctx, id);
                             if (indexableObject.isPresent()) {
-                                log.debug("consume() adding event to update queue: " + event.toString());
+                                log.debug("consume() adding event to update queue: {}", event);
                                 objectsToUpdate
                                     .addAll(indexObjectServiceFactory
                                         .getIndexableObjects(ctx, indexableObject.get().getIndexedObject()));
@@ -144,7 +144,7 @@ public class IndexEventConsumer implements Consumer {
                                  + ", perhaps it has been deleted.");
                     }
                 } else {
-                    log.debug("consume() adding event to update queue: " + event.toString());
+                    log.debug("consume() adding event to update queue: {}", event);
                     if (event.getSubjectType() == Constants.ITEM) {
                     // if it is an item we cannot know about its previous state, so it could be a
                     // workspaceitem that has been deposited right now or an approved/reject
@@ -168,14 +168,14 @@ public class IndexEventConsumer implements Consumer {
                 // At this time, ADD and REMOVE actions are ignored on SITE object. They are only triggered for
                 // top-level communities. No action is necessary as Community itself is indexed (or deleted) separately.
                 if (event.getSubjectType() == Constants.SITE) {
-                    log.debug(event.getEventTypeAsString() + " event triggered for Site object. Skipping it.");
+                    log.debug("{} event triggered for Site object. Skipping it.", event.getEventTypeAsString());
                 } else if (object == null) {
                     log.warn(event.getEventTypeAsString() + " event, could not get object for "
                                  + event.getObjectTypeAsString() + " id="
                                  + event.getObjectID()
                                  + ", perhaps it has been deleted.");
                 } else {
-                    log.debug("consume() adding event to update queue: " + event.toString());
+                    log.debug("consume() adding event to update queue: {}", event);
                     objectsToUpdate.addAll(indexObjectServiceFactory.getIndexableObjects(ctx, subject));
 
                     // If the event subject is a Collection and the event object is an Item,
@@ -194,7 +194,7 @@ public class IndexEventConsumer implements Consumer {
                     IndexFactory indexableObjectService = IndexObjectFactoryFactory.getInstance()
                                           .getIndexFactoryByType(Constants.typeText[event.getSubjectType()]);
                     String detail = indexableObjectService.getType() + "-" + event.getSubjectID().toString();
-                    log.debug("consume() adding event to delete queue: " + event.toString());
+                    log.debug("consume() adding event to delete queue: {}", event);
                     uniqueIdsToDelete.add(detail);
                 }
                 break;
@@ -264,10 +264,7 @@ public class IndexEventConsumer implements Consumer {
         if (uniqueIndexID != null) {
             try {
                 indexer.indexContent(ctx, iu, true, false, preDb);
-                log.debug("Indexed "
-                        + iu.getTypeText()
-                        + ", id=" + iu.getID()
-                        + ", unique_id=" + uniqueIndexID);
+                log.debug("Indexed {}, id={}, unique_id={}", iu.getTypeText(), iu.getID(), uniqueIndexID);
             } catch (Exception e) {
                 log.error("Failed while indexing object: ", e);
             }
