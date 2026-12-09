@@ -24,6 +24,7 @@ import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThat;
@@ -1506,6 +1507,38 @@ public class BitstreamRestControllerIT extends AbstractControllerIntegrationTest
                     .andReturn().getResponse().getHeader("Etag");
 
             assertThat(etag1, equalTo(etag2));
+        });
+    }
+
+    @Test
+    public void withCoverPageBitstreamAboveMaxSizeIsDeliveredUnchanged() {
+        // The test PDF is larger than 1000 bytes, so no cover page must be generated
+        configurationService.setProperty("citation-page.max_bitstream_size", 1000);
+        givenPdf(true, originalPdf -> {
+            var originalMd5 = md5Checksum(originalPdf);
+            long originalLength = Files.size(originalPdf.toPath());
+
+            byte[] content = getClient().perform(get("/api/core/bitstreams/" + bitstream.getID() + "/content"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Length", Long.toString(originalLength)))
+                    .andExpect(header().string("ETag", "\"" + originalMd5 + "\""))
+                    .andReturn().getResponse().getContentAsByteArray();
+
+            assertArrayEquals(Files.readAllBytes(originalPdf.toPath()), content);
+        });
+    }
+
+    @Test
+    public void withCoverPageBitstreamAtMaxSizeGetsCoverPage() {
+        File testPdf = new File(testProps.getProperty("test.bitstream"));
+        configurationService.setProperty("citation-page.max_bitstream_size", testPdf.length());
+        givenPdf(true, originalPdf -> {
+            byte[] content = getClient().perform(get("/api/core/bitstreams/" + bitstream.getID() + "/content"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsByteArray();
+
+            // 64 pages of the original PDF + 1 citation cover page
+            assertEquals(65, getNumberOfPdfPages(content));
         });
     }
 
