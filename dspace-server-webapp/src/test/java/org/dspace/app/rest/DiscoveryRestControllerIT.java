@@ -6762,4 +6762,67 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                 "$._embedded.searchResult._embedded.objects[0].hitHighlights['dc.title']",
                 contains("This is a <a>test</a> <em>title</em>")));
     }
+
+    /**
+     * A search query may use the standard query syntax, but not Solr local parameters ("{!...}") or
+     * the magic fields "_query_" / "_val_", which change how Solr parses the query. Those are rejected,
+     * including when they are nested in the middle of the query or hidden with escape sequences.
+     */
+    @Test
+    public void discoverSearchObjectsRejectsSolrLocalParamsInQuery() throws Exception {
+        String join = "{!join from=search.resourceid to=search.resourceid fromIndex=search}*:*";
+
+        getClient().perform(get("/api/discover/search/objects").param("query", join))
+                   .andExpect(status().isBadRequest());
+        getClient().perform(get("/api/discover/search/objects").param("query", "Local OR " + join))
+                   .andExpect(status().isBadRequest());
+        getClient().perform(get("/api/discover/search/objects").param("query", "_val_:\"query($q)\""))
+                   .andExpect(status().isBadRequest());
+        // the standard parser de-escapes before resolving magic fields, so escaped forms are rejected too
+        getClient().perform(get("/api/discover/search/objects")
+                        .param("query", "\\_query\\_:\"\\{\\!join fromIndex=search}*:*\""))
+                   .andExpect(status().isBadRequest());
+        getClient().perform(get("/api/discover/search/objects")
+                        .param("query", "\\u005Fquery\\u005F:\"x\""))
+                   .andExpect(status().isBadRequest());
+        // U+3000 is whitespace to the query parser, so it may separate a magic field from its ":"
+        getClient().perform(get("/api/discover/search/objects").param("query", "_val_" + (char) 0x3000 + ":1"))
+                   .andExpect(status().isBadRequest());
+        // the query parser also skips C-style comments between a field name and its ":"
+        getClient().perform(get("/api/discover/search/objects").param("query", "_val_ /* c */:1"))
+                   .andExpect(status().isBadRequest());
+        // the facets endpoint must reject it up front, as it does not report a failed search as a 400
+        getClient().perform(get("/api/discover/search/facets").param("query", "{!lucene}*:*"))
+                   .andExpect(status().isBadRequest());
+
+        // words that merely contain a magic field name are ordinary search terms
+        getClient().perform(get("/api/discover/search/objects").param("query", "cross_val_score my_query_tool"))
+                   .andExpect(status().isOk());
+    }
+
+    /**
+     * A filter value that only looks like a range ("[" ... " TO " ... "]") must not skip escaping.
+     * With the stricter range check it is escaped to a single literal term that matches nothing, while a
+     * genuine range filter keeps working.
+     */
+    @Test
+    public void discoverSearchObjectsRejectsRangeFilterInjection() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context).withName("Parent Community").build();
+        Collection col = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection").build();
+        ItemBuilder.createItem(context, col).withTitle("Range A").withIssueDate("2010-10-17").build();
+        ItemBuilder.createItem(context, col).withTitle("Range B").withIssueDate("2018-02-13").build();
+        context.restoreAuthSystemState();
+
+        String payload = "[zzzz1 TO zzzz2] OR "
+                + "{!join from=search.resourceid to=search.resourceid fromIndex=search}*:*"
+                + " OR [zzzz1 TO zzzz2]";
+        getClient().perform(get("/api/discover/search/objects").param("f.title", payload + ",equals"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(0)));
+
+        getClient().perform(get("/api/discover/search/objects").param("f.dateIssued", "[2000 TO 2020],equals"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(2)));
+    }
 }

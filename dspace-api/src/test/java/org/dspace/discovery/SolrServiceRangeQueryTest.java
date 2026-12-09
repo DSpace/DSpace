@@ -25,7 +25,6 @@ public class SolrServiceRangeQueryTest {
         assertTrue(SolrServiceImpl.isRangeQuery("[2000 TO 2010]"));
         assertTrue(SolrServiceImpl.isRangeQuery("[* TO *]"));
         assertTrue(SolrServiceImpl.isRangeQuery("[2000-01-01T00:00:00Z TO NOW]"));
-        assertTrue(SolrServiceImpl.isRangeQuery("[TO]"));
     }
 
     @Test
@@ -35,6 +34,33 @@ public class SolrServiceRangeQueryTest {
         assertFalse(SolrServiceImpl.isRangeQuery("2000 TO 2010"));
         assertFalse(SolrServiceImpl.isRangeQuery("[2000 TO 2010"));
         assertFalse(SolrServiceImpl.isRangeQuery("2000 TO 2010]"));
+    }
+
+    /**
+     * Only a single range with two non-empty bounds is passed through unescaped. A value that just
+     * looks like a range - no separator, an empty bound, or more than one " TO " - is treated as an
+     * ordinary value and escaped.
+     */
+    @Test
+    public void rejectsValuesThatOnlyLookLikeASingleRange() {
+        assertFalse(SolrServiceImpl.isRangeQuery("[TO]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[2000 TO ]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[ TO 2010]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[a TO b] OR [c TO d]"));
+    }
+
+    /**
+     * A bound may not carry characters that the standard parser would treat as query syntax, nor a
+     * backslash: the parser decodes backslash and "\\uXXXX" escapes, so an escaped bound could
+     * otherwise be decoded back into syntax after this check.
+     */
+    @Test
+    public void rejectsBoundsCarryingQuerySyntaxOrEscapes() {
+        assertFalse(SolrServiceImpl.isRangeQuery("[a TO b{!join}]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[a TO \\u005d]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[a TO b\"c]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[a[ TO b]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[a TO b]c]"));
     }
 
     /**
@@ -48,7 +74,9 @@ public class SolrServiceRangeQueryTest {
     /**
      * "." never matched a line terminator, so a value containing one was escaped rather than
      * passed through as a range. That is preserved: loosening it would let a value skip escaping
-     * that did not skip it before.
+     * that did not skip it before. A terminator is rejected both around the separator and inside a
+     * bound, including U+0085 (NEXT LINE), which {@link Character#isWhitespace(char)} does not treat
+     * as whitespace.
      */
     @Test
     public void rejectsValuesContainingALineTerminator() {
@@ -57,6 +85,9 @@ public class SolrServiceRangeQueryTest {
         assertFalse(SolrServiceImpl.isRangeQuery("[2000 " + (char) 0x0085 + "TO 2010]"));
         assertFalse(SolrServiceImpl.isRangeQuery("[2000 " + (char) 0x2028 + "TO 2010]"));
         assertFalse(SolrServiceImpl.isRangeQuery("[2000 " + (char) 0x2029 + "TO 2010]"));
+        // the terminator inside a bound must be rejected too
+        assertFalse(SolrServiceImpl.isRangeQuery("[2000 TO 20" + (char) 0x0085 + "10]"));
+        assertFalse(SolrServiceImpl.isRangeQuery("[2000 TO 20" + (char) 0x2028 + "10]"));
     }
 
     /**
