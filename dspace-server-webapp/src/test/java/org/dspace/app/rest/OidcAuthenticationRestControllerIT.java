@@ -9,7 +9,6 @@ package org.dspace.app.rest;
 
 import static java.util.Arrays.asList;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -20,7 +19,6 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,6 +58,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
     private final static String EMAIL = "email";
     private final static String FIRST_NAME = "first_name";
     private final static String LAST_NAME = "last_name";
+    private final static String EMAIL_VERIFIED = "email_verified";
 
     private final static String ACCESS_TOKEN = "c41e37e5-c2de-4177-91d6-ed9e9d1f31bf";
     private final static String REFRESH_TOKEN = "0062a9eb-d4ec-4d94-9491-95dd75376d3e";
@@ -88,6 +87,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
         configurationService.setProperty("authentication-oidc.user-info.email", EMAIL);
         configurationService.setProperty("authentication-oidc.user-info.first-name", FIRST_NAME);
         configurationService.setProperty("authentication-oidc.user-info.last-name", LAST_NAME);
+        configurationService.setProperty("authentication-oidc.user-info.email-verified", EMAIL_VERIFIED);
 
         configurationService.setProperty("plugin.sequence.org.dspace.authenticate.AuthenticationMethod",
             asList("org.dspace.authenticate.OidcAuthentication", "org.dspace.authenticate.PasswordAuthentication"));
@@ -107,7 +107,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
     public void testEPersonCreationViaOidcLogin() throws Exception {
 
         when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
-        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", "Test", "User"));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", true, "Test", "User"));
 
         MvcResult mvcResult = getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
             .param("code", CODE))
@@ -135,7 +135,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
     public void testEPersonCreationViaOidcLoginWithoutEmail() throws Exception {
 
         when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
-        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it"));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", true));
 
         MvcResult mvcResult = getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
             .param("code", CODE))
@@ -159,17 +159,13 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
 
         configurationService.setProperty("authentication-oidc.can-self-register", "false");
         when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
-        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it"));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", true));
 
-        MvcResult mvcResult = getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
+        getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
             .param("code", CODE))
-            .andExpect(status().isUnauthorized())
-            .andExpect(cookie().doesNotExist("Authorization-cookie"))
-            .andExpect(header().exists("WWW-Authenticate"))
-            .andReturn();
-
-        String authenticateHeader = mvcResult.getResponse().getHeader("WWW-Authenticate");
-        assertThat(authenticateHeader, containsString("oidc realm=\"DSpace REST API\""));
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
 
         verify(oidcClientMock).getAccessToken(CODE);
         verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
@@ -181,9 +177,9 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
     public void testWithoutAuthorizationCode() throws Exception {
 
         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc"))
-            .andExpect(status().isUnauthorized())
-            .andExpect(cookie().doesNotExist("Authorization-cookie"))
-            .andExpect(header().exists("WWW-Authenticate"));
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
 
         verifyNoInteractions(oidcClientMock);
 
@@ -193,7 +189,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
     public void testEPersonLoggedInByEmail() throws Exception {
 
         when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
-        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it"));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", true));
 
         context.turnOffAuthorisationSystem();
 
@@ -226,7 +222,7 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
     public void testEPersonCannotLogInByEmail() throws Exception {
 
         when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
-        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it"));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", true));
 
         context.turnOffAuthorisationSystem();
 
@@ -240,14 +236,87 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
 
         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
             .param("code", CODE))
-            .andExpect(status().isUnauthorized())
-            .andExpect(cookie().doesNotExist("Authorization-cookie"))
-            .andExpect(header().exists("WWW-Authenticate"));
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
 
         verify(oidcClientMock).getAccessToken(CODE);
         verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
         verifyNoMoreInteractions(oidcClientMock);
 
+    }
+
+    @Test
+    public void testNoAuthenticationIfEmailUnverified() throws Exception {
+
+        when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", false));
+
+        getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
+            .param("code", CODE))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.email-unverified"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
+
+        verify(oidcClientMock).getAccessToken(CODE);
+        verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
+        verifyNoMoreInteractions(oidcClientMock);
+
+    }
+
+    @Test
+    public void testNoAuthenticationIfEmailUnverifiedAndClaimConfigMissing() throws Exception {
+
+        // Unloading the property will cause it to be missing and the default should be used
+        configurationService.setProperty("authentication.oidc.user-info.email-verified", null);
+        when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", false));
+
+        getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
+            .param("code", CODE))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.email-unverified"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
+
+        verify(oidcClientMock).getAccessToken(CODE);
+        verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
+        verifyNoMoreInteractions(oidcClientMock);
+
+    }
+
+    @Test
+    public void testSuccessfulAuthenticationIfEmailUnverifiedButCheckDisabled() throws Exception {
+
+        // Explicitly disabling the check via the dedicated property
+        configurationService.setProperty("authentication-oidc.login.disable-email-verified", true);
+
+        when(oidcClientMock.getAccessToken(CODE)).thenReturn(buildOidcTokenResponse(ACCESS_TOKEN));
+        when(oidcClientMock.getUserInfo(ACCESS_TOKEN)).thenReturn(buildUserInfo("test@email.it", false));
+
+        context.turnOffAuthorisationSystem();
+
+        EPerson ePerson = EPersonBuilder.createEPerson(context)
+            .withEmail("test@email.it")
+            .withNameInMetadata("Test", "User")
+            .withCanLogin(true)
+            .build();
+
+        context.restoreAuthSystemState();
+
+        MvcResult mvcResult = getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
+            .param("code", CODE))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl(configurationService.getProperty("dspace.ui.url")))
+            .andExpect(cookie().exists("Authorization-cookie"))
+            .andReturn();
+
+        verify(oidcClientMock).getAccessToken(CODE);
+        verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
+        verifyNoMoreInteractions(oidcClientMock);
+
+        String ePersonId = getEPersonIdFromAuthorizationCookie(mvcResult);
+        assertThat(ePersonId, notNullValue());
+        assertThat(ePersonId, equalTo(ePerson.getID().toString()));
     }
 
     @Test
@@ -267,9 +336,9 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
 
         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
             .param("code", CODE))
-            .andExpect(status().isUnauthorized())
-            .andExpect(cookie().doesNotExist("Authorization-cookie"))
-            .andExpect(header().exists("WWW-Authenticate"));
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
 
         verify(oidcClientMock).getAccessToken(CODE);
         verifyNoMoreInteractions(oidcClientMock);
@@ -294,9 +363,9 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
 
         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
             .param("code", CODE))
-            .andExpect(status().isUnauthorized())
-            .andExpect(cookie().doesNotExist("Authorization-cookie"))
-            .andExpect(header().exists("WWW-Authenticate"));
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
 
         verify(oidcClientMock).getAccessToken(CODE);
         verify(oidcClientMock).getUserInfo(ACCESS_TOKEN);
@@ -311,9 +380,9 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
 
         getClient().perform(get("/api/" + AuthnRest.CATEGORY + "/oidc")
             .requestAttr("SHIB-MAIL", admin.getEmail()))
-            .andExpect(status().isUnauthorized())
-            .andExpect(cookie().doesNotExist("Authorization-cookie"))
-            .andExpect(header().exists("WWW-Authenticate"));
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
+            .andExpect(cookie().doesNotExist("Authorization-cookie"));
     }
 
     @Test
@@ -326,7 +395,8 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
             .requestAttr("SHIB-MAIL", "new-user@email.it")
             .requestAttr("SHIB-GIVENNAME", "New")
             .requestAttr("SHIB-SURNAME", "User"))
-            .andExpect(status().isUnauthorized())
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("http://localhost:4000/error?status=401&code=oidc.generic-error"))
             .andExpect(cookie().doesNotExist("Authorization-cookie"));
 
         assertThat(ePersonService.findByEmail(context, "new-user@email.it"), nullValue());
@@ -341,12 +411,12 @@ public class OidcAuthenticationRestControllerIT extends AbstractControllerIntegr
         return token;
     }
 
-    private Map<String, Object> buildUserInfo(String email) {
-        return Map.of(EMAIL, email);
+    private Map<String, Object> buildUserInfo(String email, boolean emailVerified) {
+        return Map.of(EMAIL, email, EMAIL_VERIFIED, emailVerified);
     }
 
-    private Map<String, Object> buildUserInfo(String email, String firstName, String lastName) {
-        return Map.of(EMAIL, email, FIRST_NAME, firstName, LAST_NAME, lastName);
+    private Map<String, Object> buildUserInfo(String email, boolean emailVerified, String firstName, String lastName) {
+        return Map.of(EMAIL, email, EMAIL_VERIFIED, emailVerified, FIRST_NAME, firstName, LAST_NAME, lastName);
     }
 
     private String getEPersonIdFromAuthorizationCookie(MvcResult mvcResult) throws ParseException, JOSEException {
