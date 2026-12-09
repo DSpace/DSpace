@@ -344,7 +344,10 @@ public class BitstreamRestController {
 
         try (InputStream input = rangeStream) {
             headers.forEach((name, values) -> {
-                if (!HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name) &&
+                if (HttpHeaders.ETAG.equalsIgnoreCase(name)) {
+                    // Written without Spring, so quote the ETag ourselves
+                    values.forEach(value -> response.addHeader(name, quoteETag(value)));
+                } else if (!HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name) &&
                     !HttpHeaders.CONTENT_RANGE.equalsIgnoreCase(name)) {
                     values.forEach(value -> response.addHeader(name, value));
                 }
@@ -369,6 +372,16 @@ public class BitstreamRestController {
             }
             output.flush();
         }
+    }
+
+    /**
+     * Add quotes to the ETag if missing.
+     */
+    private static String quoteETag(String etag) {
+        if (etag.startsWith("\"") || etag.startsWith("W/\"")) {
+            return etag;
+        }
+        return "\"" + etag + "\"";
     }
 
     /**
