@@ -789,6 +789,31 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
     }
 
     @Test
+    public void findSubmitAuthorizedWithQuerySyntaxCharactersTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        CollectionBuilder.createCollection(context, parentCommunity)
+                         .withName("Sample collection")
+                         .withSubmitterGroup(eperson)
+                         .build();
+        context.restoreAuthSystemState();
+
+        // The autocomplete query escapes the user input, so it is searched as literal text
+        String tokenEPerson = getAuthToken(eperson.getEmail(), password);
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/findSubmitAuthorized")
+                 .param("query", "{!x"))
+                 .andExpect(status().isOk())
+                 .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/findSubmitAuthorized")
+                 .param("query", "_val_:x"))
+                 .andExpect(status().isOk())
+                 .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
+
+    @Test
     public void findAuthorizedByCommunityWithQueryTest() throws Exception {
 
         context.turnOffAuthorisationSystem();
