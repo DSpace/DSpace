@@ -241,9 +241,12 @@ public class SolrBrowseDAO implements BrowseDAO {
                         } else {                              // YYYY-MM-DD
                             upperBound = raw;
                         }
-                        query.addFilterQueries("bi_" + orderField + "_sort" + ": [* TO \"" + upperBound + "\"]");
+                        // escape the user-supplied bound so it cannot close the quoted range and add query syntax
+                        query.addFilterQueries("bi_" + orderField + "_sort" + ": [* TO \""
+                            + ClientUtils.escapeQueryChars(upperBound) + "\"]");
                     } else {
-                        query.addFilterQueries("bi_" + orderField + "_sort" + ": [\"" + dateStartsWith + "\" TO *]");
+                        query.addFilterQueries("bi_" + orderField + "_sort" + ": [\""
+                            + ClientUtils.escapeQueryChars(dateStartsWith) + "\" TO *]");
                     }
                 }
                 if (StringUtils.isNotBlank(startsWith) && StringUtils.isNotBlank(dateStartsWith)) {
