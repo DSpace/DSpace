@@ -44,6 +44,7 @@ import org.dspace.content.service.CollectionService;
 import org.dspace.content.service.CommunityService;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.WorkspaceItemService;
+import org.dspace.core.Context;
 import org.dspace.identifier.doi.DOIConnector;
 import org.dspace.identifier.doi.DOIIdentifierException;
 import org.dspace.identifier.doi.DOIIdentifierNotApplicableException;
@@ -54,6 +55,8 @@ import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.workflow.WorkflowException;
 import org.dspace.workflow.WorkflowItem;
 import org.dspace.workflow.factory.WorkflowServiceFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.engine.spi.EntityKey;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -497,6 +500,75 @@ public class DOIIdentifierProviderTest
         if (item.getType() != dso.getType() || ObjectUtils.notEqual(item.getID(), dso.getID())) {
             fail("Object return by DOI lookup was another object then expected!");
         }
+    }
+
+    /**
+     * Looking up the DOI of an item must not leave a DOI entity in the Hibernate session. Such an
+     * entity holds a reference to the item, so the item (and everything it references) could not be
+     * garbage collected, even after {@link Context#uncacheEntity} was called on it.
+     * See https://github.com/DSpace/DSpace/issues/13130
+     */
+    @Test
+    public void testLookup_does_not_keep_DOI_in_session()
+        throws SQLException, AuthorizeException, IOException, IdentifierException, WorkflowException,
+        IllegalAccessException {
+        Item item = newItem();
+        String doi = this.createDOI(item, DOIIdentifierProvider.IS_REGISTERED, false);
+
+        Context.Mode originalMode = context.getCurrentMode();
+        try {
+            // Switching to READ_ONLY flushes our changes, so we can safely clear the session afterwards.
+            context.setMode(Context.Mode.READ_ONLY);
+            context.uncacheEntities();
+            item = itemService.find(context, item.getID());
+
+            assertEquals("Lookup returned the wrong DOI.", doi, provider.lookup(context, (DSpaceObject) item));
+
+            context.uncacheEntity(item);
+            assertEquals("A DOI entity (referencing the uncached item) was left in the Hibernate session.",
+                         0, countDOIsInSession());
+        } finally {
+            context.setMode(originalMode);
+        }
+    }
+
+    /**
+     * Same as {@link #testLookup_does_not_keep_DOI_in_session()}, through the IdentifierService.
+     */
+    @Test
+    public void testIdentifierServiceLookup_does_not_keep_DOI_in_session()
+        throws SQLException, AuthorizeException, IOException, IdentifierException, WorkflowException,
+        IllegalAccessException {
+        Item item = newItem();
+        String doi = this.createDOI(item, DOIIdentifierProvider.IS_REGISTERED, false);
+
+        Context.Mode originalMode = context.getCurrentMode();
+        try {
+            context.setMode(Context.Mode.READ_ONLY);
+            context.uncacheEntities();
+            item = itemService.find(context, item.getID());
+
+            List<String> identifiers = IdentifierServiceFactory.getInstance().getIdentifierService()
+                                                               .lookup(context, item);
+            assertTrue("Lookup did not return the DOI.", identifiers.contains(doi));
+
+            context.uncacheEntity(item);
+            assertEquals("A DOI entity (referencing the uncached item) was left in the Hibernate session.",
+                         0, countDOIsInSession());
+        } finally {
+            context.setMode(originalMode);
+        }
+    }
+
+    /**
+     * Count the {@link DOI} entities managed by the current Hibernate session.
+     */
+    private long countDOIsInSession() {
+        SessionFactory sessionFactory = DSpaceServicesFactory.getInstance().getServiceManager()
+                                                             .getServiceByName("sessionFactory", SessionFactory.class);
+        return sessionFactory.getCurrentSession().getStatistics().getEntityKeys().stream()
+                             .filter(key -> DOI.class.getName().equals(((EntityKey) key).getEntityName()))
+                             .count();
     }
 
     /*
