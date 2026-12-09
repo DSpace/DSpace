@@ -40,6 +40,7 @@ import org.dspace.discovery.IndexableObject;
 import org.dspace.discovery.SearchService;
 import org.dspace.discovery.SearchServiceException;
 import org.dspace.discovery.SearchUtils;
+import org.dspace.discovery.SolrServiceImpl;
 import org.dspace.discovery.configuration.DiscoveryConfiguration;
 import org.dspace.discovery.configuration.DiscoveryConfigurationService;
 import org.dspace.discovery.configuration.DiscoverySearchFilter;
@@ -166,6 +167,7 @@ public class OpenSearchController {
                 if (query == null) {
                     query = "";
                 } else {
+                    SolrServiceImpl.rejectSolrLocalParameters(query);
                     queryArgs.setQuery(query);
                 }
                 queryArgs.setStart(start);

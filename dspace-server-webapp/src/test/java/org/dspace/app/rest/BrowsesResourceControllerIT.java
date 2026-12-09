@@ -2523,4 +2523,32 @@ public class BrowsesResourceControllerIT extends AbstractControllerIntegrationTe
                 // The status has to be 400 BAD REQUEST
                 .andExpect(status().isBadRequest());
     }
+
+    /**
+     * For a date browse, startsWith becomes the quoted bound of a range filter. It must stay a single
+     * literal bound: a value containing a quote must not be able to close the range and add more query
+     * syntax to the filter, in either sort direction.
+     */
+    @Test
+    public void testBrowseByDateStartsWithIsKeptInsideTheRange() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context).withName("Parent Community").build();
+        Collection col = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection").build();
+        ItemBuilder.createItem(context, col).withTitle("Old").withIssueDate("1990").build();
+        ItemBuilder.createItem(context, col).withTitle("New").withIssueDate("2018-01-02").build();
+        context.restoreAuthSystemState();
+
+        // ascending: the filter is ["<startsWith>" TO *]; nothing is dated from 3000 on
+        getClient().perform(get("/api/discover/browses/dateissued/items")
+                        .param("startsWith", "3000\" TO *] OR search.resourcetype:[\"Item"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        // descending: the filter is [* TO "<startsWith>"]; nothing is dated up to year 0000
+        getClient().perform(get("/api/discover/browses/dateissued/items")
+                        .param("startsWith", "0000\"] OR search.resourcetype:[* TO \"Item")
+                        .param("sort", "default,DESC"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
 }
