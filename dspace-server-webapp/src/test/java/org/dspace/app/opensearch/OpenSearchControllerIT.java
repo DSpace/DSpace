@@ -54,6 +54,21 @@ public class OpenSearchControllerIT extends AbstractControllerIntegrationTest {
         ;
     }
 
+    @Test
+    public void searchRejectsSolrLocalParamsTest() throws Exception {
+        // A query is meant to use the standard query syntax only; one carrying Solr local parameters
+        // or a magic field (including with a comment before the colon) is rejected as a bad request.
+        getClient().perform(get("/opensearch/search")
+                                .param("query", "{!standard}test"))
+                   .andExpect(status().isBadRequest());
+        getClient().perform(get("/opensearch/search")
+                                .param("query", "_query_:\"x\""))
+                   .andExpect(status().isBadRequest());
+        getClient().perform(get("/opensearch/search")
+                                .param("query", "_query_ /* c */:\"x\""))
+                   .andExpect(status().isBadRequest());
+    }
+
     // there is no searchHtmlTest here as the html search is redirected to the angular UI
 
     @Test
