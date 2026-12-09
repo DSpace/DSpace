@@ -10,8 +10,13 @@ package org.dspace.storage.bitstore;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.sql.SQLException;
@@ -21,6 +26,8 @@ import java.util.Map;
 import org.apache.commons.io.IOUtils;
 import org.dspace.AbstractIntegrationTestWithDatabase;
 import org.dspace.authorize.AuthorizeException;
+import org.dspace.authorize.factory.AuthorizeServiceFactory;
+import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.builder.BitstreamBuilder;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
@@ -31,6 +38,7 @@ import org.dspace.content.Item;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.BitstreamService;
 import org.dspace.core.Context;
+import org.dspace.eperson.EPerson;
 import org.dspace.storage.bitstore.factory.StorageServiceFactory;
 import org.junit.After;
 import org.junit.Before;
@@ -185,6 +193,106 @@ public class BitstreamStorageServiceImplIT extends AbstractIntegrationTestWithDa
         assertThat(bitstreamService.countByStoreNumber(context, DEST_STORE).intValue(), equalTo(3));
     }
 
+    /**
+     * Range retrieval is not supported by an assetstore which does not implement RangeReadableBitStore.
+     *
+     * @throws Exception if an exception occurs.
+     */
+    @Test
+    public void testRetrieveRangeNotSupportedByAssetstore() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Bitstream bitstream = createBitstream("0123456789");
+        context.restoreAuthSystemState();
+
+        assertFalse(bitstreamStorageService.supportsRange(bitstream));
+        assertFalse(bitstreamService.supportsRange(bitstream));
+        assertThrows(UnsupportedOperationException.class,
+                     () -> bitstreamStorageService.retrieveRange(context, bitstream, 1, 3));
+    }
+
+    /**
+     * Range retrieval is delegated to an assetstore implementing RangeReadableBitStore.
+     *
+     * @throws Exception if an exception occurs.
+     */
+    @Test
+    public void testRetrieveRangeFromRangeReadableAssetstore() throws Exception {
+        RangeReadableTempDSBitStoreService rangeStore = new RangeReadableTempDSBitStoreService(tempStoreDir);
+        bitstreamStorageService.getStores().put(SOURCE_STORE, rangeStore);
+
+        context.turnOffAuthorisationSystem();
+        Bitstream bitstream = createBitstream("0123456789");
+        context.restoreAuthSystemState();
+
+        assertTrue(bitstreamStorageService.supportsRange(bitstream));
+        assertTrue(bitstreamService.supportsRange(bitstream));
+
+        try (InputStream in = bitstreamStorageService.retrieveRange(context, bitstream, 1, 3)) {
+            assertThat(IOUtils.toString(in, UTF_8), is("123"));
+        }
+        try (InputStream in = bitstreamStorageService.retrieveRange(context, bitstream, 6, 4)) {
+            assertThat(IOUtils.toString(in, UTF_8), is("6789"));
+        }
+        // Retrieval through the BitstreamService (with READ authorization) returns the same bytes
+        try (InputStream in = bitstreamService.retrieveRange(context, bitstream, 0, 10)) {
+            assertThat(IOUtils.toString(in, UTF_8), is("0123456789"));
+        }
+        assertThat(rangeStore.getRangeCallCount, is(3));
+    }
+
+    /**
+     * Invalid ranges are rejected before the assetstore is called.
+     *
+     * @throws Exception if an exception occurs.
+     */
+    @Test
+    public void testRetrieveRangeWithInvalidRange() throws Exception {
+        RangeReadableTempDSBitStoreService rangeStore = new RangeReadableTempDSBitStoreService(tempStoreDir);
+        bitstreamStorageService.getStores().put(SOURCE_STORE, rangeStore);
+
+        context.turnOffAuthorisationSystem();
+        Bitstream bitstream = createBitstream("0123456789");
+        context.restoreAuthSystemState();
+
+        assertThrows(IllegalArgumentException.class,
+                     () -> bitstreamStorageService.retrieveRange(context, bitstream, -1, 3));
+        assertThrows(IllegalArgumentException.class,
+                     () -> bitstreamStorageService.retrieveRange(context, bitstream, 0, 0));
+        assertThrows(IllegalArgumentException.class,
+                     () -> bitstreamStorageService.retrieveRange(context, bitstream, 10, 1));
+        assertThrows(IllegalArgumentException.class,
+                     () -> bitstreamStorageService.retrieveRange(context, bitstream, 5, 6));
+        assertThat(rangeStore.getRangeCallCount, is(0));
+    }
+
+    /**
+     * BitstreamService.retrieveRange requires READ permission on the bitstream.
+     *
+     * @throws Exception if an exception occurs.
+     */
+    @Test
+    public void testRetrieveRangeRequiresReadPermission() throws Exception {
+        AuthorizeService authorizeService = AuthorizeServiceFactory.getInstance().getAuthorizeService();
+        RangeReadableTempDSBitStoreService rangeStore = new RangeReadableTempDSBitStoreService(tempStoreDir);
+        bitstreamStorageService.getStores().put(SOURCE_STORE, rangeStore);
+
+        context.turnOffAuthorisationSystem();
+        Bitstream bitstream = createBitstream("0123456789");
+        // Remove all policies, so that anonymous users cannot READ the bitstream
+        authorizeService.removeAllPolicies(context, bitstream);
+        context.restoreAuthSystemState();
+
+        EPerson currentUser = context.getCurrentUser();
+        context.setCurrentUser(null);
+        try {
+            assertThrows(AuthorizeException.class,
+                         () -> bitstreamService.retrieveRange(context, bitstream, 1, 3));
+            assertThat(rangeStore.getRangeCallCount, is(0));
+        } finally {
+            context.setCurrentUser(currentUser);
+        }
+    }
+
     private void createBitstreams(Context context, int numBitstreams)
         throws SQLException {
         context.turnOffAuthorisationSystem();
@@ -256,6 +364,35 @@ public class BitstreamStorageServiceImplIT extends AbstractIntegrationTestWithDa
                 throw new IOException("Max 'put' method calls exceeded");
             } else {
                 super.put(bitstream, in);
+            }
+        }
+    }
+
+    /**
+     * DSBitStoreService variation that supports native range retrieval, to test the
+     * range retrieval of the BitstreamStorageService with a RangeReadableBitStore.
+     */
+    class RangeReadableTempDSBitStoreService extends DSBitStoreService implements RangeReadableBitStore {
+        // The number of "getRange" method calls seen so far.
+        protected int getRangeCallCount = 0;
+
+        /**
+         * Constructor.
+         *
+         * @param tempStoreDir the temporary folder in which the assetstore is created
+         * @throws IOException if the assetstore folder cannot be created
+         */
+        public RangeReadableTempDSBitStoreService(TemporaryFolder tempStoreDir) throws IOException {
+            super();
+            setBaseDir(tempStoreDir.newFolder());
+        }
+
+        @Override
+        public InputStream getRange(Bitstream bitstream, long offset, long length) throws IOException {
+            getRangeCallCount++;
+            try (InputStream in = get(bitstream)) {
+                IOUtils.skipFully(in, offset);
+                return new ByteArrayInputStream(IOUtils.toByteArray(in, length));
             }
         }
     }

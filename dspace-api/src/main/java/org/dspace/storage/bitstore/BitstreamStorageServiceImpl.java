@@ -226,6 +226,30 @@ public class BitstreamStorageServiceImpl implements BitstreamStorageService, Ini
     }
 
     @Override
+    public InputStream retrieveRange(Context context, Bitstream bitstream, long offset, long length)
+        throws IOException {
+
+        long size = bitstream.getSizeBytes();
+        if (offset < 0 || length <= 0 || offset >= size || length > size - offset) {
+            throw new IllegalArgumentException("Invalid bitstream range");
+        }
+
+        int storeNumber = bitstream.getStoreNumber();
+        BitStoreService store = this.getStore(storeNumber);
+        if (store instanceof RangeReadableBitStore rangeStore) {
+            return rangeStore.getRange(bitstream, offset, length);
+        }
+
+        throw new UnsupportedOperationException("Range retrieval is not supported by assetstore " + storeNumber);
+    }
+
+    @Override
+    public boolean supportsRange(Bitstream bitstream) throws IOException {
+        BitStoreService store = this.getStore(bitstream.getStoreNumber());
+        return store instanceof RangeReadableBitStore;
+    }
+
+    @Override
     public void cleanup(boolean deleteDbRecords, boolean verbose) throws SQLException, IOException, AuthorizeException {
         Context context = new Context(Context.Mode.BATCH_EDIT);
 
