@@ -15,6 +15,10 @@ import java.util.TimeZone;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.Filter;
+import org.apache.catalina.filters.RemoteIpFilter;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.dspace.app.ldn.LDNQueueExtractor;
 import org.dspace.app.ldn.LDNQueueTimeoutChecker;
 import org.dspace.app.rest.filter.DSpaceRequestContextFilter;
@@ -26,11 +30,15 @@ import org.dspace.app.sitemap.GenerateSitemaps;
 import org.dspace.app.solrdatabaseresync.SolrDatabaseResyncCli;
 import org.dspace.app.util.DSpaceContextListener;
 import org.dspace.google.GoogleAsyncEventListener;
+import org.dspace.service.ClientInfoService;
 import org.dspace.utils.servlet.DSpaceWebappServletFilter;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.hateoas.server.LinkRelationProvider;
 import org.springframework.lang.NonNull;
@@ -56,6 +64,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebApplication {
 
+    private static final Logger log = LogManager.getLogger();
+
     private static final String[] CORS_ALLOWED_HEADERS = {
         "Accept", "Authorization", "Content-Type", "Origin", "X-On-Behalf-Of",
         "X-Requested-With", "X-XSRF-TOKEN", "X-CORRELATION-ID", "X-REFERRER",
@@ -71,6 +81,9 @@ public class WebApplication {
 
     @Autowired
     private GoogleAsyncEventListener googleAsyncEventListener;
+
+    @Autowired
+    private ClientInfoService clientInfoService;
 
     @Scheduled(cron = "${sitemap.cron:-}")
     public void generateSitemap() throws IOException, SQLException {
@@ -150,6 +163,81 @@ public class WebApplication {
     @Order(3)
     protected Filter dspaceApiLoggingRequest() {
         return new DSpaceAPIRequestLoggingFilter();
+    }
+
+    /* Regular expression matching one octet (0 to 255) of an IPv4 address */
+    private static final String OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+
+    /**
+     * Loopback addresses (127.0.0.0/8 and the IPv6 loopback address), which a proxy on the same host may connect
+     * from: always trusted by {@link #remoteIpFilter()} while "useProxies" is enabled, in addition to the trusted
+     * proxies of {@link ClientInfoService}.
+     */
+    private static final String LOOPBACK_PROXIES =
+        "127\\." + OCTET + "\\." + OCTET + "\\." + OCTET + "|0:0:0:0:0:0:0:1|::1";
+
+    /**
+     * The "internalProxies" pattern of {@link #remoteIpFilter()}: loopback and the trusted proxies of
+     * {@link ClientInfoService}, or null (no address is trusted) when "useProxies" is disabled.
+     *
+     * @param clientInfoService the service holding the trusted proxies
+     * @return the regular expression, or null
+     */
+    static String internalProxies(ClientInfoService clientInfoService) {
+        if (!clientInfoService.isUseProxiesEnabled()) {
+            return null;
+        }
+        // Loopback stays trusted even when no other trusted proxy could be read from the configuration
+        String trustedProxies = clientInfoService.getTrustedProxiesRegex();
+        return trustedProxies == null ? LOOPBACK_PROXIES : LOOPBACK_PROXIES + "|" + trustedProxies;
+    }
+
+    /**
+     * Resolve the originating client address, scheme and host from the reverse proxy's X-Forwarded-*
+     * headers, but only when the request arrives from a trusted proxy. The trusted proxies are loopback and those
+     * of {@link ClientInfoService} ("proxies.trusted.ipranges", localhost and the UI/SSR address when
+     * "proxies.trusted.include_ui_ip" is set), see {@link #internalProxies(ClientInfoService)}. When "useProxies"
+     * is disabled no proxy is trusted and the forwarded headers are ignored. Registered with the highest
+     * precedence (see {@link #remoteIpFilterRegistration(String)}), so the resolved values are available to every
+     * downstream filter and controller (request.getRemoteAddr(), link generation, authentication, statistics).
+     * Used together with server.forward-headers-strategy=NONE.
+     *
+     * @return the configured RemoteIpFilter
+     */
+    private Filter remoteIpFilter() {
+        RemoteIpFilter remoteIpFilter = new RemoteIpFilter();
+        remoteIpFilter.setInternalProxies(internalProxies(clientInfoService));
+        remoteIpFilter.setRemoteIpHeader("x-forwarded-for");
+        remoteIpFilter.setProtocolHeader("x-forwarded-proto");
+        remoteIpFilter.setPortHeader("x-forwarded-port");
+        remoteIpFilter.setHostHeader("x-forwarded-host");
+        return remoteIpFilter;
+    }
+
+    /**
+     * Register {@link #remoteIpFilter()} in the servlet container ahead of every other filter, including the
+     * Spring Security filter chain, so that authentication, CSRF cookies and links see the resolved client
+     * address, scheme and host. The filter is registered only here (it is not a bean of its own), because
+     * Spring Boot does not apply an {@code @Order} annotation on a {@code @Bean} method when it registers a
+     * plain Filter bean. The filter is disabled when server.forward-headers-strategy is set to another value than
+     * NONE, to leave the X-Forwarded-* headers to that strategy.
+     *
+     * @param forwardHeadersStrategy the configured server.forward-headers-strategy
+     * @return the registration of the RemoteIpFilter
+     */
+    @Bean
+    protected FilterRegistrationBean<Filter> remoteIpFilterRegistration(
+            @Value("${server.forward-headers-strategy:NONE}") String forwardHeadersStrategy) {
+        FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>(remoteIpFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        // Like Spring Boot, ignore the case and surrounding blanks of the value (an empty value sets no strategy)
+        String strategy = StringUtils.trimToEmpty(forwardHeadersStrategy);
+        if (!strategy.isEmpty() && !"NONE".equalsIgnoreCase(strategy)) {
+            log.warn("RemoteIpFilter is disabled, as server.forward-headers-strategy={} is not NONE: the X-Forwarded-* "
+                         + "headers are not checked against the trusted proxies (proxies.trusted.ipranges)", strategy);
+            registration.setEnabled(false);
+        }
+        return registration;
     }
 
     @Bean
