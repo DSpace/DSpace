@@ -693,4 +693,56 @@ public class DefaultAccessStatusHelperTest  extends AbstractUnitTest {
         assertThat("testWithEmbargoForCurrentOrAnonymousAsAdmin 8", bitstreamAvailabilityDate, equalTo(startDate));
         context.setCurrentUser(currentUser);
     }
+
+    // Atmire modifications START
+
+    /**
+     * Test for a bitstream whose READ policy is on a group that has Anonymous as a
+     * subgroup. That must still count as open access for anonymous status calculation.
+     * @throws java.lang.Exception passed through.
+     */
+    @Test
+    public void testWithAnonymousSubgroupAccess() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item = installItemService.installItem(context,
+            workspaceItemService.create(context, collection, true));
+        Bundle bundle = bundleService.create(context, item, Constants.CONTENT_BUNDLE_NAME);
+        Bitstream bitstream = bitstreamService.create(context, bundle,
+            new ByteArrayInputStream("1".getBytes(StandardCharsets.UTF_8)));
+        bitstream.setName(context, "primary");
+        bundle.setPrimaryBitstreamID(bitstream);
+
+        Group publicGroup = groupService.create(context);
+        groupService.setName(publicGroup, "PublicViaAnonymousSubgroup");
+        Group anonymousGroup = groupService.findByName(context, Group.ANONYMOUS);
+        groupService.addMember(context, publicGroup, anonymousGroup);
+        groupService.update(context, publicGroup);
+
+        List<ResourcePolicy> policies = new ArrayList<>();
+        ResourcePolicy policy = resourcePolicyService.create(context, null, publicGroup);
+        policy.setRpName("Open via subgroup");
+        policy.setAction(Constants.READ);
+        policies.add(policy);
+        authorizeService.removeAllPolicies(context, bitstream);
+        authorizeService.addPolicies(context, policies, bitstream);
+        context.restoreAuthSystemState();
+
+        // STATUS_FOR_ANONYMOUS is where the exact-name-only filter used to miss this case
+        AccessStatus accessStatus = helper.getAccessStatusFromBitstream(context,
+            bitstream, threshold, DefaultAccessStatusHelper.STATUS_FOR_ANONYMOUS);
+        assertThat("testWithAnonymousSubgroupAccess 0", accessStatus.getStatus(),
+            equalTo(DefaultAccessStatusHelper.OPEN_ACCESS));
+        assertNull("testWithAnonymousSubgroupAccess 1", accessStatus.getAvailabilityDate());
+
+        AccessStatus itemStatus = helper.getAccessStatusFromItem(context,
+            item, threshold, DefaultAccessStatusHelper.STATUS_FOR_ANONYMOUS);
+        assertThat("testWithAnonymousSubgroupAccess 2", itemStatus.getStatus(),
+            equalTo(DefaultAccessStatusHelper.OPEN_ACCESS));
+
+        context.turnOffAuthorisationSystem();
+        itemService.delete(context, item);
+        groupService.delete(context, publicGroup);
+        context.restoreAuthSystemState();
+    }
+    // Atmire modifications END
 }
