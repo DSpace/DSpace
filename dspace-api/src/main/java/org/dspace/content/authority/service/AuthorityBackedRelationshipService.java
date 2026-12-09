@@ -83,6 +83,10 @@ public interface AuthorityBackedRelationshipService {
      * Use this operation when the descriptive metadata should remain, but the concrete internal DSpace-to-DSpace link
      * should no longer exist.
      *
+     * <p>Warning: if {@code cris-consumer.skip-empty-authority} is {@code false}, the entity is
+     * detached but a new one is created from the retained value, so calling this method has no effective result.
+     * </p>
+     *
      * @param context current DSpace context
      * @param relationship relationship to detach from its relationship metadata values and remove
      * @throws SQLException if a database error occurs while updating metadata or deleting the relationship
