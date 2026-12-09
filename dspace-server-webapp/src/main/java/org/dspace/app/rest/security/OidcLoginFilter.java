@@ -7,7 +7,9 @@
  */
 package org.dspace.app.rest.security;
 
+import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_AUTHENTICATION_ERROR_CODE;
 import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_AUTH_ATTRIBUTE;
+import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_GENERIC_ERROR_MESSAGE;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -64,6 +66,20 @@ public class OidcLoginFilter extends StatelessLoginFilter {
         Authentication auth) throws IOException, ServletException {
         restAuthenticationService.addAuthenticationDataForUser(req, res, (DSpaceAuthentication) auth, true);
         redirectAfterSuccess(req, res);
+    }
+
+    @Override
+    protected void unsuccessfulAuthentication(HttpServletRequest request, HttpServletResponse response,
+                                              AuthenticationException failed) throws IOException, ServletException {
+        String baseRediredirectUrl = configurationService.getProperty("dspace.ui.url");
+        Object errorAttribute = request.getAttribute(OIDC_AUTHENTICATION_ERROR_CODE);
+        String errorCode = errorAttribute != null ? errorAttribute.toString() : null;
+        if (StringUtils.isBlank(errorCode)) {
+            errorCode = OIDC_GENERIC_ERROR_MESSAGE;
+        }
+        String redirectUrl = baseRediredirectUrl + "/error?status=401&code=" + errorCode;
+        response.sendRedirect(redirectUrl);
+        this.closeOpenContext(request);
     }
 
     /**
