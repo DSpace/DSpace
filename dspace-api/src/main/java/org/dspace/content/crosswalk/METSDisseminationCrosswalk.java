@@ -47,6 +47,17 @@ public class METSDisseminationCrosswalk
     // maybe make  this configurable.
     private static final String METS_PACKAGER_PLUGIN = "METS";
 
+    // Name of the packager plugin actually used by this instance (defaults to METS).
+    private final String metsPackagerPlugin;
+
+    public METSDisseminationCrosswalk() {
+        this.metsPackagerPlugin = METS_PACKAGER_PLUGIN;
+    }
+
+    public METSDisseminationCrosswalk(String metsPackagerPlugin) {
+        this.metsPackagerPlugin = metsPackagerPlugin;
+    }
+
     /**
      * MODS namespace.
      */
@@ -72,6 +83,17 @@ public class METSDisseminationCrosswalk
 
     private static final String schemaLocation =
         METS_NS.getURI() + " " + METS_XSD;
+
+    /**
+     * How the METS packager handles bitstreams the current user cannot read:
+     * {@code null} = default (fail with AuthorizeException), {@code "skip"} to omit
+     * them from the manifest, {@code "zero"} for zero-length entries.
+     */
+    private String unauthorizedBitstreamHandling;
+
+    public void setUnauthorizedBitstreamHandling(String unauthorizedBitstreamHandling) {
+        this.unauthorizedBitstreamHandling = unauthorizedBitstreamHandling;
+    }
 
     @Override
     public Namespace[] getNamespaces() {
@@ -104,16 +126,20 @@ public class METSDisseminationCrosswalk
 
         PackageDisseminator dip = (PackageDisseminator)
             CoreServiceFactory.getInstance().getPluginService()
-                              .getNamedPlugin(PackageDisseminator.class, METS_PACKAGER_PLUGIN);
+                              .getNamedPlugin(PackageDisseminator.class, metsPackagerPlugin);
         if (dip == null) {
             throw new CrosswalkInternalException(
-                "Cannot find a disseminate plugin for package=" + METS_PACKAGER_PLUGIN);
+                "Cannot find a disseminate plugin for package=" + metsPackagerPlugin);
         }
 
         try {
             // Set the manifestOnly=true param so we just get METS document (and not content files, etc)
             PackageParameters pparams = new PackageParameters();
             pparams.put("manifestOnly", "true");
+
+            if (unauthorizedBitstreamHandling != null && !unauthorizedBitstreamHandling.isBlank()) {
+                pparams.put("unauthorized", unauthorizedBitstreamHandling);
+            }
 
             // Create a temporary file to disseminate into
             ConfigurationService configurationService
