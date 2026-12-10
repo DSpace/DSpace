@@ -197,8 +197,9 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
             return getFromSubmission(context, dso, inputs.get(), metadataValues);
         }
 
+        FieldVisibility visibility = new FieldVisibility(context, dso);
         return metadataValues.stream()
-                             .filter(value -> isMetadataValueVisible(context, dso, value))
+                             .filter(value -> visibility.isVisible(value.getMetadataField()))
                              .filter(value -> isMetadataValueReturnAllowed(context, dso, value))
                                 .collect(Collectors.toList());
 
@@ -215,67 +216,49 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
         }
     }
 
-    private <T extends DSpaceObject> boolean isMetadataValueVisible(Context context, T dso, MetadataValue value) {
-        return isMetadataFieldVisible(context, dso, value.getMetadataField());
-    }
-
     /**
-     * Determines if a metadata field is visible to the current user based on permission rules.
-     * 
+     * Decides, for one filtering call, which metadata fields of one object the current user may see.
+     *
      * <p><strong>Visibility Rules (in order of precedence):</strong></p>
      * <ol>
      *   <li><strong>Public Field:</strong> Always visible if configured in {@code metadata.publicField}</li>
-     *   <li><strong>Permission Check:</strong> Visible if user can edit dso OR field is not hidden</li>
+     *   <li><strong>Not Hidden:</strong> Visible if not hidden by {@code metadata.hide.*}
+     *   (administrators see hidden fields too)</li>
+     *   <li><strong>Edit Permission:</strong> Users who can edit the item see hidden fields</li>
      * </ol>
-     * 
-     * <p><strong>Configuration Examples:</strong></p>
-     * <pre>
-     * # Always public fields
-     * metadata.publicField = dc.title, dc.date.issued, dc.identifier.uri
-     * 
-     * # Wildcard patterns
-     * metadata.publicField = dc.title.*, person.identifier.*
-     * </pre>
-     * 
-     * @param context the DSpace context for permission checking
-     * @param dso the dso containing the metadata field
-     * @param metadataField the metadata field to check for visibility
-     * @return true if the field should be visible to the current user, false otherwise
+     *
+     * <p>Neither the answer for a field nor the edit permission on the item changes while one list of
+     * values is filtered, so both are computed at most once per call: once per field instead of once
+     * per value, and the edit check (several authorization queries up the collection and community
+     * hierarchy) at most once, only when a hidden field is present.</p>
      */
-    private <T extends DSpaceObject> boolean isMetadataFieldVisible(Context context, T dso,
-                                           MetadataField metadataField) {
+    private final class FieldVisibility {
+        private final Context context;
+        private final DSpaceObject dso;
+        private final Map<MetadataField, Boolean> visibleByField = new HashMap<>();
+        private Boolean canEdit;
 
-        if (isPublicMetadataField(metadataField)) {
-            return true;
+        FieldVisibility(Context context, DSpaceObject dso) {
+            this.context = context;
+            this.dso = dso;
         }
 
-        if (isMetadataFieldVisibleFor(context, dso, metadataField)) {
-            return true;
+        boolean isVisible(MetadataField metadataField) {
+            Boolean visible = visibleByField.get(metadataField);
+            if (visible == null) {
+                visible = isPublicMetadataField(metadataField) || isNotHidden(context, metadataField)
+                    || canEdit();
+                visibleByField.put(metadataField, visible);
+            }
+            return visible;
         }
 
-        return false;
-    }
-
-    /**
-     * Checks if a metadata field is visible for the current user based on edit permissions and hidden status.
-     * 
-     * <p><strong>Permission Logic:</strong></p>
-     * <ul>
-     *   <li><strong>Edit Permission:</strong> If user can edit the item, they see all fields (even hidden ones)</li>
-     *   <li><strong>View Permission:</strong> Regular users only see fields that are not marked as hidden</li>
-     * </ul>
-     * 
-     * <p>This implements the principle that content editors should see all metadata to properly
-     * manage dso, while regular users only see publicly visible fields.</p>
-     * 
-     * @param context the DSpace context for checking edit permissions
-     * @param dso the dso to check edit permissions against
-     * @param metadataField the field to check hidden status for
-     * @return true if field is not hidden OR user can edit the item
-     */
-    private <T extends DSpaceObject> boolean isMetadataFieldVisibleFor(Context context, T dso,
-                                                                       MetadataField metadataField) {
-        return isNotHidden(context, metadataField) || ((dso instanceof Item item) && canEditItem(context, item));
+        private boolean canEdit() {
+            if (canEdit == null) {
+                canEdit = (dso instanceof Item item) && canEditItem(context, item);
+            }
+            return canEdit;
+        }
     }
 
     private <T extends DSpaceObject> boolean isMetadataValueReturnAllowed(Context context, T dso,
@@ -403,11 +386,12 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
                                                   final List<MetadataValue> metadataValues) {
 
         List<MetadataValue> filteredMetadataValues = new ArrayList<>();
+        FieldVisibility visibility = new FieldVisibility(context, dso);
 
         for (MetadataValue metadataValue : metadataValues) {
             MetadataField field = metadataValue.getMetadataField();
             if (dcInputsContainsField(dcInputSets, field)
-                || isMetadataFieldVisible(context, dso, field)) {
+                || visibility.isVisible(field)) {
                 filteredMetadataValues.add(metadataValue);
             }
         }
