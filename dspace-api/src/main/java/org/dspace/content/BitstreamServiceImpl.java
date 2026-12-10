@@ -246,6 +246,49 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
         return newBitstream;
     }
 
+    /**
+     * Delete the bitstreams that the media filters derived from the given bitstream, when that bitstream is a
+     * source of the media filters: a bitstream in a content (ORIGINAL) bundle of an item.
+     * Derived bitstreams are recognised by their name. They are kept when the item has another source bitstream
+     * with the same name, as they can belong to that one.
+     * The current user was authorized to delete the source, so its derivatives are deleted without a
+     * further authorization check: they can be in a bundle without policies, such as TEXT.
+     *
+     * @param context the current DSpace context
+     * @param bitstream the bitstream that is being deleted
+     * @throws SQLException if a database error occurs
+     */
+    private void deleteDerivedBitstreamsOfSource(Context context, Bitstream bitstream) throws SQLException {
+        for (Bundle bundle : bitstream.getBundles()) {
+            if (!Constants.CONTENT_BUNDLE_NAME.equals(bundle.getName())) {
+                continue;
+            }
+            for (Item item : bundle.getItems()) {
+                if (hasOtherSourceWithSameName(item, bitstream)) {
+                    continue;
+                }
+                context.turnOffAuthorisationSystem();
+                try {
+                    deleteDerivedBitstreams(context, item, bitstream);
+                } finally {
+                    context.restoreAuthSystemState();
+                }
+            }
+        }
+    }
+
+    private boolean hasOtherSourceWithSameName(Item item, Bitstream bitstream) throws SQLException {
+        for (Bundle bundle : itemService.getBundles(item, Constants.CONTENT_BUNDLE_NAME)) {
+            for (Bitstream other : bundle.getBitstreams()) {
+                if (!other.getID().equals(bitstream.getID())
+                    && Strings.CS.equals(other.getName(), bitstream.getName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void deleteDerivedBitstreams(Context context, Item item, Bitstream bitstream) {
         String[] filterNames = DSpaceServicesFactory.getInstance().getConfigurationService()
                                    .getArrayProperty("filter.plugins");
@@ -428,6 +471,9 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
 
         context.addEvent(new Event(Event.DELETE, Constants.BITSTREAM, bitstream.getID(), Constants.ITEM, itemUUID,
             detailList, getIdentifiers(context, bitstream)));
+
+        // Also delete the bitstreams that the media filters derived from this one (thumbnail, extracted text, ...)
+        deleteDerivedBitstreamsOfSource(context, bitstream);
 
         // Remove bitstream itself
         bitstream.setDeleted(true);
