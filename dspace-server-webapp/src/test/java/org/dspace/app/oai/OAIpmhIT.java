@@ -41,6 +41,8 @@ import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
 import org.dspace.app.util.XMLUtils;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
+import org.dspace.builder.ItemBuilder;
+import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.services.ConfigurationService;
 import org.dspace.xoai.services.api.EarliestDateResolver;
@@ -186,6 +188,83 @@ public class OAIpmhIT extends AbstractControllerIntegrationTest {
                    .andExpect(xpath("OAI-PMH/Identify/earliestDatestamp")
                                   .string(baseDateProvider.format(java.util.Date.from(nowToNearestSecond))))
         ;
+    }
+
+    @Test
+    public void requestForIdentifyShouldReturnEarliestDateWithoutTime() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("Parent Community")
+                                              .build();
+        Collection collection = CollectionBuilder.createCollection(context, community)
+                                                 .withName("Child Collection")
+                                                 .build();
+        // dc.date.available may contain just a date (e.g. in older or imported content)
+        ItemBuilder.createItem(context, collection)
+                   .withTitle("Item available on a date without time")
+                   .withMetadata("dc", "date", "available", "2003-04-30")
+                   .build();
+        ItemBuilder.createItem(context, collection)
+                   .withTitle("Item available on a full date and time")
+                   .withMetadata("dc", "date", "available", "2010-01-01T10:00:00Z")
+                   .build();
+        context.restoreAuthSystemState();
+
+        // Expect earliest date to be the start of the earliest day in UTC, and not the current date
+        assertEquals(Instant.parse("2003-04-30T00:00:00Z"), earliestDateResolver.getEarliestDate(context));
+
+        getClient().perform(get(DEFAULT_CONTEXT).param("verb", "Identify"))
+                   .andExpect(status().isOk())
+                   .andExpect(xpath("OAI-PMH/Identify/earliestDatestamp").string("2003-04-30T00:00:00Z"));
+    }
+
+    @Test
+    public void requestForIdentifyShouldReturnEarliestDateWithMonthPrecision() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("Parent Community")
+                                              .build();
+        Collection collection = CollectionBuilder.createCollection(context, community)
+                                                 .withName("Child Collection")
+                                                 .build();
+        ItemBuilder.createItem(context, collection)
+                   .withTitle("Item available in a month")
+                   .withMetadata("dc", "date", "available", "2003-04")
+                   .build();
+        ItemBuilder.createItem(context, collection)
+                   .withTitle("Item available in a year")
+                   .withMetadata("dc", "date", "available", "2005")
+                   .build();
+        context.restoreAuthSystemState();
+
+        // Expect earliest date to be the start of the first day of the month in UTC
+        assertEquals(Instant.parse("2003-04-01T00:00:00Z"), earliestDateResolver.getEarliestDate(context));
+    }
+
+    @Test
+    public void requestForIdentifyShouldReturnEarliestDateWithTime() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("Parent Community")
+                                              .build();
+        Collection collection = CollectionBuilder.createCollection(context, community)
+                                                 .withName("Child Collection")
+                                                 .build();
+        ItemBuilder.createItem(context, collection)
+                   .withTitle("Item available on a full date and time")
+                   .withMetadata("dc", "date", "available", "2001-02-03T04:05:06Z")
+                   .build();
+        ItemBuilder.createItem(context, collection)
+                   .withTitle("Item available on a date without time")
+                   .withMetadata("dc", "date", "available", "2003-04-30")
+                   .build();
+        context.restoreAuthSystemState();
+
+        assertEquals(Instant.parse("2001-02-03T04:05:06Z"), earliestDateResolver.getEarliestDate(context));
+
+        getClient().perform(get(DEFAULT_CONTEXT).param("verb", "Identify"))
+                   .andExpect(status().isOk())
+                   .andExpect(xpath("OAI-PMH/Identify/earliestDatestamp").string("2001-02-03T04:05:06Z"));
     }
 
     @Test
