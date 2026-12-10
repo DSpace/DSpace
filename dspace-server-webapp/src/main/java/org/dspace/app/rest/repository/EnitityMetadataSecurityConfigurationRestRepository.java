@@ -13,9 +13,9 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.rest.converter.ConverterService;
@@ -72,8 +72,9 @@ import org.springframework.stereotype.Component;
  *
  * <strong>Configuration Properties:</strong>
  * <pre>
- * # Default security levels for all entity types (fallback)
- * metadatavalue.visibility.settings = [0 1 2]
+ * # Default security levels for all entity types (fallback). An empty list means that no security levels
+ * # are available
+ * metadatavalue.visibility.settings = []
  *
  * # Entity-specific default (overrides fallback)
  * metadatavalue.visibility.publication.settings = [0 1 2]
@@ -166,6 +167,8 @@ public class EnitityMetadataSecurityConfigurationRestRepository extends
         EntityMetadataSecurityConfiguration entityMetadataSecurityConfiguration
             = new EntityMetadataSecurityConfiguration(entityType);
         List<Integer> securityLevelValuesFallBack = new ArrayList<>();
+        // the parsed default security levels, or null if there is no (valid) default
+        List<Integer> parsedDefaultSecurityLevels = null;
         String entitySecurityConfiguration;
         // find the security levels configuration for the entity type
         if (configurationService.hasProperty(
@@ -192,14 +195,11 @@ public class EnitityMetadataSecurityConfigurationRestRepository extends
         }
         try {
             if (entitySecurityConfiguration != null) {
-                String listOfSecuritiesAsString = entitySecurityConfiguration.
-                        substring(1, entitySecurityConfiguration.length() - 1);
-                securityLevelValuesFallBack = Arrays.stream(listOfSecuritiesAsString.split(" "))
-                        .map(Integer::parseInt)
-                        .collect(Collectors.toList());
+                securityLevelValuesFallBack = parseSecurityLevels(entitySecurityConfiguration);
+                parsedDefaultSecurityLevels = securityLevelValuesFallBack;
             }
-        } catch (Exception e) {
-            log.error("Error parsing the configuration value of security metadata");
+        } catch (NumberFormatException e) {
+            log.error("Error parsing the configuration value of security metadata: {}", entitySecurityConfiguration);
         }
         entityMetadataSecurityConfiguration.setMetadataSecurityDefault(securityLevelValuesFallBack);
         HashMap<String, List<Integer>> metadataCustomSecurity = new HashMap<>();
@@ -208,27 +208,49 @@ public class EnitityMetadataSecurityConfigurationRestRepository extends
                         + "." + entityType).entrySet().iterator();
         while (securityValuesIterator.hasNext()) {
             Map.Entry<Object, Object> next = securityValuesIterator.next();
-            List<Integer> securityValueList = new ArrayList<>();
             String value = next.getValue().toString();
             String draftKey =  next.getKey().toString();
-            // include only values different from the default configurations
-            if (draftKey.equals(suffixPropertyNameMetadataSecurityConfiguration)
-                    || Objects.equals(entitySecurityConfiguration, value)) {
+            if (draftKey.equals(suffixPropertyNameMetadataSecurityConfiguration)) {
                 continue;
             }
             try {
                 String key = draftKey.substring(0, draftKey.indexOf(".settings"));
-                securityValueList = Arrays.stream(value.substring(1, value.length() - 1).split(" "))
-                        .map(Integer::parseInt)
-                        .collect(Collectors.toList());
-                metadataCustomSecurity.put(key, securityValueList);
+                List<Integer> securityValueList = parseSecurityLevels(value);
+                // include only values different from the default configurations
+                if (!securityValueList.equals(parsedDefaultSecurityLevels)) {
+                    metadataCustomSecurity.put(key, securityValueList);
+                }
             } catch (Exception e) {
-                log.error("Error parsing the configuration value of security metadata");
+                log.error("Error parsing the configuration value of security metadata: {} = {}", draftKey, value);
             }
         }
         entityMetadataSecurityConfiguration.setMetadataCustomSecurity(metadataCustomSecurity);
         // find security levels based on entity type for all of the metadata configured for the entity
         return converter.toRest(entityMetadataSecurityConfiguration, utils.obtainProjection());
+    }
+
+    /**
+     * Parse a list of security levels from its configuration format, e.g. {@code "[0 1 2]"}.
+     * An empty list ({@code "[]"}) is a valid value and results in an empty list. Security levels may be
+     * separated by any amount of whitespace.
+     *
+     * @param value the configuration value
+     * @return the list of security levels
+     * @throws NumberFormatException if the value is not enclosed in square brackets or if one of the security
+     *                               levels is not an integer
+     */
+    private static List<Integer> parseSecurityLevels(String value) {
+        String levels = StringUtils.trimToEmpty(value);
+        if (!levels.startsWith("[") || !levels.endsWith("]")) {
+            throw new NumberFormatException("Security levels must be enclosed in square brackets: " + value);
+        }
+        levels = levels.substring(1, levels.length() - 1).trim();
+        if (levels.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return Arrays.stream(levels.split("\\s+"))
+                     .map(Integer::parseInt)
+                     .collect(Collectors.toList());
     }
 
     /**
