@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.Calendar;
 import java.util.Date;
@@ -592,6 +593,62 @@ public class UpdateScopusMetricsIT extends AbstractControllerIntegrationTest {
             assertNull(metrics.getDeltaPeriod1());
             assertEquals(metrics.getMetricCount() - metrics3.getMetricCount(), metrics.getDeltaPeriod2(), 0);
 
+        } finally {
+            CrisMetricsBuilder.deleteCrisMetrics(itemA);
+            scopusRestConnector.setHttpClient(originalHttpClient);
+        }
+    }
+
+    @Test
+    public void updateCrisMetricsNextPageFailureDoesNotLoopTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        CloseableHttpClient originalHttpClient = scopusRestConnector.getHttpClient();
+        CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
+        Item itemA = null;
+        try (FileInputStream file = new FileInputStream(testProps.get("test.scopusMetricsNextPageXML").toString())) {
+
+            // multi fetch is enabled only with fetch size > 1
+            updateScopusMetrics.setFetchSize(2);
+
+            // the first page contains a "next" link, fetching the next page fails
+            String xml = IOUtils.toString(file, Charset.defaultCharset());
+            scopusRestConnector.setHttpClient(httpClient);
+
+            BasicHttpEntity basicHttpEntity = new BasicHttpEntity();
+            basicHttpEntity.setChunked(true);
+            basicHttpEntity.setContent(new StringInputStream(xml));
+            HttpEntity entity = new BufferedHttpEntity(basicHttpEntity);
+
+            CloseableHttpResponse response = mock(CloseableHttpResponse.class);
+            when(response.getStatusLine()).thenReturn(statusLine(new ProtocolVersion("http", 1, 1), 200, "OK"));
+            when(response.getEntity()).thenReturn(entity);
+
+            when(httpClient.execute(ArgumentMatchers.any())).thenReturn(response)
+                    .thenThrow(new IOException("next page failure"));
+
+            parentCommunity = CommunityBuilder.createCommunity(context).withName("Parent Community").build();
+            Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+                    .withEntityType("Publication").withName("Collection 1").build();
+            itemA = ItemBuilder.createItem(context, col1).withDoiIdentifier("10.1016/j.procs.2014.06.046")
+                    .withTitle("Title item A").build();
+            CrisMetricsBuilder.createCrisMetrics(context, itemA)
+                    .withMetricType(UpdateScopusMetrics.SCOPUS_CITATION).withMetricCount(4).isLast(true).build();
+
+            context.restoreAuthSystemState();
+
+            String[] args = new String[] { "update-metrics", "-s", "scopus" };
+            TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+            int status = handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
+
+            assertEquals(0, status);
+            // first page + one failed attempt on the next page, no retries
+            Mockito.verify(httpClient, Mockito.times(2)).execute(ArgumentMatchers.any());
+
+            CrisMetrics metrics = crisMetriscService.findLastMetricByResourceIdAndMetricsTypes(context,
+                    UpdateScopusMetrics.SCOPUS_CITATION, itemA.getID());
+            assertEquals(5, metrics.getMetricCount(), 0);
         } finally {
             CrisMetricsBuilder.deleteCrisMetrics(itemA);
             scopusRestConnector.setHttpClient(originalHttpClient);

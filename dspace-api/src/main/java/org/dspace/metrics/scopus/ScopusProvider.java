@@ -10,9 +10,11 @@ package org.dspace.metrics.scopus;
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilder;
@@ -66,14 +68,24 @@ public class ScopusProvider {
             List<CrisMetricDTO> crisMetricList = mapToCrisMetricList(scopusResponse);
             String nextItemUrl = this.getNext(scopusResponse);
             // explore all linked items with next clause
-            while (crisMetricList != null && !crisMetricList.isEmpty() && StringUtils.isNotEmpty(nextItemUrl)) {
+            Set<String> visitedUrls = new HashSet<>();
+            while (!crisMetricList.isEmpty() && StringUtils.isNotBlank(nextItemUrl)) {
+                if (!visitedUrls.add(nextItemUrl)) {
+                    logAndCache("Stopping pagination: repeated next url: " + nextItemUrl);
+                    break;
+                }
                 try {
                     scopusResponse = this.scopusRestConnector.getNextItem(nextItemUrl);
+                    if (StringUtils.isBlank(scopusResponse)) {
+                        logAndCache("Empty response for next page " + nextItemUrl + ", stopping pagination");
+                        break;
+                    }
                     crisMetricList.addAll(mapToCrisMetricList(scopusResponse));
                     nextItemUrl = this.getNext(scopusResponse);
                 } catch (Exception e) {
                     logAndCache("Error processing next page " + nextItemUrl);
                     logAndCache(e.getMessage());
+                    break;
                 }
             }
             return crisMetricList;

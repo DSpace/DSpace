@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<search-results xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <opensearch:totalResults>50</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <opensearch:itemsPerPage>1</opensearch:itemsPerPage>
+  <opensearch:Query role="request" searchTerms="DOI(10.1016/j.procs.2014.06.046)" startPage="0"/>
+  <link ref="self" href="https://api.elsevier.com/content/search/scopus?start=0&amp;count=25" type="application/xml"/>
+  <link ref="first" href="https://api.elsevier.com/content/search/scopus?start=0&amp;count=25" type="application/xml"/>
+  <link ref="next" href="https://api.elsevier.com/content/search/scopus?start=25&amp;count=25" type="application/xml"/>
+  <entry>
+    <link ref="self" href="https://api.elsevier.com/content/abstract/scopus_id/84904515851"/>
+    <prism:url>https://api.elsevier.com/content/abstract/scopus_id/84904515851</prism:url>
+    <dc:identifier>SCOPUS_ID:84904515851</dc:identifier>
+    <eid>2-s2.0-84904515851</eid>
+    <dc:title>Developing a documentation system for evaluating the societal impact of science</dc:title>
+    <dc:creator>Wolf B.</dc:creator>
+    <prism:publicationName>Procedia Computer Science</prism:publicationName>
+    <prism:coverDate>2014-01-01</prism:coverDate>
+    <prism:doi>10.1016/j.procs.2014.06.046</prism:doi>
+    <citedby-count>5</citedby-count>
+  </entry>
+</search-results>
