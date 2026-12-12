@@ -20,6 +20,7 @@ import org.apache.logging.log4j.Logger;
 import org.dspace.app.client.DSpaceHttpClientFactory;
 import org.dspace.content.Bitstream;
 import org.dspace.iiif.util.IIIFSharedUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -49,11 +50,11 @@ public class IIIFApiQueryServiceImpl implements IIIFApiQueryService {
             JsonNode parent = new ObjectMapper().readTree(response.toString());
             // return dimensions if found.
             if (parent.has("width") && parent.has("height")) {
-                arr[0] = parent.get("width").asInt();
-                arr[1] = parent.get("height").asInt();
+                arr[0] = parent.get("width").asInt(0);
+                arr[1] = parent.get("height").asInt(0);
                 return checkDimensions(arr);
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.error(e.getMessage(), e);
         } finally {
             if (in != null) {

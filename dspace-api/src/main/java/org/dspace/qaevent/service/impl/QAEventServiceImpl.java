@@ -412,7 +412,7 @@ public class QAEventServiceImpl implements QAEventService {
         try {
             ObjectMapper objectMapper = new ObjectMapper();
             JsonNode jsonNode = objectMapper.readTree(jsonString);
-            return jsonNode.get("reason").asText();
+            return jsonNode.get("reason").asString();
         } catch (Exception e) {
             log.warn("Unable to parse the JSON:  {}", jsonString);
             return jsonString;

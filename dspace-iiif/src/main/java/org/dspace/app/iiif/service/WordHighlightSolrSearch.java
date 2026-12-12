@@ -224,7 +224,7 @@ public class WordHighlightSolrSearch implements SearchAnnotationService {
      * @return generator for a single annotation
      */
     private AnnotationGenerator getAnnotation(JsonNode highlight, String pageId, UUID uuid) {
-        String text = highlight.get("text") != null ? highlight.get("text").asText() : null;
+        String text = highlight.get("text") != null ? highlight.get("text").asString() : null;
         int ulx = highlight.get("ulx") != null ? highlight.get("ulx").asInt() : -1;
         int uly = highlight.get("uly") != null ? highlight.get("uly").asInt() : -1;
         int lrx = highlight.get("lrx") != null ? highlight.get("lrx").asInt() : -1;
@@ -254,7 +254,7 @@ public class WordHighlightSolrSearch implements SearchAnnotationService {
             if (page != null) {
                 JsonNode pageId = page.get("id");
                 if (pageId != null) {
-                    String[] identArr = pageId.asText().split("\\.");
+                    String[] identArr = pageId.asString().split("\\.");
                     // the canvas id.
                     return "c" + identArr[1];
                 }

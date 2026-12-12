@@ -67,6 +67,7 @@ import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.submit.model.AccessConditionOption;
 import org.dspace.utils.DSpace;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -155,6 +156,8 @@ public class BulkAccessControl extends DSpaceRunnable<BulkAccessControlScriptCon
 
         JsonMapper mapper = JsonMapper.builder()
                 .defaultTimeZone(TimeZone.getTimeZone(ZoneOffset.UTC))
+                // Jackson 3 ignores unknown properties by default: keep rejecting them, as Jackson 2 did
+                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
         BulkAccessControlInput accessControl;
         context = new Context(Context.Mode.BATCH_EDIT);

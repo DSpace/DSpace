@@ -151,7 +151,7 @@ public class EpoImportMetadataSourceServiceImpl extends AbstractImportMetadataSo
         ObjectMapper mapper = new JsonMapper();
         JsonNode rootNode = mapper.readTree(json);
         JsonNode accessTokenNode = rootNode.get("access_token");
-        return accessTokenNode.asText();
+        return accessTokenNode.asString();
     }
 
     private Map<String, Map<String, String>> getLoginParams() {

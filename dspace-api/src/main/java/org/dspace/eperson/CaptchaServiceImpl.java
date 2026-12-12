@@ -29,6 +29,7 @@ import org.dspace.eperson.service.CaptchaService;
 import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -89,7 +90,7 @@ public class CaptchaServiceImpl implements CaptchaService {
                         GoogleCaptchaResponse.class);
                 validateGoogleResponse(googleResponse, action);
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.error(e.getMessage(), e);
             throw new RuntimeException("Error during verify google recaptcha site", e);
         }
