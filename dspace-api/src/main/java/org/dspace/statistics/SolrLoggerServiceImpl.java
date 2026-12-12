@@ -1250,12 +1250,14 @@ public class SolrLoggerServiceImpl implements SolrLoggerService, InitializingBea
                 statisticsYearServer.request(contentStreamUpdateRequest);
             }
 
-            statisticsYearServer.commit(true, true, true);
+            // Hard commits: the records must be on disk in the year core before they are deleted from the
+            // main core
+            statisticsYearServer.commit(true, true);
 
 
             //Delete contents of this year from our year query !
             solr.deleteByQuery(filterQuery.toString());
-            solr.commit(true, true, true);
+            solr.commit(true, true);
 
             log.info("Moved {} records into core: {}", totalRecords, coreName);
         }
