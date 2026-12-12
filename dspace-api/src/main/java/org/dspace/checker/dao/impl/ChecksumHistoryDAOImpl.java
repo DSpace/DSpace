@@ -55,6 +55,8 @@ public class ChecksumHistoryDAOImpl extends AbstractHibernateDAO<ChecksumHistory
         Query query = createQuery(context, hql);
         query.setParameter("bitstream", bitstream);
         query.executeUpdate();
+        detachBulkDeleted(context, ChecksumHistory.class, history -> history.getBitstream() != null
+            && bitstream.getID().equals(history.getBitstream().getID()));
     }
 
 }

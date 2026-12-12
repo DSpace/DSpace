@@ -20,8 +20,14 @@ import java.util.UUID;
 
 import org.dspace.AbstractIntegrationTestWithDatabase;
 import org.dspace.app.ldn.LDNMessageEntity;
+import org.dspace.app.ldn.NotifyPatternToTrigger;
+import org.dspace.app.ldn.NotifyServiceEntity;
 import org.dspace.app.ldn.factory.LDNMessageServiceFactory;
+import org.dspace.app.ldn.factory.NotifyServiceFactory;
 import org.dspace.app.ldn.service.LDNMessageService;
+import org.dspace.app.ldn.service.NotifyPatternToTriggerService;
+import org.dspace.app.ldn.service.NotifyService;
+import org.dspace.app.ldn.service.NotifyServiceInboundPatternService;
 import org.dspace.authorize.ResourcePolicy;
 import org.dspace.authorize.factory.AuthorizeServiceFactory;
 import org.dspace.authorize.service.AuthorizeService;
@@ -31,6 +37,8 @@ import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.EPersonBuilder;
 import org.dspace.builder.GroupBuilder;
 import org.dspace.builder.ItemBuilder;
+import org.dspace.builder.NotifyServiceBuilder;
+import org.dspace.builder.NotifyServiceInboundPatternBuilder;
 import org.dspace.checker.MostRecentChecksum;
 import org.dspace.checker.factory.CheckerServiceFactory;
 import org.dspace.checker.service.ChecksumHistoryService;
@@ -49,7 +57,10 @@ import org.dspace.eperson.Group;
 import org.dspace.eperson.Subscription;
 import org.dspace.eperson.factory.EPersonServiceFactory;
 import org.dspace.eperson.service.EPersonService;
+import org.dspace.eperson.service.GroupService;
 import org.dspace.eperson.service.SubscribeService;
+import org.dspace.supervision.factory.SupervisionOrderServiceFactory;
+import org.dspace.supervision.service.SupervisionOrderService;
 import org.dspace.xmlworkflow.factory.XmlWorkflowServiceFactory;
 import org.dspace.xmlworkflow.storedcomponents.CollectionRole;
 import org.dspace.xmlworkflow.storedcomponents.service.CollectionRoleService;
@@ -79,6 +90,15 @@ public class DeleteWithLoadedReferencesIT extends AbstractIntegrationTestWithDat
         CheckerServiceFactory.getInstance().getMostRecentChecksumService();
     private final ChecksumHistoryService checksumHistoryService =
         CheckerServiceFactory.getInstance().getChecksumHistoryService();
+
+    private final GroupService groupService = EPersonServiceFactory.getInstance().getGroupService();
+    private final SupervisionOrderService supervisionOrderService =
+        SupervisionOrderServiceFactory.getInstance().getSupervisionOrderService();
+    private final NotifyService notifyService = NotifyServiceFactory.getInstance().getNotifyService();
+    private final NotifyPatternToTriggerService notifyPatternToTriggerService =
+        NotifyServiceFactory.getInstance().getNotifyPatternToTriggerService();
+    private final NotifyServiceInboundPatternService inboundPatternService =
+        NotifyServiceFactory.getInstance().getNotifyServiceInboundPatternService();
 
     private Community community;
     private Collection collection;
@@ -221,6 +241,85 @@ public class DeleteWithLoadedReferencesIT extends AbstractIntegrationTestWithDat
         context.restoreAuthSystemState();
 
         assertThat(bitstreamService.find(context, id), nullValue());
+    }
+
+    @Test
+    public void expungeBitstreamWithChecksumHistoryAddedInSameSession() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item = ItemBuilder.createItem(context, collection).build();
+        Bitstream bitstream = BitstreamBuilder
+            .createBitstream(context, item, new ByteArrayInputStream("checked".getBytes(StandardCharsets.UTF_8)))
+            .build();
+        context.commit();
+
+        bitstream = context.reloadEntity(bitstream);
+        MostRecentChecksum checksum = checksumService.findByBitstream(context, bitstream);
+        if (checksum == null) {
+            checksumService.updateMissingBitstreams(context);
+            checksum = checksumService.findByBitstream(context, bitstream);
+        }
+        // no commit: the new history entry stays loaded in this session
+        checksumHistoryService.addHistory(context, checksum);
+        UUID id = bitstream.getID();
+
+        bitstreamService.delete(context, bitstream);
+        checksumHistoryService.deleteByBitstream(context, bitstream);
+        bitstreamService.expunge(context, bitstream);
+        context.commit();
+        context.restoreAuthSystemState();
+
+        assertThat(bitstreamService.find(context, id), nullValue());
+    }
+
+    @Test
+    public void deleteGroupWithLoadedSupervisionOrder() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item = ItemBuilder.createItem(context, collection).build();
+        Group supervisors = GroupBuilder.createGroup(context).withName("Supervisors").build();
+        supervisionOrderService.create(context, item, supervisors);
+        context.commit();
+
+        item = context.reloadEntity(item);
+        supervisors = context.reloadEntity(supervisors);
+        assertThat(supervisionOrderService.findByItem(context, item).size(), is(1));
+        UUID id = supervisors.getID();
+
+        groupService.delete(context, supervisors);
+        context.commit();
+        context.restoreAuthSystemState();
+
+        assertThat(groupService.find(context, id), nullValue());
+        assertThat(supervisionOrderService.findByItem(context, context.reloadEntity(item)), empty());
+    }
+
+    @Test
+    public void deleteNotifyServiceWithLoadedPatternToTrigger() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item item = ItemBuilder.createItem(context, collection).build();
+        NotifyServiceEntity service = NotifyServiceBuilder.createNotifyServiceBuilder(context, "Review service")
+            .withLdnUrl("https://review.example.org/inbox").build();
+        NotifyPatternToTrigger patternToTrigger = notifyPatternToTriggerService.create(context);
+        patternToTrigger.setItem(item);
+        patternToTrigger.setNotifyService(service);
+        patternToTrigger.setPattern("request-review");
+        notifyPatternToTriggerService.update(context, patternToTrigger);
+        NotifyServiceInboundPatternBuilder.createNotifyServiceInboundPatternBuilder(context, service)
+            .withPattern("request-review").isAutomatic(false).build();
+        context.commit();
+
+        item = context.reloadEntity(item);
+        service = notifyService.find(context, service.getID());
+        assertThat(notifyPatternToTriggerService.findByItem(context, item).size(), is(1));
+        assertThat(inboundPatternService.findByServiceAndPattern(context, service, "request-review"),
+            notNullValue());
+        Integer id = service.getID();
+
+        notifyService.delete(context, service);
+        context.commit();
+        context.restoreAuthSystemState();
+
+        assertThat(notifyService.find(context, id), nullValue());
+        assertThat(notifyPatternToTriggerService.findByItem(context, context.reloadEntity(item)), empty());
     }
 
     @Test

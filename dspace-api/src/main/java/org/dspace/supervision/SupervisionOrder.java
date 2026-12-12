@@ -48,6 +48,8 @@ public class SupervisionOrder implements ReloadableEntity<Integer> {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "eperson_group_id")
+    // The database deletes these rows with their group (ON DELETE CASCADE)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private Group group;
 
     /**

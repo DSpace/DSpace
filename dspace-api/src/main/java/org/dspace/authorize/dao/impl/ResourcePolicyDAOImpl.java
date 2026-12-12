@@ -135,7 +135,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("rptype", type);
         query.setParameter("actionId", actionId);
         query.executeUpdate();
-        detachDeleted(context, policy -> isOf(policy, dso) && type.equals(policy.getRpType())
+        detachDeleted(context, policy -> isOf(policy, dso) && type != null && type.equals(policy.getRpType())
             && actionId == policy.getAction());
 
     }
@@ -232,7 +232,7 @@ public class ResourcePolicyDAOImpl extends AbstractHibernateDAO<ResourcePolicy> 
         query.setParameter("dsoId", dso.getID());
         query.setParameter("rptype", type);
         query.executeUpdate();
-        detachDeleted(context, policy -> isOf(policy, dso) && type.equals(policy.getRpType()));
+        detachDeleted(context, policy -> isOf(policy, dso) && type != null && type.equals(policy.getRpType()));
     }
 
     @Override

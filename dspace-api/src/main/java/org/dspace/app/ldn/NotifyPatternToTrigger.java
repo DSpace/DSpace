@@ -46,6 +46,8 @@ public class NotifyPatternToTrigger implements ReloadableEntity<Integer> {
 
     @ManyToOne
     @JoinColumn(name = "service_id", referencedColumnName = "id")
+    // The database deletes these rows with their service (ON DELETE CASCADE)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private NotifyServiceEntity notifyService;
 
     @Column(name = "pattern")
