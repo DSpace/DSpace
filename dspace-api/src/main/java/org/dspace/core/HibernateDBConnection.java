@@ -59,6 +59,7 @@ public class HibernateDBConnection implements DBConnection<Session> {
     private SessionFactory sessionFactory;
 
     @Autowired
+    @Qualifier("dataSource")
     private DataSource dataSource;
 
     private boolean batchModeEnabled = false;

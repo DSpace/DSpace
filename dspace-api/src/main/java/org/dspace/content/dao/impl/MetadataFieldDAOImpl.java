@@ -47,7 +47,7 @@ public class MetadataFieldDAOImpl extends AbstractHibernateDAO<MetadataField> im
      * This cache only stores IDs, the actual MetadataField is retrieved from hibernate.
      * It is shared by all threads, so it must be safe for concurrent use.
      */
-    private static Map<String, Integer> cachedFields = new ConcurrentHashMap<>();
+    private static final Map<String, Integer> cachedFields = new ConcurrentHashMap<>();
 
     protected MetadataFieldDAOImpl() {
         super();
@@ -113,7 +113,8 @@ public class MetadataFieldDAOImpl extends AbstractHibernateDAO<MetadataField> im
                                 "." + metadataField.getQualifier()).equals(key)) {
                     return metadataField;
                 } else {
-                    cachedFields.remove(key);
+                    // only drop the ID that was checked: another thread may have cached a new one meanwhile
+                    cachedFields.remove(key, cachedId);
                 }
             } catch (Throwable e) {
                 log.error("Failed to verify consistence of metadata field " + key +

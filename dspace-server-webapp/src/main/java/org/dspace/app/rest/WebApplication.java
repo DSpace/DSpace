@@ -283,7 +283,8 @@ public class WebApplication {
         CorsConfiguration actuatorCorsConfiguration =
             actuatorCorsProperties != null ? actuatorCorsProperties.toCorsConfiguration() : null;
         if (actuatorCorsConfiguration != null) {
-            corsConfigurations.put(actuatorBasePath + "/**", actuatorCorsConfiguration);
+            // the base path may be configured with a trailing slash
+            corsConfigurations.put(actuatorBasePath.replaceAll("/+$", "") + "/**", actuatorCorsConfiguration);
         }
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.setCorsConfigurations(corsConfigurations);
