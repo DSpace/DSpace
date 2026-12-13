@@ -16,10 +16,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.io.StringWriter;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 
@@ -41,15 +39,10 @@ import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.internet.ParseException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.apache.velocity.Template;
-import org.apache.velocity.VelocityContext;
-import org.apache.velocity.app.VelocityEngine;
-import org.apache.velocity.exception.MethodInvocationException;
-import org.apache.velocity.exception.ParseErrorException;
-import org.apache.velocity.exception.ResourceNotFoundException;
-import org.apache.velocity.runtime.resource.util.StringResourceRepository;
+import org.dspace.core.MessageTemplateEngine.RenderedMessage;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
+import org.thymeleaf.exceptions.TemplateEngineException;
 
 /**
  * Builder representing an e-mail message.  The {@link #send} method causes the
@@ -65,43 +58,47 @@ import org.dspace.services.factory.DSpaceServicesFactory;
  * </pre>
  * {@code path} is the filesystem path of an email template, typically in
  * {@code ${dspace.dir}/config/emails/} and can include the subject -- see
- * below.  Templates are processed by <a href='https://velocity.apache.org/'>
- * Apache Velocity</a>.  They may contain VTL directives and property
- * placeholders.
+ * below.  Templates are processed by <a href='https://www.thymeleaf.org/'>
+ * Thymeleaf</a> in its {@code TEXT} template mode.  They may contain Thymeleaf
+ * element tags and inlined expressions.
  * <p>
  * {@link #addArgument(Object)} adds a property to the {@code params} array
- * in the Velocity context, which can be used to replace placeholder tokens
+ * in the template context, which can be used to replace placeholder tokens
  * in the message.  These arguments are indexed by number in the order they were
  * added to the message.
  * <p>
  * The DSpace configuration properties are also available to templates as the
- * array {@code config}, indexed by name.  Example:  {@code ${config.get('dspace.name')}}
+ * array {@code config}, indexed by name.  Example:  {@code [(${config.get('dspace.name')})]}
  * <p>
  * Recipients and attachments may be added as needed.  See {@link #addRecipient},
  * {@link #addAttachment(File, String)}, and
  * {@link #addAttachment(InputStream, String, String)}.
  * <p>
- * Headers such as Subject may be supplied by the template, by defining them
- * using the VTL directive {@code #set()}.  Only headers named in the DSpace
- * configuration array property {@code mail.message.headers} will be added.
+ * Headers such as Subject may be supplied by the template, by setting them
+ * as attributes in the {@code mail} namespace, for example
+ * {@code [# mail:subject="'Example e-mail'" /]}.  Only headers named in the
+ * DSpace configuration array property {@code mail.message.headers} will be added.
+ * <p>
+ * A line holding only element tags or comments produces no output.
  * <p>
  * Example:
  *
  * <pre>
  *
- *     ## This is a comment line which is stripped
- *     ##
- *     ## Parameters:   {0}  is a person's name
- *     ##               {1}  is the name of a submission
- *     ##
- *     #set($subject = 'Example e-mail')
+ *     /*[-
+ *       This is a comment which is stripped
  *
- *     Dear ${params[0]},
+ *       Parameters:   {0}  is a person's name
+ *                     {1}  is the name of a submission
+ *     -]*&#47;
+ *     [# mail:subject="'Example e-mail'" /]
  *
- *     Thank you for sending us your submission &quot;${params[1]}&quot;.
+ *     Dear [(${params[0]})],
+ *
+ *     Thank you for sending us your submission &quot;[(${params[1]})]&quot;.
  *
  *     --
- *     The ${config.get('dspace.name')} Team
+ *     The [(${config.get('dspace.name')})] Team
  *
  * </pre>
  *
@@ -124,8 +121,8 @@ import org.dspace.services.factory.DSpaceServicesFactory;
  * There are two ways to load a message body.  One can create an instance of
  * {@link Email} and call {@link #setContent} on it, passing the body as a String.  Or
  * one can use the static factory method {@link #getEmail} to load a file by its
- * complete filesystem path.  In either case the text will be loaded into a
- * Velocity template.
+ * complete filesystem path.  In either case the text will be used as a
+ * Thymeleaf template.
  *
  * @author Robert Tansley
  * @author Jim Downing - added attachment handling code
@@ -175,11 +172,8 @@ public class Email {
 
     private static final Logger LOG = LogManager.getLogger();
 
-    /** Velocity template settings. */
-    private static final String RESOURCE_REPOSITORY_NAME = "Email";
-
-    /** Velocity template for a message body */
-    private Template template;
+    /** Thymeleaf template for a message body */
+    private String template;
 
     /** The message text. */
     private String body;
@@ -226,15 +220,7 @@ public class Email {
     public void setContent(String name, String content) {
         contentName = name;
         arguments.clear();
-
-        VelocityEngine templateEngine = new VelocityEngine();
-        templateEngine.init(Utils.getSecureVelocityProperties(RESOURCE_REPOSITORY_NAME));
-
-        StringResourceRepository repo = (StringResourceRepository)
-                templateEngine.getApplicationAttribute(RESOURCE_REPOSITORY_NAME);
-        repo.putStringResource(contentName, content);
-        // Turn content into a template.
-        template = templateEngine.getTemplate(contentName);
+        template = content;
     }
 
     /**
@@ -355,13 +341,13 @@ public class Email {
     }
 
     /**
-     * Build the message.  If the template defines a Velocity context property
+     * Build the message.  If the template sets a {@code mail:*} header attribute
      * named among the values of DSpace configuration property
      * {@code mail.message.headers} then that name and its value will be added
      * to the message's headers.
      *
      * <p>"subject" is treated specially:  if {@link #setSubject} has not been
-     * called, the value of any "subject" property will be used as if setSubject
+     * called, the value of any "subject" header will be used as if setSubject
      * had been called with that value.  Thus a template may define its subject,
      * but the caller may override it.
      * 
@@ -396,21 +382,14 @@ public class Email {
         String[] templateHeaders = getConfigurationService().getArrayProperty("mail.message.headers");
 
         // Format the mail message body
-        VelocityContext vctx = new VelocityContext();
-        // Pass a restricted (via configuration) list of resolved Configuration keys and values, for
-        // template lookup
-        vctx.put("config", Utils.getAllowedTemplateConfig());
-        vctx.put("params", Collections.unmodifiableList(arguments));
-
-        StringWriter writer = new StringWriter();
+        RenderedMessage rendered;
         try {
-            template.merge(vctx, writer);
-        } catch (MethodInvocationException | ParseErrorException
-                | ResourceNotFoundException ex) {
-            LOG.error("Template not merged:  {}", ex.getMessage());
-            throw new MessagingException("Template not merged", ex);
+            rendered = MessageTemplateEngine.render(template, arguments);
+        } catch (TemplateEngineException ex) {
+            LOG.error("Template {} not rendered:  {}", contentName, ex.getMessage());
+            throw new MessagingException("Template not rendered", ex);
         }
-        body = writer.toString();
+        body = rendered.text();
 
         // Set the recipients of the message
         if (catchAllRecipient.length > 0) {
@@ -451,7 +430,7 @@ public class Email {
         message.setFrom(new InternetAddress(from));
 
         for (String headerName : templateHeaders) {
-            String headerValue = (String) vctx.get(headerName);
+            String headerValue = rendered.headers().get(headerName);
             if ("subject".equalsIgnoreCase(headerName)) {
                 if ((subject == null || subject.isEmpty()) && null != headerValue) {
                     subject = headerValue;
@@ -573,8 +552,8 @@ public class Email {
     }
 
     /**
-     * Get the VTL template for an email message. The message is suitable
-     * for inserting values using Apache Velocity.
+     * Get the template for an email message. The message is suitable
+     * for inserting values using Thymeleaf.
      * <p>
      * Note that everything is stored here, so that only send() throws a
      * MessagingException.

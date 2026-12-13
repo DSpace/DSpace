@@ -14,26 +14,18 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import jakarta.mail.MessagingException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.apache.velocity.Template;
-import org.apache.velocity.VelocityContext;
-import org.apache.velocity.app.VelocityEngine;
-import org.apache.velocity.exception.MethodInvocationException;
-import org.apache.velocity.exception.ParseErrorException;
-import org.apache.velocity.exception.ResourceNotFoundException;
-import org.apache.velocity.runtime.resource.util.StringResourceRepository;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.storage.secure.SecureFileAccess;
+import org.thymeleaf.exceptions.TemplateEngineException;
 
 /**
  * Class representing an LDN message json
@@ -54,12 +46,6 @@ public class LDN {
 
     private static final Logger LOG = LogManager.getLogger();
 
-    /** Velocity template settings. */
-    private static final String RESOURCE_REPOSITORY_NAME = "LDN";
-
-    /** Velocity template for the message*/
-    private Template template;
-
     /** Allowed base directory for LDN messages / templates **/
     private static final ConfigurationService configurationService =
         DSpaceServicesFactory.getInstance().getConfigurationService();
@@ -72,7 +58,6 @@ public class LDN {
      */
     public LDN() {
         arguments = new ArrayList<>(20);
-        template = null;
         content = EMPTY;
     }
 
@@ -106,42 +91,22 @@ public class LDN {
      * @throws IOException        if IO error
      */
     public String generateLDNMessage() {
-        VelocityEngine templateEngine = new VelocityEngine();
-        templateEngine.init(Utils.getSecureVelocityProperties(RESOURCE_REPOSITORY_NAME));
-
-        VelocityContext vctx = new VelocityContext();
-        // Pass a restricted (via configuration) list of resolved Configuration keys and values, for
-        // template lookup
-        vctx.put("config", Utils.getAllowedTemplateConfig());
-        vctx.put("params", Collections.unmodifiableList(arguments));
-
-        if (null == template) {
-            if (StringUtils.isBlank(content)) {
-                LOG.error("template has no content");
-                throw new RuntimeException("template has no content");
-            }
-            // No template, so use a String of content.
-            StringResourceRepository repo = (StringResourceRepository)
-                templateEngine.getApplicationAttribute(RESOURCE_REPOSITORY_NAME);
-            repo.putStringResource(contentName, content);
-            // Turn content into a template.
-            template = templateEngine.getTemplate(contentName);
+        if (StringUtils.isBlank(content)) {
+            LOG.error("template has no content");
+            throw new RuntimeException("template has no content");
         }
 
-        StringWriter writer = new StringWriter();
         try {
-            template.merge(vctx, writer);
-        } catch (MethodInvocationException | ParseErrorException
-                | ResourceNotFoundException ex) {
-            LOG.error("Template not merged:  {}", ex.getMessage());
-            throw new RuntimeException("Template not merged", ex);
+            return MessageTemplateEngine.render(content, arguments).text();
+        } catch (TemplateEngineException ex) {
+            LOG.error("Template {} not rendered:  {}", contentName, ex.getMessage());
+            throw new RuntimeException("Template not rendered", ex);
         }
-        return writer.toString();
     }
 
     /**
-     * Get the VTL template for a ldn message. The message is suitable
-     * for inserting values using Apache Velocity.
+     * Get the template for a ldn message. The message is suitable
+     * for inserting values using Thymeleaf.
      *
      * @param ldnMessageFile
      *            full name for the ldn template, for example "/dspace/config/ldn/request-review".

@@ -1,26 +1,28 @@
-## Sent to the person requesting a copy of a restricted document when the
-## request is denied.
-##
-## Parameters:
-##  {0} name of the requester
-##  {1} Handle URL of the requested Item
-##  {2} title of the requested Item
-##  {3} name of the grantor
-##  {4} email address of the grantor (unused)
-##  {5} custom message sent by the grantor.
-#set($subject = 'Request for Copy of Restricted Document is Denied')
-Dear ${params[0]}:
+/*[-
+  Sent to the person requesting a copy of a restricted document when the
+  request is denied.
 
-Your request for a copy of the file(s) from the below document has been denied by ${params[3]}.
+  Parameters:
+   {0} name of the requester
+   {1} Handle URL of the requested Item
+   {2} title of the requested Item
+   {3} name of the grantor
+   {4} email address of the grantor (unused)
+   {5} custom message sent by the grantor.
+-]*/
+[# mail:subject="'Request for Copy of Restricted Document is Denied'" /]
+Dear [(${params[0]})]:
 
-    ${params[2]}
-    ${params[1]} 
-#if( $params[5] )
+Your request for a copy of the file(s) from the below document has been denied by [(${params[3]})].
 
-An additional message from ${params[3]} follows:
+    [(${params[2]})]
+    [(${params[1]})] 
+[# th:if="${params[5] != ''}"]
 
-${params[5]}
-#end
+An additional message from [(${params[3]})] follows:
+
+[(${params[5]})]
+[/]
 
 Best regards,
-The ${config.get('dspace.name')} Team
+The [(${config.get('dspace.name')})] Team

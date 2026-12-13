@@ -1,15 +1,17 @@
-## E-mail sent to designated address about updates on subscribed items
-##
-## Parameters: {0} Main intro
-##             {1} New items section
-##             {2} Modified items section
-#set($subject = "${config.get('dspace.name')} Subscriptions")
-This email is sent from ${config.get('dspace.name')} based on the chosen subscription preferences.
+/*[-
+  E-mail sent to designated address about updates on subscribed items
 
-#if( not( "$params[0]" == "" ))
-${params[0]}
-#end
+  Parameters: {0} Main intro
+              {1} New items section
+              {2} Modified items section
+-]*/
+[# mail:subject="|${config.get('dspace.name')} Subscriptions|" /]
+This email is sent from [(${config.get('dspace.name')})] based on the chosen subscription preferences.
 
-#if( not( "$params[1]" == "" ))
-${params[1]}
-#end
+[# th:if="${params[0] != ''}"]
+[(${params[0]})]
+[/]
+
+[# th:if="${params[1] != ''}"]
+[(${params[1]})]
+[/]

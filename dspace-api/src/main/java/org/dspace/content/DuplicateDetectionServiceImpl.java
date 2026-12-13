@@ -21,7 +21,6 @@ import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.velocity.exception.ResourceNotFoundException;
 import org.dspace.app.itemupdate.MetadataUtilities;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.authorize.service.AuthorizeService;
@@ -282,7 +281,7 @@ public class DuplicateDetectionServiceImpl implements DuplicateDetectionService 
 
         // If the item is null or otherwise invalid (template, etc) then throw an appropriate error
         if (item == null) {
-            throw new ResourceNotFoundException("Duplicate search error: item is null");
+            throw new IllegalArgumentException("Duplicate search error: item is null");
         }
         if (item.getTemplateItemOf() != null) {
             throw new IllegalArgumentException("Cannot get duplicates for template item");

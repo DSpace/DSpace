@@ -229,7 +229,7 @@
             <artifactId>spring-security-saml2-service-provider</artifactId>
             <version>${spring-security.version}</version>
             <exclusions>
-                <!-- Later version brought in by dspace-api -->
+                <!-- Only used by OpenSAML message encoders, which DSpace does not use -->
                 <exclusion>
                     <groupId>org.apache.velocity</groupId>
                     <artifactId>velocity-engine-core</artifactId>

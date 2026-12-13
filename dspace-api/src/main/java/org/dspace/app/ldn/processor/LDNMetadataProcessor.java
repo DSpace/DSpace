@@ -80,7 +80,7 @@ public class LDNMetadataProcessor implements LDNProcessor {
     private List<LDNAction> actions = new ArrayList<>();
 
     /**
-     * Initialize velocity engine for templating.
+     * Create the processor. Its dependencies are injected by Spring.
      */
     private LDNMetadataProcessor() {
 
