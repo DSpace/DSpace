@@ -16,6 +16,9 @@
 -- production DSpace-CRIS schema: a surrogate id column is the primary key (the
 -- original 2020 composite key was replaced by (id) in 2021).
 -------------------------------------------------------
+-- TODO will be implemented by https://github.com/DSpace/DSpace/issues/11782
+-- The metric2box table is not used by this PR; it is kept here so that the schema
+-- (and the migration of the legacy cris_layout_metric2box data) is already in place.
 
 -- Step 1: create the new sequence and table (safe on any database state)
 CREATE SEQUENCE IF NOT EXISTS dynamic_layout_metric2box_id_seq;
