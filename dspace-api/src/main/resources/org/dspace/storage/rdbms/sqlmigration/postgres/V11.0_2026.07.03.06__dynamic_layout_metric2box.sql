@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS dynamic_layout_metric2box
 DO $$
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_metric2box') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_metric2box') THEN
         INSERT INTO dynamic_layout_metric2box (id, metric_type, dynamic_layout_box_id, position)
         SELECT id, metric_type, cris_layout_box_id, position FROM cris_layout_metric2box;
 

@@ -62,41 +62,41 @@ DECLARE
     select_cell             TEXT := '0';
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_field') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_field') THEN
 
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'box_id') THEN
             select_box_id := 'box_id';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'metadata_value') THEN
             select_metadata_value := 'metadata_value';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'style_label') THEN
             select_style_label := 'style_label';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'style_value') THEN
             select_style_value := 'style_value';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'label_as_heading') THEN
             select_label_as_heading := 'label_as_heading';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'values_inline') THEN
             select_values_inline := 'values_inline';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'row_style') THEN
             select_row_style := 'row_style';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'cell_style') THEN
             select_cell_style := 'cell_style';
         END IF;
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_field' AND column_name = 'cell') THEN
             select_cell := 'cell';
         END IF;

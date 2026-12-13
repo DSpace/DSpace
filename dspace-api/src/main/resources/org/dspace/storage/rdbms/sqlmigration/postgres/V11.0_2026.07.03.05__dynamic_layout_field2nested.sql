@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS dynamic_layout_field2nested
 DO $$
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_field2nested') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_field2nested') THEN
         INSERT INTO dynamic_layout_field2nested
             (nested_field_id, rendering, priority, label, style, style_label,
              style_value, metadata_field_id, field_id)

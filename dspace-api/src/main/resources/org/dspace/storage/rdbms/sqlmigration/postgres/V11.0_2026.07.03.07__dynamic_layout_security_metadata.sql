@@ -46,13 +46,13 @@ CREATE TABLE IF NOT EXISTS dynamic_layout_tab2securitymetadata
 DO $$
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_box2securitymetadata') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_box2securitymetadata') THEN
         INSERT INTO dynamic_layout_box2securitymetadata (box_id, metadata_field_id)
         SELECT box_id, metadata_field_id FROM cris_layout_box2securitymetadata;
     END IF;
 
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_tab2securitymetadata') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_tab2securitymetadata') THEN
         INSERT INTO dynamic_layout_tab2securitymetadata (tab_id, metadata_field_id)
         SELECT tab_id, metadata_field_id FROM cris_layout_tab2securitymetadata;
     END IF;

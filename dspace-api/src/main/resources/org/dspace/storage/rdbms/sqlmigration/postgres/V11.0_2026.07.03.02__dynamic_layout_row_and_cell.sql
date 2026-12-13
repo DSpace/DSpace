@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS dynamic_layout_cell
 DO $$
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_row') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_row') THEN
         INSERT INTO dynamic_layout_row (id, style, tab, position)
         SELECT id, style, tab, position FROM cris_layout_row;
 
@@ -57,7 +57,7 @@ BEGIN
     END IF;
 
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_cell') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_cell') THEN
         INSERT INTO dynamic_layout_cell (id, style, row, position)
         SELECT id, style, row, position FROM cris_layout_cell;
 

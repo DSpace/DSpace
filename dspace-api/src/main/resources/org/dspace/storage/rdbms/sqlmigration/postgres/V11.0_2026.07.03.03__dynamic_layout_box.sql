@@ -51,28 +51,28 @@ DECLARE
     select_container   TEXT := 'NULL';
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_box') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_box') THEN
 
         IF EXISTS (SELECT FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'cris_layout_box'
+                   WHERE table_schema = current_schema() AND table_name = 'cris_layout_box'
                      AND column_name = 'max_columns') THEN
             select_max_columns := 'max_columns';
         END IF;
 
         IF EXISTS (SELECT FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'cris_layout_box'
+                   WHERE table_schema = current_schema() AND table_name = 'cris_layout_box'
                      AND column_name = 'cell') THEN
             select_cell := 'cell';
         END IF;
 
         IF EXISTS (SELECT FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'cris_layout_box'
+                   WHERE table_schema = current_schema() AND table_name = 'cris_layout_box'
                      AND column_name = 'position') THEN
             select_position := 'position';
         END IF;
 
         IF EXISTS (SELECT FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'cris_layout_box'
+                   WHERE table_schema = current_schema() AND table_name = 'cris_layout_box'
                      AND column_name = 'container') THEN
             select_container := 'container';
         END IF;

@@ -52,8 +52,8 @@ DECLARE
     select_alternative_tab_id TEXT := 'NULL';
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_box2securitygroup') THEN
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_box2securitygroup') THEN
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_box2securitygroup'
                    AND column_name = 'alternative_box_id') THEN
             select_alternative_box_id := 'alternative_box_id';
@@ -67,8 +67,8 @@ BEGIN
     END IF;
 
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_tab2securitygroup') THEN
-        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public'
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_tab2securitygroup') THEN
+        IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = current_schema()
                    AND table_name = 'cris_layout_tab2securitygroup'
                    AND column_name = 'alternative_tab_id') THEN
             select_alternative_tab_id := 'alternative_tab_id';

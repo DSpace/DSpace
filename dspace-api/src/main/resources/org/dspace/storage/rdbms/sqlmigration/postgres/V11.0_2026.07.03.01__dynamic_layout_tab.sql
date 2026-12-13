@@ -57,16 +57,16 @@ DECLARE
     select_custom_filter TEXT := 'NULL';
 BEGIN
     IF EXISTS (SELECT FROM pg_catalog.pg_tables
-               WHERE schemaname = 'public' AND tablename = 'cris_layout_tab') THEN
+               WHERE schemaname = current_schema() AND tablename = 'cris_layout_tab') THEN
 
         IF EXISTS (SELECT FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'cris_layout_tab'
+                   WHERE table_schema = current_schema() AND table_name = 'cris_layout_tab'
                      AND column_name = 'is_leading') THEN
             select_is_leading := 'is_leading';
         END IF;
 
         IF EXISTS (SELECT FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'cris_layout_tab'
+                   WHERE table_schema = current_schema() AND table_name = 'cris_layout_tab'
                      AND column_name = 'custom_filter') THEN
             select_custom_filter := 'custom_filter';
         END IF;
