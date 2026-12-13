@@ -234,10 +234,11 @@ public class DynamicLayoutBox implements ReloadableEntity<Integer> {
     }
 
     /**
-     * Returns whether public.
+     * Returns whether public. A box with no security value (e.g. set to NULL directly on the
+     * database) is not considered public, consistently with the access services that deny access.
      */
     public boolean isPublic() {
-        return getSecurity() == LayoutSecurity.PUBLIC.getValue();
+        return Integer.valueOf(LayoutSecurity.PUBLIC.getValue()).equals(getSecurity());
     }
 
     /**

@@ -8,6 +8,7 @@
 package org.dspace.layout.service.impl;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -27,7 +28,8 @@ import org.mockito.junit.MockitoJUnitRunner;
 /**
  * Unit tests for {@link DynamicLayoutBoxAccessServiceImpl}, verifying that an
  * unknown/invalid box security value is denied instead of causing a
- * NullPointerException.
+ * NullPointerException, and that the security helpers of {@link DynamicLayoutBox}
+ * handle a missing security value.
  *
  * @author Adamo Fapohunda (adamo.fapohunda at 4science.com)
  */
@@ -75,5 +77,32 @@ public class DynamicLayoutBoxAccessServiceImplTest {
         assertFalse("Access must be denied for a null security value", access);
         verify(layoutSecurityService, never())
             .hasAccess(any(LayoutSecurity.class), eq(context), eq(user), any(), any(), eq(item));
+    }
+
+    @Test
+    public void boxWithPublicSecurityIsPublic() {
+        DynamicLayoutBox box = new DynamicLayoutBox();
+        box.setSecurity(LayoutSecurity.PUBLIC);
+
+        assertTrue(box.isPublic());
+        assertFalse(box.isNotPublic());
+    }
+
+    @Test
+    public void boxWithRestrictedSecurityIsNotPublic() {
+        DynamicLayoutBox box = new DynamicLayoutBox();
+        box.setSecurity(LayoutSecurity.ADMINISTRATOR);
+
+        assertFalse(box.isPublic());
+        assertTrue(box.isNotPublic());
+    }
+
+    @Test
+    public void boxWithNullSecurityIsNotPublicAndDoesNotThrow() {
+        DynamicLayoutBox box = new DynamicLayoutBox();
+        box.setSecurity((Integer) null);
+
+        assertFalse(box.isPublic());
+        assertTrue(box.isNotPublic());
     }
 }

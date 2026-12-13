@@ -353,6 +353,11 @@ public class DynamicLayoutToolConverterImpl implements DynamicLayoutToolConverte
     }
 
     private String toSecurity(Integer security) {
+        // A missing security value (e.g. NULL set directly on the database) must not break the export;
+        // the cell is left empty and the validator will report it on re-import.
+        if (security == null || LayoutSecurity.valueOf(security) == null) {
+            return "";
+        }
         return String.valueOf(LayoutSecurity.valueOf(security))
                      .replaceAll("_", " ")
                      .replaceAll("AND", "&");
