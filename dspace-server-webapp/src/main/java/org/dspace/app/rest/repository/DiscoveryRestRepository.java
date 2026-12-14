@@ -197,7 +197,7 @@ public class DiscoveryRestRepository extends AbstractDSpaceRestRepository {
 
         } catch (SearchServiceException e) {
             log.error("Error while searching with Discovery", e);
-            throw new IllegalArgumentException("Error while searching with Discovery: " + e.getMessage());
+            throw new RuntimeException("Error while searching with Discovery: " + e.getMessage(), e);
         }
 
         SearchResultsRest searchResultsRest = discoverFacetsConverter.convert(context, query, dsoTypes,
