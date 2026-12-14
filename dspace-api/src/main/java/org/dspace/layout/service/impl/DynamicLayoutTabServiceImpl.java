@@ -198,23 +198,25 @@ public class DynamicLayoutTabServiceImpl implements DynamicLayoutTabService {
         String entityTypeValue = itemService.getMetadata(item, "dspace.entity.type");
         String submissionName = getSubmissionDefinitionName(item);
 
-        List<DynamicLayoutTab> layoutTabs =
+        // each lookup hits the database, so the fallbacks are evaluated lazily, only if the previous ones found nothing
+        Optional<List<DynamicLayoutTab>> tabsByMetadata =
             Optional.ofNullable(this.configurationService.getProperty("dynamic.layout.tab.metadata"))
                     .map(metadataField -> this.itemService.getMetadataByMetadataString(item, metadataField))
                     .filter(metadatas -> !metadatas.isEmpty())
                     .map(metadatas -> metadatas.get(0))
-                    .map(metadata ->
-                            findValidEntityType(context, entityTypeValue, submissionName + "." +
-                                metadata.getAuthority())
-                                .orElse(
-                                    findValidEntityType(context, entityTypeValue, submissionName + "." +
-                                        metadata.getValue())
-                                        .orElse(findValidEntityType(context, entityTypeValue, metadata.getAuthority())
-                                            .orElse(findValidEntityType(context, entityTypeValue, metadata.getValue())
-                                                .orElse(null))))
-                    )
-                    .orElse(findValidEntityType(context, entityTypeValue, submissionName)
-                    .orElse(findByEntityType(context, entityTypeValue, null)));
+                    .flatMap(metadata ->
+                        findValidEntityType(context, entityTypeValue, submissionName + "." + metadata.getAuthority())
+                            .or(() -> findValidEntityType(context, entityTypeValue,
+                                submissionName + "." + metadata.getValue()))
+                            .or(() -> findValidEntityType(context, entityTypeValue, metadata.getAuthority()))
+                            .or(() -> findValidEntityType(context, entityTypeValue, metadata.getValue())));
+
+        List<DynamicLayoutTab> layoutTabs = tabsByMetadata
+            .or(() -> findValidEntityType(context, entityTypeValue, submissionName))
+            .orElse(null);
+        if (layoutTabs == null) {
+            layoutTabs = findByEntityType(context, entityTypeValue, null);
+        }
         if (layoutTabs == null) {
             return Collections.emptyList();
         }
