@@ -17,6 +17,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
+import org.dspace.core.HibernateProxyHelper;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
 /**
@@ -139,15 +140,16 @@ public class DynamicLayoutBox2Field {
         if (obj == null) {
             return false;
         }
-        if (getClass() != obj.getClass()) {
+        Class<?> objClass = HibernateProxyHelper.getClassWithoutInitializingProxy(obj);
+        if (getClass() != objClass) {
             return false;
         }
         DynamicLayoutBox2Field other = (DynamicLayoutBox2Field) obj;
         if (id == null) {
-            if (other.id != null) {
+            if (other.getId() != null) {
                 return false;
             }
-        } else if (!id.equals(other.id)) {
+        } else if (!id.equals(other.getId())) {
             return false;
         }
         return true;

@@ -31,6 +31,7 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import org.dspace.content.EntityType;
 import org.dspace.content.MetadataField;
+import org.dspace.core.HibernateProxyHelper;
 import org.dspace.core.ReloadableEntity;
 import org.dspace.eperson.Group;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
@@ -398,22 +399,23 @@ public class DynamicLayoutBox implements ReloadableEntity<Integer> {
         if (obj == null) {
             return false;
         }
-        if (getClass() != obj.getClass()) {
+        Class<?> objClass = HibernateProxyHelper.getClassWithoutInitializingProxy(obj);
+        if (getClass() != objClass) {
             return false;
         }
         DynamicLayoutBox other = (DynamicLayoutBox) obj;
         if (id == null) {
-            if (other.id != null) {
+            if (other.getID() != null) {
                 return false;
             }
-        } else if (!id.equals(other.id)) {
+        } else if (!id.equals(other.getID())) {
             return false;
         }
         if (shortname == null) {
-            if (other.shortname != null) {
+            if (other.getShortname() != null) {
                 return false;
             }
-        } else if (!shortname.equals(other.shortname)) {
+        } else if (!shortname.equals(other.getShortname())) {
             return false;
         }
         return true;
