@@ -4071,4 +4071,14 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
             .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
 
+    @Test
+    public void findAllVisibleSectionsInTopBarIsAllowedForAnonymous() throws Exception {
+        context.turnOffAuthorisationSystem();
+        EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
+        context.restoreAuthSystemState();
+
+        getClient().perform(get("/api/core/collections/search/findAllVisibleSectionsInTopBar")
+                       .param("entityType", "Publication"))
+                   .andExpect(status().isOk());
+    }
 }

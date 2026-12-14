@@ -2565,6 +2565,40 @@ public class BitstreamRestRepositoryIT extends AbstractControllerIntegrationTest
     }
 
     @Test
+    public void findByItemIdAndShowableByItemOnRestrictedItemAreForbiddenForAnonymous() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context).withName("Parent Community").build();
+        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity)
+                                           .withName("Collection 1").build();
+        Group readers = GroupBuilder.createGroup(context).withName("Readers").build();
+        Item restrictedItem = ItemBuilder.createItem(context, col1)
+                                         .withTitle("Restricted")
+                                         .withReaderGroup(readers)
+                                         .build();
+        BundleBuilder.createBundle(context, restrictedItem).withName("ORIGINAL").build();
+        context.restoreAuthSystemState();
+
+        for (String search : new String[] {"byItemId", "showableByItem"}) {
+            getClient().perform(get("/api/core/bitstreams/search/" + search)
+                           .param("uuid", restrictedItem.getID().toString())
+                           .param("name", "ORIGINAL"))
+                       .andExpect(status().isUnauthorized());
+
+            getClient(getAuthToken(eperson.getEmail(), password))
+                .perform(get("/api/core/bitstreams/search/" + search)
+                    .param("uuid", restrictedItem.getID().toString())
+                    .param("name", "ORIGINAL"))
+                .andExpect(status().isForbidden());
+
+            getClient(getAuthToken(admin.getEmail(), password))
+                .perform(get("/api/core/bitstreams/search/" + search)
+                    .param("uuid", restrictedItem.getID().toString())
+                    .param("name", "ORIGINAL"))
+                .andExpect(status().isOk());
+        }
+    }
+
+    @Test
     public void findByItemIdWithNoMatchedBitstreams() throws Exception {
 
         context.turnOffAuthorisationSystem();

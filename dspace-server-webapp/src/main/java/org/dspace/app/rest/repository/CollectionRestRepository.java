@@ -220,6 +220,7 @@ public class CollectionRestRepository extends DSpaceObjectRestRepository<Collect
      * @throws SearchServiceException if the search fails
      * @throws SQLException if a database error occurs
      */
+    @PreAuthorize("permitAll()")
     @SearchRestMethod(name = "findAllVisibleSectionsInTopBar")
     public Page<CollectionRest> findAllVisibleSectionsInTopBar(
         @Parameter(value = "query") String query,

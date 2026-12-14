@@ -218,6 +218,7 @@ public class BitstreamRestRepository extends DSpaceObjectRestRepository<Bitstrea
      *
      * @return a Page of BitstreamRest instance matching the user query
      */
+    @PreAuthorize("hasPermission(#uuid, 'ITEM', 'READ')")
     @SearchRestMethod(name = "byItemId")
     public Page<BitstreamRest> findByItemId(@Parameter(value = "uuid", required = true) UUID uuid,
                                             @Parameter(value = "name", required = true) String bundleName,
@@ -250,6 +251,7 @@ public class BitstreamRestRepository extends DSpaceObjectRestRepository<Bitstrea
      *
      * @return a Page of BitstreamRest instance matching the user query
      */
+    @PreAuthorize("hasPermission(#uuid, 'ITEM', 'READ')")
     @SearchRestMethod(name = "showableByItem")
     public Page<BitstreamRest> findShowableByItem(
         @Parameter(value = "uuid", required = true) UUID uuid,
