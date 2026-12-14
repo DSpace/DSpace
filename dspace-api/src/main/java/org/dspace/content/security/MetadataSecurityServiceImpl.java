@@ -398,11 +398,18 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
     private boolean isPublicMetadataField(MetadataField metadataField, List<DynamicLayoutBox> boxes,
                                           boolean preventBoxSecurityCheck) {
 
-        List<String> publicFields = preventBoxSecurityCheck || boxes.isEmpty() ?
-            getPublicMetadataFromConfig() : getPublicMetadata(boxes);
+        // fields configured in metadata.publicField are always public, regardless of the layout boxes
+        if (getPublicMetadataFromConfig().stream()
+                                         .anyMatch(publicField -> metadataMatch(metadataField, publicField))) {
+            return true;
+        }
 
-        return publicFields.stream()
-                           .anyMatch(publicField -> metadataMatch(metadataField, publicField));
+        if (preventBoxSecurityCheck || boxes.isEmpty()) {
+            return false;
+        }
+
+        return getPublicMetadata(boxes).stream()
+                                       .anyMatch(publicField -> metadataMatch(metadataField, publicField));
     }
 
     /**
