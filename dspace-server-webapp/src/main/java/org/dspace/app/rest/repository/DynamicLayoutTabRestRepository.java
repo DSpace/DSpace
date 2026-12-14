@@ -67,7 +67,7 @@ public class DynamicLayoutTabRestRepository extends DSpaceRestRepository<Dynamic
     private ItemService itemService;
 
     @Override
-    @PreAuthorize("permitAll")
+    @PreAuthorize("permitAll()")
     public DynamicLayoutTabRest findOne(Context context, Integer id) {
         DynamicLayoutTab tab = null;
         try {
@@ -82,6 +82,7 @@ public class DynamicLayoutTabRestRepository extends DSpaceRestRepository<Dynamic
     }
 
     @Override
+    @PreAuthorize("permitAll()")
     public Page<DynamicLayoutTabRest> findAll(Context context, Pageable pageable) {
         throw new RepositoryMethodNotImplementedException("No implementation found; Method not allowed!", "");
     }
@@ -95,6 +96,7 @@ public class DynamicLayoutTabRestRepository extends DSpaceRestRepository<Dynamic
      * @throws SQLException if a database error occurs
      */
     @SearchRestMethod(name = "findByItem")
+    @PreAuthorize("permitAll()")
     public Page<DynamicLayoutTabRest> findByItem(
         @Parameter(value = "uuid", required = true) String itemUuid, Pageable pageable) throws SQLException {
         Context context = obtainContext();
