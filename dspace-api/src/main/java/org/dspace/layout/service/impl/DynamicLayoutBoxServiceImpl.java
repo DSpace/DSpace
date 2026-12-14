@@ -17,6 +17,8 @@ import java.util.Objects;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.DSpaceObject;
@@ -46,6 +48,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * @author Danilo Di Nuzzo (danilo.dinuzzo at 4science.it)
  */
 public class DynamicLayoutBoxServiceImpl implements DynamicLayoutBoxService {
+
+    private static final Logger log = LogManager.getLogger(DynamicLayoutBoxServiceImpl.class);
 
     @Autowired
     private DynamicLayoutBoxDAO dao;
@@ -174,6 +178,7 @@ public class DynamicLayoutBoxServiceImpl implements DynamicLayoutBoxService {
         try {
             return versionHistoryService.hasVersionHistory(context, item);
         } catch (SQLException e) {
+            log.error("Unable to check the version history of item {}", item.getID(), e);
             return false;
         }
     }
