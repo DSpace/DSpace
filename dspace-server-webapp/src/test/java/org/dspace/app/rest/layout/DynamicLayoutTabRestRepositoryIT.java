@@ -1023,6 +1023,41 @@ public class DynamicLayoutTabRestRepositoryIT extends AbstractControllerIntegrat
     }
 
     /**
+     * The page total reported by findByEntityType must match the tabs actually returned:
+     * tabs with a custom filter are not listed, so they must not be counted either.
+     * @throws Exception
+     */
+    @Test
+    public void findByEntityTypeWithCustomFilterTabsKeepsTotalConsistent() throws Exception {
+        context.turnOffAuthorisationSystem();
+        EntityType eTypePub = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
+        DynamicLayoutTabBuilder.createTab(context, eTypePub, 0)
+            .withShortName("Plain tab one")
+            .withSecurity(LayoutSecurity.PUBLIC)
+            .withHeader("Header")
+            .build();
+        DynamicLayoutTabBuilder.createTab(context, eTypePub, 1)
+            .withShortName("Plain tab two")
+            .withSecurity(LayoutSecurity.PUBLIC)
+            .withHeader("Header")
+            .build();
+        DynamicLayoutTabBuilder.createTab(context, eTypePub, 0)
+            .withShortName("Filtered tab")
+            .withCustomFilter("filterA")
+            .withSecurity(LayoutSecurity.PUBLIC)
+            .withHeader("Header")
+            .build();
+        context.restoreAuthSystemState();
+
+        String tokenAdmin = getAuthToken(admin.getEmail(), password);
+        getClient(tokenAdmin).perform(get("/api/layout/tabs/search/findByEntityType")
+            .param("type", eTypePub.getLabel()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.page.totalElements", Matchers.is(2)))
+            .andExpect(jsonPath("$._embedded.tabs", Matchers.hasSize(2)));
+    }
+
+    /**
      * Test for endpoint POST /api/layout/tabs, Its create a new tab
      * This endpoint is reserved to system administrators
      * @throws Exception

@@ -127,7 +127,8 @@ public class DynamicLayoutTabDAOImpl extends AbstractHibernateDAO<DynamicLayoutT
         Join<DynamicLayoutTab, EntityType> join = tabRoot.join(DynamicLayoutTab_.entity);
 
         cc.select(cb.count(tabRoot))
-            .where(cb.equal(join.get(EntityType_.LABEL), entityType));
+            .where(cb.equal(join.get(EntityType_.LABEL), entityType),
+                   cb.isNull(tabRoot.get(DynamicLayoutTab_.CUSTOM_FILTER)));
         return getHibernateSession(context).createQuery(cc).getSingleResult();
     }
 

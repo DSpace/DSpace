@@ -47,7 +47,8 @@ public interface DynamicLayoutTabDAO extends GenericDAO<DynamicLayoutTab> {
     public Long countTotal(Context context) throws SQLException;
 
     /**
-     * Returns the total number of tabs with a specific entity type
+     * Returns the total number of tabs with a specific entity type and no custom filter, i.e. the tabs
+     * returned by findByEntityType when called with a null custom filter
      * @param context The relevant DSpace Context
      * @param entityType entity type label {@link EntityType}
      * @return total number of tabs
