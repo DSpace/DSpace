@@ -636,7 +636,7 @@ public class RegistrationRestRepositoryIT extends AbstractControllerIntegrationT
 
         RegistrationRest registrationRest = new RegistrationRest();
         registrationRest.setEmail("test@dspace.local");
-        registrationRest.setNetId("n".repeat(65)); // 65 characters, exceeds the max of 64
+        registrationRest.setNetId("n".repeat(2307)); // 2307 characters, exceeds the max of 2306
 
         getClient().perform(post("/api/eperson/registrations")
             .param(TYPE_QUERY_PARAM, TYPE_REGISTER)
@@ -653,7 +653,7 @@ public class RegistrationRestRepositoryIT extends AbstractControllerIntegrationT
 
         RegistrationRest registrationRest = new RegistrationRest();
         registrationRest.setEmail("test@dspace.local");
-        registrationRest.setNetId("n".repeat(64)); // 64 characters, within the max of 64
+        registrationRest.setNetId("n".repeat(2306)); // 2306 characters, within the max of 2306
 
         getClient().perform(post("/api/eperson/registrations")
             .param(TYPE_QUERY_PARAM, TYPE_REGISTER)
