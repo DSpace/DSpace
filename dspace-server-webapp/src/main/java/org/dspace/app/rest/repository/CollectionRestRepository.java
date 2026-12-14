@@ -236,7 +236,7 @@ public class CollectionRestRepository extends DSpaceObjectRestRepository<Collect
             List<Collection> collections = cs.findCollectionsAdministeredByEntityType(
                 query, entityTypeLabel, context,
                 Math.toIntExact(pageable.getOffset()),
-                Math.toIntExact(pageable.getOffset() + pageable.getPageSize()));
+                pageable.getPageSize());
             int tot = cs.countCollectionsAdministeredByEntityType(query, entityTypeLabel, context);
             return converter.toRestPage(collections, pageable, tot, utils.obtainProjection());
         } catch (SQLException e) {

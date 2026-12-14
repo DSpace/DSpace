@@ -4081,4 +4081,36 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
                        .param("entityType", "Publication"))
                    .andExpect(status().isOk());
     }
+
+    @Test
+    public void findAllVisibleSectionsInTopBarPaginationTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        EntityType publication = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+
+        for (int i = 1; i <= 5; i++) {
+            CollectionBuilder.createCollection(context, parentCommunity)
+                             .withEntityType(publication.getLabel())
+                             .withName("Collection " + i)
+                             .build();
+        }
+
+        context.restoreAuthSystemState();
+
+        String tokenAdmin = getAuthToken(admin.getEmail(), password);
+
+        getClient(tokenAdmin).perform(get("/api/core/collections/search/findAllVisibleSectionsInTopBar")
+                .param("entityType", publication.getLabel())
+                .param("page", "1")
+                .param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$._embedded.collections", Matchers.hasSize(2)))
+            .andExpect(jsonPath("$._embedded.collections[0].name", is("Collection 3")))
+            .andExpect(jsonPath("$._embedded.collections[1].name", is("Collection 4")))
+            .andExpect(jsonPath("$.page.totalElements", is(5)));
+    }
 }
