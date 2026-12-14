@@ -9,6 +9,7 @@ package org.dspace.app.rest;
 
 import static org.dspace.app.rest.utils.RegexUtils.REGEX_REQUESTMAPPING_IDENTIFIER_AS_DIGIT;
 
+import java.sql.SQLException;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -20,6 +21,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.rest.utils.ContextUtil;
 import org.dspace.app.rest.utils.Utils;
+import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.MetadataField;
 import org.dspace.content.service.MetadataFieldService;
 import org.dspace.core.Context;
@@ -70,34 +72,28 @@ public class DynamicLayoutTabMetadataSecurityRestController {
     public void addMetadatasecurity(
             @PathVariable(name = "id", required = true) Integer idTab,
             @PathVariable(required = false) Integer position,
-            HttpServletResponse response, HttpServletRequest request) {
+            HttpServletResponse response, HttpServletRequest request) throws SQLException, AuthorizeException {
         Context context = ContextUtil.obtainContext(request);
         log.info("Start method for add metadatasecurity association to tab with tabId <" + idTab + ">");
         List<String> links = utils.getStringListFromRequest(request);
-        DynamicLayoutTab tab = null;
-        try {
-            tab = tabService.find(context, idTab);
-            if (tab == null) {
-                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                return;
-            }
-            if (links == null || links.isEmpty()) {
-                response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
-                return;
-            }
-            Set<MetadataField> metadataFields = getMedatafieldList(context, links);
-            if (metadataFields != null && !metadataFields.isEmpty()) {
-                tab.addMetadataSecurityFields(metadataFields);
-                tabService.update(context, tab);
-                response.setStatus(HttpServletResponse.SC_NO_CONTENT);
-                context.commit();
-            } else {
-                response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
-                return;
-            }
-        } catch (Exception e) {
-            log.error("An error occured in method for add securitymetadata relation in tabs, idTab <" + idTab + ">", e);
-            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        DynamicLayoutTab tab = tabService.find(context, idTab);
+        if (tab == null) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        if (links == null || links.isEmpty()) {
+            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            return;
+        }
+        Set<MetadataField> metadataFields = getMedatafieldList(context, links);
+        if (metadataFields != null && !metadataFields.isEmpty()) {
+            tab.addMetadataSecurityFields(metadataFields);
+            tabService.update(context, tab);
+            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            context.commit();
+        } else {
+            response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+            return;
         }
     }
 
@@ -116,41 +112,33 @@ public class DynamicLayoutTabMetadataSecurityRestController {
     public void removeMetadatasecurity(
             @PathVariable(name = "id", required = true) Integer idTab,
             @PathVariable(name = "mf_id", required = true) Integer metadatafieldId,
-            HttpServletResponse response, HttpServletRequest request) {
+            HttpServletResponse response, HttpServletRequest request) throws SQLException, AuthorizeException {
         Context context = ContextUtil.obtainContext(request);
         log.info("Start method for remove metadatasecurity association to tab with tabId <" + idTab + ">");
-        DynamicLayoutTab tab = null;
-        try {
-            tab = tabService.find(context, idTab);
-            if (tab == null) {
-                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                return;
-            }
-            Set<MetadataField> fields = tab.getMetadataSecurityFields();
-            if (fields != null && !fields.isEmpty()) {
-                boolean found = false;
-                for (Iterator<MetadataField> it = fields.iterator();it.hasNext(); ) {
-                    MetadataField mf = it.next();
-                    if (mf.getID().equals(metadatafieldId)) {
-                        it.remove();
-                        found = true;
-                    }
-                }
-                if (found) {
-                    tabService.update(context, tab);
-                    context.commit();
-                }
-            }
-        } catch (Exception e) {
-            log.error("An error occured in method for remove"
-                    + "securitymetadata relation in tabs, idTab <" + idTab + ">", e);
-            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        DynamicLayoutTab tab = tabService.find(context, idTab);
+        if (tab == null) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return;
+        }
+        Set<MetadataField> fields = tab.getMetadataSecurityFields();
+        if (fields != null && !fields.isEmpty()) {
+            boolean found = false;
+            for (Iterator<MetadataField> it = fields.iterator();it.hasNext(); ) {
+                MetadataField mf = it.next();
+                if (mf.getID().equals(metadatafieldId)) {
+                    it.remove();
+                    found = true;
+                }
+            }
+            if (found) {
+                tabService.update(context, tab);
+                context.commit();
+            }
         }
         response.setStatus(HttpServletResponse.SC_NO_CONTENT);
     }
 
-    private Set<MetadataField> getMedatafieldList(Context ctx, List<String> links) throws Exception {
+    private Set<MetadataField> getMedatafieldList(Context ctx, List<String> links) throws SQLException {
         Set<MetadataField> metadataFields = new HashSet<>();
         for (String link: links) {
             if (link.endsWith("/")) {
