@@ -54,7 +54,7 @@ public class DynamicMetadataGroup {
     @Column(name = "style_value")
     private String styleValue;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "field_id")
     private DynamicLayoutField dynamicLayoutField;
 

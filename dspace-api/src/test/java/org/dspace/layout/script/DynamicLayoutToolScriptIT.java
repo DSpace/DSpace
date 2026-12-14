@@ -29,6 +29,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
@@ -42,10 +43,14 @@ import org.dspace.app.launcher.ScriptLauncher;
 import org.dspace.app.scripts.handler.impl.TestDSpaceRunnableHandler;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.builder.DynamicLayoutBoxBuilder;
+import org.dspace.builder.DynamicLayoutFieldBuilder;
 import org.dspace.builder.DynamicLayoutTabBuilder;
 import org.dspace.builder.EntityTypeBuilder;
 import org.dspace.builder.GroupBuilder;
 import org.dspace.content.EntityType;
+import org.dspace.content.MetadataField;
+import org.dspace.content.factory.ContentServiceFactory;
+import org.dspace.content.service.MetadataFieldService;
 import org.dspace.eperson.Group;
 import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutBox2SecurityGroup;
@@ -791,6 +796,81 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
      * a tab2box reference for each cell. This is the export-side de-duplication that prevents box
      * rows from multiplying over export/import cycles.
      */
+    @Test
+    public void testExportImportMetadataGroupRoundTrip() throws Exception {
+
+        MetadataFieldService metadataFieldService = ContentServiceFactory.getInstance().getMetadataFieldService();
+
+        context.turnOffAuthorisationSystem();
+        EntityType publicationType = createEntityType("Publication");
+
+        MetadataField contributor =
+            metadataFieldService.findByElement(context, "dc", "contributor", null);
+        MetadataField author = metadataFieldService.findByElement(context, "dc", "contributor", "author");
+        MetadataField other = metadataFieldService.findByElement(context, "dc", "contributor", "other");
+
+        DynamicLayoutBox box = DynamicLayoutBoxBuilder.createBuilder(context, publicationType, false, false)
+            .withHeader("Contributors")
+            .withSecurity(LayoutSecurity.PUBLIC)
+            .withShortname("contributors")
+            .build();
+
+        List<MetadataField> nested = new ArrayList<>();
+        nested.add(author);
+        nested.add(other);
+        DynamicLayoutField field = DynamicLayoutFieldBuilder.createMetadataField(context, contributor, 0, 0)
+            .withLabel("Contributors")
+            .withRendering("table")
+            .withLabelAsHeading(false)
+            .withValuesInline(false)
+            .withBox(box)
+            .withNestedField(nested)
+            .build();
+        box.addLayoutField(field);
+
+        DynamicLayoutTabBuilder.createTab(context, publicationType, 0)
+            .withShortName("main")
+            .withSecurity(LayoutSecurity.PUBLIC)
+            .withHeader("Main")
+            .withLeading(true)
+            .addBoxIntoNewRow(box)
+            .build();
+        context.restoreAuthSystemState();
+
+        String[] exportArgs = new String[] { "export-dynamic-layout-tool" };
+        TestDSpaceRunnableHandler exportHandler = new TestDSpaceRunnableHandler();
+        handleScript(exportArgs, ScriptLauncher.getConfig(kernelImpl), exportHandler, kernelImpl, admin);
+        assertThat(exportHandler.getErrorMessages(), empty());
+        assertThat(exportHandler.getException(), nullValue());
+
+        File exportedFile = new File("dynamic-layout-tool-exported.xls");
+        try {
+            assertThat("The export must produce a file", exportedFile.exists(), is(true));
+
+            try (Workbook workbook = WorkbookFactory.create(new FileInputStream(exportedFile))) {
+                Sheet groups = workbook.getSheet(DynamicLayoutToolValidator.METADATAGROUPS_SHEET);
+                assertThat(groups.getLastRowNum(), is(2));
+            }
+
+            String[] importArgs = new String[] { "dynamic-layout-tool", "-f", exportedFile.getAbsolutePath() };
+            TestDSpaceRunnableHandler importHandler = new TestDSpaceRunnableHandler();
+            handleScript(importArgs, ScriptLauncher.getConfig(kernelImpl), importHandler, kernelImpl, admin);
+            assertThat(importHandler.getErrorMessages(), empty());
+            assertThat(importHandler.getException(), nullValue());
+
+            DynamicLayoutBox reimportedBox =
+                findBox(boxService.findByEntityType(context, "Publication", null, null), "contributors");
+            DynamicLayoutField reimportedField = reimportedBox.getLayoutFields().get(0);
+            assertThat(reimportedField.getDynamicMetadataGroupList(), hasSize(2));
+            assertThat(reimportedField.getDynamicMetadataGroupList().get(0).getMetadataField().toString('.'),
+                is("dc.contributor.author"));
+            assertThat(reimportedField.getDynamicMetadataGroupList().get(1).getMetadataField().toString('.'),
+                is("dc.contributor.other"));
+        } finally {
+            exportedFile.delete();
+        }
+    }
+
     @Test
     public void testExportDeduplicatesSharedBox() throws Exception {
 
