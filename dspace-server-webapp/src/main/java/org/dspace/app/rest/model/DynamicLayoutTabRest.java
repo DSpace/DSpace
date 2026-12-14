@@ -14,6 +14,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonProperty.Access;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.dspace.app.rest.RestResourceController;
 
 /**
@@ -36,13 +39,21 @@ public class DynamicLayoutTabRest extends BaseObjectRest<Integer> {
     public static final String CATEGORY = RestAddressableModel.LAYOUT;
     public static final String SECURITY_METADATA = "securitymetadata";
 
+    @Size(max = 255)
     private String shortname;
+    @Size(max = 255)
     private String header;
+    @NotNull
+    @Size(max = 32)
     private String entityType;
+    @Size(max = 255)
     private String customFilter;
+    @NotNull
     private Integer priority;
+    @NotNull
     private Integer security;
     private Boolean leading;
+    @Valid
     private List<DynamicLayoutRowRest> rows = new ArrayList<>();
 
     /* (non-Javadoc)

@@ -11,6 +11,10 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
 /**
  * The DynamicLayoutBox REST Resource
  * 
@@ -27,24 +31,34 @@ public class DynamicLayoutBoxRest implements Serializable {
 
     private Integer id;
 
+    @Size(max = 255)
     private String shortname;
 
+    @Size(max = 255)
     private String header;
 
+    @NotNull
+    @Size(max = 32)
     private String entityType;
 
+    @NotNull
     private Boolean collapsed;
 
+    @NotNull
     private Boolean minor;
 
+    @Size(max = 255)
     private String style;
 
+    @NotNull
     private Integer security;
 
+    @Size(max = 255)
     private String boxType;
 
     private Integer maxColumns;
 
+    @Valid
     private DynamicLayoutBoxConfigurationRest configuration;
 
     private List<String> metadataSecurityFields = new ArrayList<String>();

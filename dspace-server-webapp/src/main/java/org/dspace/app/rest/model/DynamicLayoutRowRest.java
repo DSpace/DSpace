@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 
 /**
  * A row of a {@link DynamicLayoutTabRest} resource.
@@ -21,8 +23,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public class DynamicLayoutRowRest {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Size(max = 255)
     private String style;
 
+    @Valid
     private List<DynamicLayoutCellRest> cells = new ArrayList<>();
 
     /**

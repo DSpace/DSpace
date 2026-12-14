@@ -12,6 +12,8 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 
 /**
  * The DynamicLayoutMetadataConfiguration details
@@ -23,6 +25,14 @@ public class DynamicLayoutMetadataConfigurationRest implements DynamicLayoutBoxC
 
     public static final String NAME = "boxmetadataconfiguration";
 
+    /**
+     * Maximum length of a metadata field identifier in the form {@code schema.element.qualifier}: schema short id
+     * (32) + '.' + element (64) + '.' + qualifier (64), as defined by the {@code metadataschemaregistry.short_id},
+     * {@code metadatafieldregistry.element} and {@code metadatafieldregistry.qualifier} columns.
+     */
+    private static final int METADATA_FIELD_IDENTIFIER_MAX_LENGTH = 32 + 1 + 64 + 1 + 64;
+
+    @Valid
     private List<Row> rows = new ArrayList<>();
 
     private String type = NAME;
@@ -70,8 +80,10 @@ public class DynamicLayoutMetadataConfigurationRest implements DynamicLayoutBoxC
     public static class Row {
 
         @JsonInclude(Include.NON_NULL)
+        @Size(max = 255)
         private String style;
 
+        @Valid
         private List<Cell> cells = new ArrayList<>();
 
         /**
@@ -118,8 +130,10 @@ public class DynamicLayoutMetadataConfigurationRest implements DynamicLayoutBoxC
     public static class Cell {
 
         @JsonInclude(Include.NON_NULL)
+        @Size(max = 255)
         private String style;
 
+        @Valid
         private List<Field> fields = new ArrayList<>();
 
         /**
@@ -167,22 +181,30 @@ public class DynamicLayoutMetadataConfigurationRest implements DynamicLayoutBoxC
     public static final class Field {
 
         @JsonInclude(Include.NON_NULL)
+        @Size(max = METADATA_FIELD_IDENTIFIER_MAX_LENGTH)
         private String metadata;
 
         @JsonInclude(Include.NON_NULL)
+        @Valid
         private Bitstream bitstream;
 
+        @Size(max = 255)
         private String label;
 
+        @Size(max = 255)
         private String rendering;
 
+        @Size(max = 255)
         private String fieldType;
 
+        @Size(max = 255)
         private String styleLabel;
 
+        @Size(max = 255)
         private String styleValue;
 
         @JsonInclude(Include.NON_NULL)
+        @Valid
         private MetadataGroup metadataGroup;
 
         @JsonInclude(Include.NON_NULL)
@@ -360,10 +382,13 @@ public class DynamicLayoutMetadataConfigurationRest implements DynamicLayoutBoxC
 
     public static final class Bitstream {
 
+        @Size(max = 255)
         private String bundle;
 
+        @Size(max = METADATA_FIELD_IDENTIFIER_MAX_LENGTH)
         private String metadataField;
 
+        @Size(max = 255)
         private String metadataValue;
 
         /**
@@ -411,8 +436,10 @@ public class DynamicLayoutMetadataConfigurationRest implements DynamicLayoutBoxC
 
     public static final class MetadataGroup {
 
+        @Size(max = METADATA_FIELD_IDENTIFIER_MAX_LENGTH)
         private String leading;
 
+        @Valid
         private List<Field> elements = new ArrayList<>();
 
         /**

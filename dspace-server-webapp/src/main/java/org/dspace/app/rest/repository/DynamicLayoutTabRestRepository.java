@@ -10,11 +10,14 @@ package org.dspace.app.rest.repository;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import org.apache.commons.collections.CollectionUtils;
 import org.dspace.app.rest.Parameter;
 import org.dspace.app.rest.SearchRestMethod;
@@ -65,6 +68,9 @@ public class DynamicLayoutTabRestRepository extends DSpaceRestRepository<Dynamic
 
     @Autowired
     private ItemService itemService;
+
+    @Autowired
+    private Validator validator;
 
     @Override
     @PreAuthorize("permitAll()")
@@ -176,6 +182,15 @@ public class DynamicLayoutTabRestRepository extends DSpaceRestRepository<Dynamic
             tabRest = mapper.readValue(req.getInputStream(), DynamicLayoutTabRest.class);
         } catch (IOException e1) {
             throw new UnprocessableEntityException("error parsing the body", e1);
+        }
+
+        Set<ConstraintViolation<DynamicLayoutTabRest>> violations = validator.validate(tabRest);
+        if (!violations.isEmpty()) {
+            String details = violations.stream()
+                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+            throw new UnprocessableEntityException("Validation error: " + details);
         }
 
         DynamicLayoutTab tab = tabConverter.toModel(context, tabRest);

@@ -42,6 +42,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.ws.rs.core.MediaType;
 import org.dspace.app.rest.matcher.DynamicLayoutTabMatcher;
+import org.dspace.app.rest.model.DynamicLayoutBoxRest;
+import org.dspace.app.rest.model.DynamicLayoutMetadataConfigurationRest;
 import org.dspace.app.rest.model.DynamicLayoutTabRest;
 import org.dspace.app.rest.model.patch.Operation;
 import org.dspace.app.rest.model.patch.ReplaceOperation;
@@ -1055,6 +1057,78 @@ public class DynamicLayoutTabRestRepositoryIT extends AbstractControllerIntegrat
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.page.totalElements", Matchers.is(2)))
             .andExpect(jsonPath("$._embedded.tabs", Matchers.hasSize(2)));
+    }
+
+    @Test
+    public void createTabWithInvalidFieldsReturnsUnprocessableEntity() throws Exception {
+        context.turnOffAuthorisationSystem();
+        EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
+        context.restoreAuthSystemState();
+
+        ObjectMapper mapper = new ObjectMapper();
+        String tokenAdmin = getAuthToken(admin.getEmail(), password);
+
+        DynamicLayoutTabRest tooLongShortname = parseJson("tab.json");
+        tooLongShortname.setShortname("a".repeat(256));
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(tooLongShortname))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+
+        DynamicLayoutTabRest tooLongEntityType = parseJson("tab.json");
+        tooLongEntityType.setEntityType("a".repeat(33));
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(tooLongEntityType))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+
+        DynamicLayoutTabRest noPriority = parseJson("tab.json");
+        noPriority.setPriority(null);
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(noPriority))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+
+        DynamicLayoutTabRest boxWithoutEntityType = parseJson("tab.json");
+        firstBox(boxWithoutEntityType).setEntityType(null);
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(boxWithoutEntityType))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+
+        DynamicLayoutTabRest noSecurity = parseJson("tab.json");
+        noSecurity.setSecurity(null);
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(noSecurity))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+
+        DynamicLayoutTabRest boxWithoutFlags = parseJson("tab.json");
+        firstBox(boxWithoutFlags).setCollapsed(null);
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(boxWithoutFlags))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+
+        DynamicLayoutTabRest boxWithoutSecurity = parseJson("tab.json");
+        firstBox(boxWithoutSecurity).setSecurity(null);
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(boxWithoutSecurity))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+
+        DynamicLayoutTabRest tooLongFieldLabel = parseJson("tab.json");
+        DynamicLayoutMetadataConfigurationRest configuration =
+            (DynamicLayoutMetadataConfigurationRest) firstBox(tooLongFieldLabel).getConfiguration();
+        configuration.getRows().get(0).getCells().get(0).getFields().get(0).setLabel("a".repeat(256));
+        getClient(tokenAdmin).perform(post("/api/layout/tabs")
+            .content(mapper.writeValueAsBytes(tooLongFieldLabel))
+            .contentType(contentType))
+            .andExpect(status().isUnprocessableEntity());
+    }
+
+    private DynamicLayoutBoxRest firstBox(DynamicLayoutTabRest tab) {
+        return tab.getRows().get(0).getCells().get(0).getBoxes().get(0);
     }
 
     /**
