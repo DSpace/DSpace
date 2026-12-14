@@ -617,6 +617,96 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
     }
 
     @Test
+    public void testWithDuplicateTabDefinitions() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+        createEntityType("Publication");
+        context.restoreAuthSystemState();
+
+        File duplicateTabsFile = new File(BASE_XLS_DIR_PATH, "duplicate-tabs.xls");
+        duplicateTabsFile.getParentFile().mkdirs();
+
+        try (Workbook workbook = new HSSFWorkbook()) {
+            Sheet tabSheet = workbook.createSheet(DynamicLayoutToolValidator.TAB_SHEET);
+            Row header = tabSheet.createRow(0);
+            header.createCell(0).setCellValue(DynamicLayoutToolValidator.ENTITY_COLUMN);
+            header.createCell(1).setCellValue(DynamicLayoutToolValidator.SHORTNAME_COLUMN);
+
+            String[][] rows = { { "Publication", "main" }, { "Publication", "main" },
+                { "Publication.book", "main" } };
+            for (int i = 0; i < rows.length; i++) {
+                Row row = tabSheet.createRow(i + 1);
+                row.createCell(0).setCellValue(rows[i][0]);
+                row.createCell(1).setCellValue(rows[i][1]);
+            }
+
+            try (FileOutputStream out = new FileOutputStream(duplicateTabsFile)) {
+                workbook.write(out);
+            }
+        }
+
+        try {
+            String[] args = new String[] { "dynamic-layout-tool", "-f", duplicateTabsFile.getAbsolutePath() };
+            TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+            handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
+
+            assertThat(handler.getErrorMessages(),
+                hasItem(startsWith("Duplicate tabs detected in 'tab' sheet: 'Publication:main' (rows [2, 3])")));
+            assertThat(handler.getErrorMessages(),
+                not(hasItem(containsString("Publication.book:main"))));
+            assertThat(tabService.findAll(context), empty());
+        } finally {
+            duplicateTabsFile.delete();
+        }
+    }
+
+    @Test
+    public void testBooleanColumnsAreValidatedCaseInsensitively() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+        createEntityType("Publication");
+        context.restoreAuthSystemState();
+
+        File booleanFile = new File(BASE_XLS_DIR_PATH, "boolean-values.xls");
+        booleanFile.getParentFile().mkdirs();
+
+        try (Workbook workbook = new HSSFWorkbook()) {
+            Sheet tabSheet = workbook.createSheet(DynamicLayoutToolValidator.TAB_SHEET);
+            Row header = tabSheet.createRow(0);
+            header.createCell(0).setCellValue(DynamicLayoutToolValidator.ENTITY_COLUMN);
+            header.createCell(1).setCellValue(DynamicLayoutToolValidator.SHORTNAME_COLUMN);
+            header.createCell(2).setCellValue(DynamicLayoutToolValidator.LEADING_COLUMN);
+
+            String[] values = { "Yes", "Y", "maybe" };
+            for (int i = 0; i < values.length; i++) {
+                Row row = tabSheet.createRow(i + 1);
+                row.createCell(0).setCellValue("Publication");
+                row.createCell(1).setCellValue("tab" + i);
+                row.createCell(2).setCellValue(values[i]);
+            }
+
+            try (FileOutputStream out = new FileOutputStream(booleanFile)) {
+                workbook.write(out);
+            }
+        }
+
+        try {
+            String[] args = new String[] { "dynamic-layout-tool", "-f", booleanFile.getAbsolutePath() };
+            TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+            handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
+
+            assertThat(handler.getErrorMessages(), hasItem(containsString("is not valid: maybe")));
+            assertThat(handler.getErrorMessages(), not(hasItem(containsString("is not valid: Yes"))));
+            assertThat(handler.getErrorMessages(), not(hasItem(containsString("is not valid: Y."))));
+        } finally {
+            booleanFile.delete();
+        }
+    }
+
+
+    @Test
     public void testWithInvalidShortnames() throws Exception {
 
         context.turnOffAuthorisationSystem();

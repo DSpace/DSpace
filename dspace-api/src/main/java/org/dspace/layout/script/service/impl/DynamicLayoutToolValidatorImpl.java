@@ -42,6 +42,7 @@ import org.dspace.core.ReloadableEntity;
 import org.dspace.core.exception.SQLRuntimeException;
 import org.dspace.eperson.service.GroupService;
 import org.dspace.layout.DynamicLayoutBoxTypes;
+import org.dspace.layout.script.service.DynamicLayoutBooleanUtils;
 import org.dspace.layout.script.service.DynamicLayoutToolRenderValidator;
 import org.dspace.layout.script.service.DynamicLayoutToolValidationResult;
 import org.dspace.layout.script.service.DynamicLayoutToolValidator;
@@ -137,6 +138,7 @@ public class DynamicLayoutToolValidatorImpl implements DynamicLayoutToolValidato
 
         if (entityTypeColumn != -1 && shortnameColumn != -1) {
             validatePresenceInTab2BoxSheet(result, tabSheet, TAB_COLUMN, entityTypeColumn, shortnameColumn);
+            validateDuplicateEntries(tabSheet, result, entityTypeColumn, shortnameColumn, "tabs");
         }
 
     }
@@ -203,7 +205,8 @@ public class DynamicLayoutToolValidatorImpl implements DynamicLayoutToolValidato
     }
 
     private boolean isTruthyBoolean(String value) {
-        return "yes".equalsIgnoreCase(value) || "y".equalsIgnoreCase(value);
+        return isNotBlank(value) && DynamicLayoutBooleanUtils.isValidBoolean(value)
+            && DynamicLayoutBooleanUtils.toBoolean(value);
     }
 
     private void validateBoxSheet(Workbook workbook, DynamicLayoutToolValidationResult result,
@@ -243,13 +246,13 @@ public class DynamicLayoutToolValidatorImpl implements DynamicLayoutToolValidato
 
         if (entityTypeColumn != -1 && shortnameColumn != -1) {
             validatePresenceInTab2BoxSheet(result, boxSheet, BOXES_COLUMN, entityTypeColumn, shortnameColumn);
-            validateDuplicateBoxes(boxSheet, result, entityTypeColumn, shortnameColumn);
+            validateDuplicateEntries(boxSheet, result, entityTypeColumn, shortnameColumn, "boxes");
         }
 
     }
 
     /**
-     * Validates that no two box rows in the box sheet share the same scope and shortname. A box scope
+     * Validates that no two rows of the given tab or box sheet share the same scope and shortname. A scope
      * is the full ENTITY column value, i.e. either a bare entity type (e.g. {@code Publication}) or an
      * entity type qualified by a custom filter / {@code dc.type} subtype (e.g. {@code Publication.book}).
      * Two tabs that share an entity type but differ by custom filter may legitimately own boxes with the
@@ -261,8 +264,8 @@ public class DynamicLayoutToolValidatorImpl implements DynamicLayoutToolValidato
      * @param entityTypeColumn the index of the ENTITY column
      * @param shortnameColumn  the index of the shortname column
      */
-    private void validateDuplicateBoxes(Sheet boxSheet, DynamicLayoutToolValidationResult result,
-                                        int entityTypeColumn, int shortnameColumn) {
+    private void validateDuplicateEntries(Sheet boxSheet, DynamicLayoutToolValidationResult result,
+                                          int entityTypeColumn, int shortnameColumn, String entriesName) {
 
         Map<String, List<String>> lowerCaseToOriginals = new HashMap<>();
         Map<String, List<Integer>> originalToRows = new HashMap<>();
@@ -292,8 +295,8 @@ public class DynamicLayoutToolValidatorImpl implements DynamicLayoutToolValidato
                                                                        .collect(Collectors.toList());
 
                                 StringBuilder errorMsg = new StringBuilder();
-                                errorMsg.append("Duplicate boxes detected in '")
-                                        .append(BOX_SHEET).append("' sheet: ");
+                                errorMsg.append("Duplicate " + entriesName + " detected in '")
+                                        .append(boxSheet.getSheetName()).append("' sheet: ");
 
                                 for (int i = 0; i < duplicateOriginals.size(); i++) {
                                     String original = duplicateOriginals.get(i);
@@ -956,7 +959,7 @@ public class DynamicLayoutToolValidatorImpl implements DynamicLayoutToolValidato
     }
 
     private boolean isNotBoolean(String value) {
-        return !ALLOWED_BOOLEAN_VALUES.contains(value);
+        return !DynamicLayoutBooleanUtils.isValidBoolean(value);
     }
 
     private String[] splitByCommaAndTrim(String name) {

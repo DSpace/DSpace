@@ -7,6 +7,7 @@
  */
 package org.dspace.layout.script.service.impl;
 
+import static org.dspace.layout.script.service.DynamicLayoutBooleanUtils.toBoolean;
 import static org.dspace.layout.script.service.DynamicLayoutToolValidator.ALTERNATIVE_TO_COLUMN;
 import static org.dspace.layout.script.service.DynamicLayoutToolValidator.BITSTREAM_TYPE;
 import static org.dspace.layout.script.service.DynamicLayoutToolValidator.BOX2METADATA_SHEET;
@@ -60,7 +61,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.EnumUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Row;
@@ -512,10 +512,6 @@ public class DynamicLayoutToolParserImpl implements DynamicLayoutToolParser {
         String label = tab.getEntity().getLabel();
         String customFilter = tab.getCustomFilter();
         return customFilter == null || customFilter.isEmpty() ? label : label + "." + customFilter;
-    }
-
-    private boolean toBoolean(String value) {
-        return BooleanUtils.toBoolean(value);
     }
 
     private Integer toInteger(String value) {
