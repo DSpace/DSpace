@@ -24,6 +24,7 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.DSpaceObjectService;
 import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -85,8 +86,8 @@ public class DSpaceObjectMetadataReplaceOperation<R extends DSpaceObject> extend
                          MetadataValueRest metadataValue, String index, String propertyOfMd, String valueMdProperty) {
         if (dso instanceof Item) {
             if (!itemConverter.checkMetadataFieldVisibility(context, (Item) dso, metadataField)) {
-                throw new UnprocessableEntityException(
-                    "Current user has not permession to esecute patch peration on " + metadataField);
+                throw new AccessDeniedException(
+                    "Current user does not have permission to execute patch operation on " + metadataField);
             }
         }
         // replace entire set of metadata

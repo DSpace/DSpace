@@ -917,7 +917,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody2)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         getClient(tokenAdmin).perform(get("/api/core/items/" + itemA.getID()))
                              .andExpect(status().isOk())
@@ -1017,7 +1017,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody2)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         // dc.contributor.author is difined on box with CUSTOM_DATA layout security
         List<Operation> ops3 = new ArrayList<Operation>();
@@ -1027,7 +1027,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody3)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         getClient(tokenAdmin).perform(get("/api/core/items/" + itemA.getID()))
                              .andExpect(status().isOk())
@@ -1105,7 +1105,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         List<Operation> removeTitle = new ArrayList<Operation>();
         removeTitle.add(new RemoveOperation("/metadata/dc.title/0"));
@@ -1200,7 +1200,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody)
                              .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                             .andExpect(status().isUnprocessableEntity());
+                             .andExpect(status().isForbidden());
 
         getClient(tokenEperson).perform(get("/api/core/items/" + itemA.getID()))
                                .andExpect(status().isOk())
@@ -1320,7 +1320,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody)
                              .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                             .andExpect(status().isUnprocessableEntity());
+                             .andExpect(status().isForbidden());
 
         getClient(tokenUserA).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody)
@@ -1413,7 +1413,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         List<Operation> replaceTitle = new ArrayList<Operation>();
         replaceTitle.add(new ReplaceOperation("/metadata/dc.title/0", "New Title"));
@@ -1554,12 +1554,12 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody)
                              .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                             .andExpect(status().isUnprocessableEntity());
+                             .andExpect(status().isForbidden());
 
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         List<Operation> replaceTitle = new ArrayList<Operation>();
         replaceTitle.add(new ReplaceOperation("/metadata/dc.title/0", "New Title"));
@@ -1679,12 +1679,12 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody)
                              .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                             .andExpect(status().isUnprocessableEntity());
+                             .andExpect(status().isForbidden());
 
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         List<Operation> replaceTitle = new ArrayList<Operation>();
         replaceTitle.add(new ReplaceOperation("/metadata/dc.title/0", "New Title"));
@@ -1792,7 +1792,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody2)
@@ -1903,7 +1903,7 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody)
                              .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                             .andExpect(status().isUnprocessableEntity());
+                             .andExpect(status().isForbidden());
 
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody2)
@@ -2050,12 +2050,12 @@ public class LayoutSecurityIT extends AbstractControllerIntegrationTest {
         getClient(tokenAdmin).perform(patch("/api/core/items/" + itemA.getID())
                              .content(patchBody)
                              .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                             .andExpect(status().isUnprocessableEntity());
+                             .andExpect(status().isForbidden());
 
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody)
                                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
-                               .andExpect(status().isUnprocessableEntity());
+                               .andExpect(status().isForbidden());
 
         getClient(tokenEperson).perform(patch("/api/core/items/" + itemA.getID())
                                .content(patchBody2)

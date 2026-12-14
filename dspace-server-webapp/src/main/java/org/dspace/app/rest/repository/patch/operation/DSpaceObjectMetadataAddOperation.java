@@ -11,7 +11,6 @@ import java.sql.SQLException;
 
 import org.dspace.app.rest.converter.ItemConverter;
 import org.dspace.app.rest.exception.DSpaceBadRequestException;
-import org.dspace.app.rest.exception.UnprocessableEntityException;
 import org.dspace.app.rest.model.MetadataValueRest;
 import org.dspace.app.rest.model.patch.Operation;
 import org.dspace.content.DSpaceObject;
@@ -21,6 +20,7 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.DSpaceObjectService;
 import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -69,8 +69,8 @@ public class DSpaceObjectMetadataAddOperation<R extends DSpaceObject> extends Pa
         metadataPatchUtils.checkMetadataFieldNotNull(metadataField);
         if (dso instanceof Item) {
             if (!itemConverter.checkMetadataFieldVisibility(context, (Item) dso, metadataField)) {
-                throw new UnprocessableEntityException(
-                    "Current user has not permission to execute patch operation on " + metadataField);
+                throw new AccessDeniedException(
+                    "Current user does not have permission to execute patch operation on " + metadataField);
             }
         }
         int indexInt = 0;
