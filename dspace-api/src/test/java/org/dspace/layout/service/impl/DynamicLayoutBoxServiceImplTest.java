@@ -32,8 +32,8 @@ import org.dspace.core.Context;
 import org.dspace.discovery.configuration.DiscoveryConfigurationUtilsService;
 import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutBoxTypes;
-import org.dspace.layout.DynamicLayoutField;
 import org.dspace.layout.DynamicLayoutFieldBitstream;
+import org.dspace.layout.DynamicLayoutFieldMetadata;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -146,7 +146,7 @@ public class DynamicLayoutBoxServiceImplTest {
         fieldBitstream.setMetadataField(typeField);
 
         DynamicLayoutBox box = new DynamicLayoutBox();
-        box.addLayoutField(dynamicLayoutField(titleField));
+        box.addLayoutField(metadataLayoutField(titleField));
         box.addLayoutField(fieldBitstream);
         box.setShortname("Main Box");
         box.setType("METADATA");
@@ -174,7 +174,7 @@ public class DynamicLayoutBoxServiceImplTest {
         fieldBitstream.setMetadataField(typeField);
 
         DynamicLayoutBox box = new DynamicLayoutBox();
-        box.addLayoutField(dynamicLayoutField(titleField));
+        box.addLayoutField(metadataLayoutField(titleField));
         box.addLayoutField(fieldBitstream);
         box.setShortname("Main Box");
         box.setType("METADATA");
@@ -204,7 +204,7 @@ public class DynamicLayoutBoxServiceImplTest {
         fieldBitstream.setMetadataValue(null);
 
         DynamicLayoutBox box = new DynamicLayoutBox();
-        box.addLayoutField(dynamicLayoutField(titleField));
+        box.addLayoutField(metadataLayoutField(titleField));
         box.addLayoutField(fieldBitstream);
         box.setShortname("Main Box");
         box.setType("METADATA");
@@ -283,7 +283,7 @@ public class DynamicLayoutBoxServiceImplTest {
     private DynamicLayoutBox dynamicLayoutBox(String shortname, String boxType, MetadataField... metadataFields) {
         DynamicLayoutBox box = new DynamicLayoutBox();
         for (MetadataField metadataField : metadataFields) {
-            box.addLayoutField(dynamicLayoutField(metadataField));
+            box.addLayoutField(metadataLayoutField(metadataField));
         }
         box.setShortname(shortname);
         box.setType(boxType);
@@ -326,10 +326,10 @@ public class DynamicLayoutBoxServiceImplTest {
         return metadataValue;
     }
 
-    private DynamicLayoutField dynamicLayoutField(MetadataField metadataField) {
-        DynamicLayoutField dynamicLayoutField = new DynamicLayoutField();
-        dynamicLayoutField.setMetadataField(metadataField);
-        return dynamicLayoutField;
+    private DynamicLayoutFieldMetadata metadataLayoutField(MetadataField metadataField) {
+        DynamicLayoutFieldMetadata layoutField = new DynamicLayoutFieldMetadata();
+        layoutField.setMetadataField(metadataField);
+        return layoutField;
     }
 
 }

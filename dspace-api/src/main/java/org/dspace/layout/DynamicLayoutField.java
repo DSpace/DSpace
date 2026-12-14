@@ -35,13 +35,21 @@ import org.dspace.core.ReloadableEntity;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
 
+/**
+ * Base class of the fields displayed in a {@link DynamicLayoutBox}. It holds the attributes shared by every field
+ * (position, style, label, rendering) and is never instantiated directly: each row of the
+ * {@code dynamic_layout_field} table is either a {@link DynamicLayoutFieldMetadata} or a
+ * {@link DynamicLayoutFieldBitstream}, told apart by the {@code type} discriminator column.
+ *
+ * @author Danilo Di Nuzzo (danilo.dinuzzo at 4science.it)
+ */
 @Entity
 @Table(name = "dynamic_layout_field")
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "type")
 @Cacheable
 @org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE, include = "non-lazy")
-public class DynamicLayoutField implements ReloadableEntity<Integer> {
+public abstract class DynamicLayoutField implements ReloadableEntity<Integer> {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "dynamic_layout_field_field_id_seq")

@@ -13,7 +13,6 @@ import java.util.List;
 import org.apache.commons.collections.CollectionUtils;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.authorize.service.AuthorizeService;
-import org.dspace.content.MetadataField;
 import org.dspace.core.Context;
 import org.dspace.layout.DynamicLayoutField;
 import org.dspace.layout.dao.DynamicLayoutFieldDAO;
@@ -36,7 +35,9 @@ public class DynamicLayoutFieldServiceImpl implements DynamicLayoutFieldService 
 
     @Override
     public DynamicLayoutField create(Context context) throws SQLException, AuthorizeException {
-        return dao.create(context, new DynamicLayoutField());
+        throw new UnsupportedOperationException(
+            "DynamicLayoutField is abstract: create a DynamicLayoutFieldMetadata or a DynamicLayoutFieldBitstream "
+                + "and use create(Context, DynamicLayoutField)");
     }
 
     @Override
@@ -81,20 +82,6 @@ public class DynamicLayoutFieldServiceImpl implements DynamicLayoutFieldService 
     public List<DynamicLayoutField> findFieldByBoxId(Context context, Integer boxId, Integer limit, Integer offset)
             throws SQLException {
         return dao.findByBoxId(context, boxId, limit, offset);
-    }
-
-    /* (non-Javadoc)
-     * @see org.dspace.layout.service.DynamicLayoutFieldService#
-     * create(org.dspace.core.Context, java.lang.Integer, java.lang.Integer)
-     */
-    @Override
-    public DynamicLayoutField create(Context context, MetadataField mf, Integer row, Integer priority)
-            throws SQLException {
-        DynamicLayoutField field = new DynamicLayoutField();
-        field.setRow(row);
-        field.setPriority(priority);
-        field.setMetadataField(mf);
-        return dao.create(context, field);
     }
 
     /* (non-Javadoc)

@@ -10,7 +10,6 @@ package org.dspace.layout.service;
 import java.sql.SQLException;
 import java.util.List;
 
-import org.dspace.content.MetadataField;
 import org.dspace.core.Context;
 import org.dspace.layout.DynamicLayoutField;
 import org.dspace.service.DSpaceCRUDService;
@@ -30,19 +29,6 @@ public interface DynamicLayoutFieldService extends DSpaceCRUDService<DynamicLayo
      * @throws SQLException An exception that provides information on a database errors.
      */
     public DynamicLayoutField create(Context context, DynamicLayoutField field) throws SQLException;
-
-    /**
-     * Create and store in the database a new DynamicLayoutField {@Link DynamicLayoutField} instance
-     * with required field
-     * @param context The relevant DSpace Context
-     * @param mf MetadataField {@link MetadataField}
-     * @param row this attribute is used for define the row of the field in its box
-     * @param priority this attribute is used for define the position of the field in its box
-     * @return the stored DynamicLayoutField instance
-     * @throws SQLException An exception that provides information on a database errors.
-     */
-    public DynamicLayoutField create(Context context, MetadataField mf, Integer row, Integer priority)
-            throws SQLException;
 
     /**
      * Returns the total number of field that are available for specific Box
