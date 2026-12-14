@@ -91,6 +91,7 @@ import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutField;
 import org.dspace.layout.DynamicLayoutFieldBitstream;
 import org.dspace.layout.DynamicLayoutTab;
+import org.dspace.layout.service.DynamicLayoutBoxService;
 import org.dspace.layout.service.DynamicLayoutTabService;
 import org.dspace.orcid.OrcidHistory;
 import org.dspace.orcid.OrcidQueue;
@@ -209,6 +210,9 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
     private DynamicLayoutTabService dynamicLayoutTabService;
 
     @Autowired
+    private DynamicLayoutBoxService dynamicLayoutBoxService;
+
+    @Autowired
     private List<ItemSearcherByMetadata> itemSearcherByMetadata;
 
     protected ItemServiceImpl() {
@@ -231,7 +235,7 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         List<DynamicLayoutTab> dynamicLayoutTabs =
             dynamicLayoutTabService.findByItem(context, String.valueOf(item.getID()));
 
-        List<DynamicLayoutField> thumbFields = getThumbnailFields(dynamicLayoutTabs);
+        List<DynamicLayoutField> thumbFields = getThumbnailFields(context, item, dynamicLayoutTabs);
         if (CollectionUtils.isEmpty(thumbFields)) {
             // If no thumbnail is retrieved by the first strategy
             // then use the fallback strategy
@@ -289,13 +293,22 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
     }
 
     /**
+     * @param context
+     * @param item
      * @param dynamicLayoutTabs
-     * @return List<DynamicLayoutField>
+     * @return thumbnail fields of the tabs and boxes accessible by the current user
      */
-    private List<DynamicLayoutField> getThumbnailFields(List<DynamicLayoutTab> dynamicLayoutTabs) {
+    private List<DynamicLayoutField> getThumbnailFields(Context context, Item item,
+                                                        List<DynamicLayoutTab> dynamicLayoutTabs) {
         List<DynamicLayoutField> thumbFields = new LinkedList<>();
         for (DynamicLayoutTab tab : dynamicLayoutTabs) {
+            if (!dynamicLayoutTabService.hasAccess(context, tab, item)) {
+                continue;
+            }
             for (DynamicLayoutBox box : tab.getBoxes()) {
+                if (!dynamicLayoutBoxService.hasAccess(context, box, item)) {
+                    continue;
+                }
                 thumbFields.addAll(box.getLayoutFields().stream()
                                       .filter(field -> field.getRendering() != null &&
                                           field.getRendering().equals("thumbnail"))

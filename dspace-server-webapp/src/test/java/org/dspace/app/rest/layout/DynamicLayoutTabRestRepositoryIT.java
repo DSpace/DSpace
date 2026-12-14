@@ -1634,6 +1634,7 @@ public class DynamicLayoutTabRestRepositoryIT extends AbstractControllerIntegrat
         DynamicLayoutBox box = DynamicLayoutBoxBuilder.createBuilder(context, eType,
             DynamicLayoutBoxTypes.RELATION.name(), true, true)
             .withShortname("description-test")
+            .withSecurity(LayoutSecurity.PUBLIC)
             .build();
         DynamicLayoutField field =
             DynamicLayoutFieldBuilder.createBistreamField(context, metadataField, "ORIGINAL", 0, 0, 0)
@@ -1679,6 +1680,49 @@ public class DynamicLayoutTabRestRepositoryIT extends AbstractControllerIntegrat
             .andExpect(jsonPath("$.type", is("bitstream")))
             .andExpect(jsonPath("$.name", is(bitstream2.getName())));
 
+    }
+
+    @Test
+    public void thumbnailFieldsOfRestrictedBoxesAreIgnoredForUnauthorizedUsers() throws Exception {
+        context.turnOffAuthorisationSystem();
+        EntityType eType = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
+        MetadataField metadataField = mfss.findByElement(context, "dc", "type", null);
+
+        DynamicLayoutBox box = DynamicLayoutBoxBuilder.createBuilder(context, eType,
+            DynamicLayoutBoxTypes.RELATION.name(), true, true)
+            .withShortname("restricted-thumbnail")
+            .withSecurity(LayoutSecurity.ADMINISTRATOR)
+            .build();
+        DynamicLayoutField field =
+            DynamicLayoutFieldBuilder.createBistreamField(context, metadataField, "ORIGINAL", 0, 0, 0)
+            .withRendering("thumbnail")
+            .withBox(box)
+            .build();
+        ((DynamicLayoutFieldBitstream) field).setMetadataValue("logo");
+        DynamicLayoutTabBuilder.createTab(context, eType, 0)
+            .withShortName("TabOne")
+            .withSecurity(LayoutSecurity.PUBLIC)
+            .withHeader("New Tab header")
+            .addBoxIntoNewRow(box)
+            .build();
+
+        Community testCommunity = CommunityBuilder.createCommunity(context).build();
+        Collection testCollection = CollectionBuilder.createCollection(context, testCommunity).build();
+        Item item = ItemBuilder.createItem(context, testCollection).withEntityType("Publication").build();
+        Bundle original = BundleBuilder.createBundle(context, item).withName("ORIGINAL").build();
+        BitstreamBuilder.createBitstream(context, original, InputStream.nullInputStream()).withType("other").build();
+        org.dspace.content.Bitstream logo = BitstreamBuilder
+            .createBitstream(context, original, InputStream.nullInputStream()).withType("Logo").build();
+
+        context.restoreAuthSystemState();
+
+        getClient().perform(get("/api/core/items/" + item.getID() + "/thumbnail"))
+            .andExpect(status().isNoContent());
+
+        getClient(getAuthToken(admin.getEmail(), password))
+            .perform(get("/api/core/items/" + item.getID() + "/thumbnail"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.uuid", is(logo.getID().toString())));
     }
 
     @Test
