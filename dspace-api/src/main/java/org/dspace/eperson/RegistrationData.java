@@ -84,7 +84,7 @@ public class RegistrationData implements ReloadableEntity<Integer> {
      * Contains the external id provided by the external service
      * accordingly to the registration type.
      */
-    @Column(name = "net_id", length = 64)
+    @Column(name = "net_id", length = 2306)
     private final String netId;
 
     /**

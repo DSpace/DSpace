@@ -40,7 +40,7 @@ public class EPerson extends CacheableDSpaceObject implements DSpaceObjectLegacy
     @Column(name = "eperson_id", insertable = false, updatable = false)
     private Integer legacyId;
 
-    @Column(name = "netid", length = 64)
+    @Column(name = "netid", length = 2306)
     private String netid;
 
     @Column(name = "last_active")

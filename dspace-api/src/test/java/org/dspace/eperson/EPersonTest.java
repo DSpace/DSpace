@@ -280,6 +280,25 @@ public class EPersonTest extends AbstractUnitTest {
 */
 
     /**
+     * A netid can be a formatted SAML persistent name identifier: two entity IDs of at most 1024 characters and an
+     * identifier of at most 256 characters, separated by "!".
+     */
+    @Test
+    public void testFindByLongestNetid() throws SQLException, AuthorizeException {
+        String netid = "i".repeat(1024) + "!" + "s".repeat(1024) + "!" + "u".repeat(256);
+
+        context.turnOffAuthorisationSystem();
+        EPerson eperson = ePersonService.findByEmail(context, EMAIL);
+        eperson.setNetid(netid);
+        ePersonService.update(context, eperson);
+        context.restoreAuthSystemState();
+
+        EPerson found = ePersonService.findByNetid(context, netid);
+        assertEquals(eperson, found);
+        assertEquals(netid, found.getNetid());
+    }
+
+    /**
      * Test of search() and searchResultCount() methods of EPersonService
      * NOTE: Pagination is not verified here because it is tested in EPersonRestRepositoryIT
      */
