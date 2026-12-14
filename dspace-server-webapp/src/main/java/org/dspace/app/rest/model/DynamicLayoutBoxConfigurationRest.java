@@ -18,7 +18,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
  * @author Andrea Bollini (andrea.bollini at 4science.it)
  *
  */
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY,
+        property = "type", visible = true)
 @JsonSubTypes({
     @Type(value = DynamicLayoutBoxRelationConfigurationRest.class,
             name = DynamicLayoutBoxRelationConfigurationRest.NAME),
