@@ -7,6 +7,8 @@
  */
 package org.dspace.layout.script;
 
+import org.apache.commons.cli.Options;
+
 /**
  * Extension of {@link ExportDynamicLayoutToolScript} for CLI.
  *
@@ -14,5 +16,17 @@ package org.dspace.layout.script;
  */
 public class ExportDynamicLayoutToolCliScriptConfiguration<T extends ExportDynamicLayoutToolScriptCli>
     extends ExportDynamicLayoutToolScriptConfiguration<T> {
+
+    @Override
+    public Options getOptions() {
+        if (options == null) {
+            super.getOptions();
+            options.addOption("e", "eperson", true,
+                "email or UUID of the EPerson used to run the script from the command line");
+            options.getOption("e").setType(String.class);
+            options.getOption("e").setRequired(false);
+        }
+        return options;
+    }
 
 }

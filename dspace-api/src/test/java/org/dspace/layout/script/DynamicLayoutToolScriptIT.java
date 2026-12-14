@@ -111,7 +111,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getErrorMessages(), empty());
         assertThat(handler.getException(), nullValue());
         assertThat(handler.getWarningMessages(), empty());
@@ -157,7 +157,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
         Exception exception = handler.getException();
         assertThat(exception, notNullValue());
@@ -364,7 +364,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
                                        "etc/conftool/dynamic-layout-configuration.xls").getAbsolutePath();
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getErrorMessages(), empty());
         assertThat(handler.getException(), nullValue());
 
@@ -480,7 +480,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
             String[] args = new String[] { "dynamic-layout-tool", "-f", duplicateBoxesFile.getAbsolutePath() };
             TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-            handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+            handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
             assertThat(handler.getInfoMessages(), empty());
             assertThat(handler.getErrorMessages(),
@@ -493,6 +493,123 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         }
     }
 
+    @Test
+    public void testImportByNonAdminIsRejected() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+        createEntityType("Person");
+        context.restoreAuthSystemState();
+
+        String fileLocation = getXlsFilePath("valid-layout-with-alternative.xls");
+        String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+
+        assertThat(handler.getException(), instanceOf(AuthorizeException.class));
+        assertThat(handler.getErrorMessages(), hasItem(containsString("not eligible")));
+        assertThat(tabService.findAll(context), empty());
+    }
+
+    @Test
+    public void testExportByNonAdminIsRejected() throws Exception {
+
+        String[] args = new String[] { "export-dynamic-layout-tool" };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+
+        assertThat(handler.getException(), instanceOf(AuthorizeException.class));
+        assertThat(handler.getErrorMessages(), hasItem(containsString("not eligible")));
+    }
+
+    @Test
+    public void testImportFromCliWithoutEpersonIsRejected() throws Exception {
+
+        String fileLocation = getXlsFilePath("valid-layout-with-alternative.xls");
+        String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, null);
+
+        assertThat(handler.getException(), instanceOf(AuthorizeException.class));
+        assertThat(handler.getErrorMessages(), hasItem(containsString("not eligible")));
+    }
+
+    @Test
+    public void testImportFromCliWithNonAdminEpersonIsRejected() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+        createEntityType("Person");
+        context.restoreAuthSystemState();
+
+        String fileLocation = getXlsFilePath("valid-layout-with-alternative.xls");
+        String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation, "-e", eperson.getEmail() };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, null);
+
+        assertThat(handler.getException(), instanceOf(AuthorizeException.class));
+        assertThat(handler.getErrorMessages(), hasItem(containsString("not eligible")));
+        assertThat(tabService.findAll(context), empty());
+    }
+
+    @Test
+    public void testImportFromCliWithAdminEpersonIsAllowed() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+        createEntityType("Person");
+        GroupBuilder.createGroup(context)
+            .withName("Researchers")
+            .build();
+        context.restoreAuthSystemState();
+
+        String fileLocation = getXlsFilePath("valid-layout-with-alternative.xls");
+        String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation, "-e", admin.getEmail() };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, null);
+
+        assertThat(handler.getException(), nullValue());
+        assertThat(handler.getErrorMessages(), empty());
+        assertThat(tabService.findAll(context), not(empty()));
+    }
+
+    @Test
+    public void testExportFromCliWithoutEpersonIsRejected() throws Exception {
+
+        String[] args = new String[] { "export-dynamic-layout-tool" };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, null);
+
+        assertThat(handler.getException(), instanceOf(AuthorizeException.class));
+        assertThat(handler.getErrorMessages(), hasItem(containsString("not eligible")));
+    }
+
+    @Test
+    public void testExportFromCliWithNonAdminEpersonIsRejected() throws Exception {
+
+        String[] args = new String[] { "export-dynamic-layout-tool", "-e", eperson.getEmail() };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, null);
+
+        assertThat(handler.getException(), instanceOf(AuthorizeException.class));
+        assertThat(handler.getErrorMessages(), hasItem(containsString("not eligible")));
+    }
+
+    @Test
+    public void testExportFromCliWithAdminEpersonIsAllowed() throws Exception {
+
+        String[] args = new String[] { "export-dynamic-layout-tool", "-e", admin.getEmail() };
+        TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
+
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, null);
+
+        assertThat(handler.getException(), nullValue());
+        assertThat(handler.getErrorMessages(), empty());
+    }
 
     @Test
     public void testWithInvalidShortnames() throws Exception {
@@ -536,7 +653,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
             String[] args = new String[] { "dynamic-layout-tool", "-f", invalidFile.getAbsolutePath() };
             TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-            handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+            handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
             assertThat(handler.getInfoMessages(), empty());
             for (int i = 0; i < invalidShortnames.length; i++) {
@@ -578,7 +695,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
         assertThat(handler.getInfoMessages(), empty());
         assertThat(handler.getErrorMessages(),
@@ -822,7 +939,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getInfoMessages(), empty());
         assertThat(handler.getWarningMessages(), empty());
 
@@ -845,7 +962,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getInfoMessages(), empty());
         assertThat(handler.getWarningMessages(), empty());
 
@@ -906,7 +1023,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getInfoMessages(), empty());
         assertThat(handler.getWarningMessages(), empty());
 
@@ -973,7 +1090,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getErrorMessages(), empty());
         assertThat(handler.getException(), nullValue());
         assertThat(handler.getWarningMessages(), empty());
@@ -1140,7 +1257,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getInfoMessages(), empty());
         assertThat(handler.getWarningMessages(), empty());
 
@@ -1160,7 +1277,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
         List<String> errorMessages = handler.getErrorMessages();
         assertThat(errorMessages, hasItems(
@@ -1183,7 +1300,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
         List<String> errorMessages = handler.getErrorMessages();
         assertThat(errorMessages, containsInAnyOrder(
@@ -1206,7 +1323,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
         List<String> errorMessages = handler.getErrorMessages();
         assertThat(errorMessages, containsInAnyOrder(
@@ -1228,7 +1345,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
 
         List<String> errorMessages = handler.getErrorMessages();
         assertThat(errorMessages, containsInAnyOrder(
@@ -1284,7 +1401,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getErrorMessages(), empty());
         assertThat(handler.getException(), nullValue());
         assertThat(handler.getWarningMessages(), empty());
@@ -1327,7 +1444,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getErrorMessages(), not(empty()));
         assertThat(handler.getWarningMessages(), empty());
 
@@ -1349,7 +1466,7 @@ public class DynamicLayoutToolScriptIT extends AbstractIntegrationTestWithDataba
         String[] args = new String[] { "dynamic-layout-tool", "-f", fileLocation };
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
 
-        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, eperson);
+        handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
         assertThat(handler.getInfoMessages(), empty());
         assertThat(handler.getWarningMessages(), empty());
         assertThat(handler.getErrorMessages(), containsInAnyOrder(

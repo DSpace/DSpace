@@ -10,15 +10,16 @@ package org.dspace.layout.script;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.UUID;
 
 import org.apache.commons.cli.ParseException;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.dspace.authorize.factory.AuthorizeServiceFactory;
-import org.dspace.authorize.service.AuthorizeService;
+import org.dspace.authorize.AuthorizeException;
 import org.dspace.core.Context;
 import org.dspace.eperson.EPerson;
 import org.dspace.eperson.factory.EPersonServiceFactory;
+import org.dspace.eperson.service.EPersonService;
 import org.dspace.layout.factory.DynamicLayoutServiceFactory;
 import org.dspace.layout.script.service.DynamicLayoutToolConverter;
 import org.dspace.layout.service.DynamicLayoutTabService;
@@ -34,8 +35,6 @@ import org.dspace.utils.DSpace;
 public class ExportDynamicLayoutToolScript
     extends DSpaceRunnable<ExportDynamicLayoutToolScriptConfiguration<ExportDynamicLayoutToolScript>> {
 
-    private AuthorizeService authorizeService;
-
     private DynamicLayoutTabService tabService;
 
     private DynamicLayoutToolConverter converter;
@@ -44,7 +43,6 @@ public class ExportDynamicLayoutToolScript
 
     @Override
     public void setup() throws ParseException {
-        this.authorizeService = AuthorizeServiceFactory.getInstance().getAuthorizeService();
         this.converter = DynamicLayoutServiceFactory.getInstance().getDynamicLayoutToolConverter();
         this.tabService = DynamicLayoutServiceFactory.getInstance().getTabService();
     }
@@ -56,11 +54,13 @@ public class ExportDynamicLayoutToolScript
         assignCurrentUserInContext();
         assignSpecialGroupsInContext();
 
-        context.turnOffAuthorisationSystem();
-
-        if (!this.authorizeService.isAdmin(context)) {
-            throw new IllegalArgumentException("The user cannot use the cris layout configuration tool");
+        if (context.getCurrentUser() == null
+            || !getScriptConfiguration().isAllowedToExecute(context, Collections.emptyList())) {
+            handler.logError("Current user is not eligible to execute script export-dynamic-layout-tool");
+            throw new AuthorizeException("Current user is not eligible to execute script export-dynamic-layout-tool");
         }
+
+        context.turnOffAuthorisationSystem();
 
         try {
             performExport();
@@ -97,7 +97,20 @@ public class ExportDynamicLayoutToolScript
         if (uuid != null) {
             EPerson ePerson = EPersonServiceFactory.getInstance().getEPersonService().find(context, uuid);
             context.setCurrentUser(ePerson);
+        } else if (commandLine != null && commandLine.hasOption('e')) {
+            context.setCurrentUser(findEPerson(commandLine.getOptionValue('e')));
         }
+    }
+
+    private EPerson findEPerson(String identifier) throws SQLException {
+        EPersonService ePersonService = EPersonServiceFactory.getInstance().getEPersonService();
+        EPerson ePerson = identifier.contains("@") ? ePersonService.findByEmail(context, identifier)
+            : ePersonService.find(context, UUID.fromString(identifier));
+        if (ePerson == null) {
+            handler.logError("EPerson cannot be found: " + identifier);
+            throw new IllegalArgumentException("EPerson cannot be found: " + identifier);
+        }
+        return ePerson;
     }
 
     private void assignSpecialGroupsInContext() {

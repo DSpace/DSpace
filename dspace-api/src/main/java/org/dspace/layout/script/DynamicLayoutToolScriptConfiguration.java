@@ -26,9 +26,15 @@ public class DynamicLayoutToolScriptConfiguration<T extends DynamicLayoutToolScr
         if (options == null) {
             Options options = new Options();
 
-            options.addOption("f", "file", true, "source file");
+            options.addOption("f", "file", true,
+                "Excel (.xls) file containing the dynamic layout configuration to import");
             options.getOption("f").setType(InputStream.class);
             options.getOption("f").setRequired(true);
+
+            options.addOption("e", "eperson", true,
+                "email or UUID of the EPerson used to run the script from the command line");
+            options.getOption("e").setType(String.class);
+            options.getOption("e").setRequired(false);
 
             super.options = options;
         }
