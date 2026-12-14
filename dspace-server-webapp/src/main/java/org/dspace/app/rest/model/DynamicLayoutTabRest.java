@@ -156,6 +156,7 @@ public class DynamicLayoutTabRest extends BaseObjectRest<Integer> {
      * 2-OWNER ONLY
      * 3-OWNER & ADMINISTRATOR
      * 4-CUSTOM DATA
+     * 5-CUSTOM DATA & ADMINISTRATOR
      * @return
      */
     public Integer getSecurity() {
@@ -170,6 +171,7 @@ public class DynamicLayoutTabRest extends BaseObjectRest<Integer> {
      * 2-OWNER ONLY
      * 3-OWNER & ADMINISTRATOR
      * 4-CUSTOM DATA
+     * 5-CUSTOM DATA & ADMINISTRATOR
      * @param security
      */
     public void setSecurity(Integer security) {
