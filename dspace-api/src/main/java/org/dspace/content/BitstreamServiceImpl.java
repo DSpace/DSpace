@@ -473,6 +473,18 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
     }
 
     @Override
+    public InputStream retrieveRange(Context context, Bitstream bitstream, long offset, long length)
+        throws IOException, SQLException, AuthorizeException {
+        authorizeService.authorizeAction(context, bitstream, Constants.READ);
+        return bitstreamStorageService.retrieveRange(context, bitstream, offset, length);
+    }
+
+    @Override
+    public boolean supportsRange(Bitstream bitstream) throws IOException {
+        return bitstreamStorageService.supportsRange(bitstream);
+    }
+
+    @Override
     public boolean isRegisteredBitstream(Bitstream bitstream) {
         return bitstreamStorageService.isRegisteredBitstream(bitstream.getInternalId());
     }

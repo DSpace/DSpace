@@ -407,6 +407,71 @@ public class S3BitStoreServiceIT extends AbstractIntegrationTestWithDatabase {
         configurationService.setProperty("assetstore.s3.enabled", assetstores3enabledOldValue);
     }
 
+    @Test
+    public void testGetRange() throws IOException {
+        s3BitStoreService.init();
+
+        context.turnOffAuthorisationSystem();
+        String content = "0123456789";
+        Bitstream bitstream = createBitstream(content);
+        context.restoreAuthSystemState();
+
+        s3BitStoreService.put(bitstream, toInputStream(content));
+        assertThat(bitstream.getSizeBytes(), is(10L));
+
+        // A range in the middle of the bitstream
+        assertThat(IOUtils.toString(s3BitStoreService.getRange(bitstream, 1, 3), UTF_8), is("123"));
+        // The first byte only
+        assertThat(IOUtils.toString(s3BitStoreService.getRange(bitstream, 0, 1), UTF_8), is("0"));
+        // The last bytes of the bitstream
+        assertThat(IOUtils.toString(s3BitStoreService.getRange(bitstream, 6, 4), UTF_8), is("6789"));
+        // The complete bitstream
+        assertThat(IOUtils.toString(s3BitStoreService.getRange(bitstream, 0, 10), UTF_8), is(content));
+    }
+
+    @Test
+    public void testGetRangeWithInvalidRange() throws IOException {
+        s3BitStoreService.init();
+
+        context.turnOffAuthorisationSystem();
+        String content = "0123456789";
+        Bitstream bitstream = createBitstream(content);
+        context.restoreAuthSystemState();
+
+        s3BitStoreService.put(bitstream, toInputStream(content));
+
+        // Negative offset
+        assertThrows(IllegalArgumentException.class, () -> s3BitStoreService.getRange(bitstream, -1, 3));
+        // Zero or negative length
+        assertThrows(IllegalArgumentException.class, () -> s3BitStoreService.getRange(bitstream, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> s3BitStoreService.getRange(bitstream, 0, -1));
+        // Offset at or beyond the end of the bitstream
+        assertThrows(IllegalArgumentException.class, () -> s3BitStoreService.getRange(bitstream, 10, 1));
+        // Range exceeding the end of the bitstream
+        assertThrows(IllegalArgumentException.class, () -> s3BitStoreService.getRange(bitstream, 5, 6));
+    }
+
+    @Test
+    public void testGetRangeOfDeletedBitstream() throws IOException {
+        s3BitStoreService.init();
+
+        context.turnOffAuthorisationSystem();
+        String content = "0123456789";
+        Bitstream bitstream = createBitstream(content);
+        context.restoreAuthSystemState();
+
+        s3BitStoreService.put(bitstream, toInputStream(content));
+        s3BitStoreService.remove(bitstream);
+
+        IOException exception = assertThrows(IOException.class, () -> s3BitStoreService.getRange(bitstream, 1, 3));
+        assertThat(exception.getCause(), instanceOf(AwsServiceException.class));
+    }
+
+    @Test
+    public void testS3BitStoreServiceIsRangeReadable() {
+        assertThat(s3BitStoreService, instanceOf(RangeReadableBitStore.class));
+    }
+
     private byte[] generateChecksum(String algorithm, String content) {
         try {
             MessageDigest m = MessageDigest.getInstance(algorithm);
