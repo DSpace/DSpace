@@ -10,8 +10,13 @@ package org.dspace.submit.extraction.grobid.client;
 import static java.lang.String.format;
 import static java.nio.charset.Charset.defaultCharset;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Objects;
 import java.util.Optional;
 import javax.xml.parsers.DocumentBuilder;
@@ -24,8 +29,10 @@ import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.HttpPost;
+import org.apache.http.entity.ContentType;
 import org.apache.http.entity.mime.HttpMultipartMode;
 import org.apache.http.entity.mime.MultipartEntityBuilder;
+import org.apache.http.entity.mime.content.FileBody;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.DefaultServiceUnavailableRetryStrategy;
 import org.dspace.app.util.XMLUtils;
@@ -123,16 +130,22 @@ public class GrobidClientImpl implements GrobidClient {
         if (Objects.equals(DISABLED_BASE_URL, baseUrl)) {
             throw new GrobidClientException("Base URL not configured, GROBID client is disabled");
         }
+        Path pdfFile = null;
         try  {
             CloseableHttpClient client = httpConnectionPoolService
                     .getClient(new DefaultServiceUnavailableRetryStrategy(maxRetries, retryInterval));
             HttpPost method = new HttpPost(baseUrl + "/api/processHeaderDocument");
             method.addHeader("Accept", "application/xml");
 
+            // The retry on 503 only re-sends repeatable requests, and a body read from the
+            // input stream can be sent only once. Spool the PDF to a temporary file so the
+            // multipart entity is repeatable and the PDF stays off the Java heap.
+            pdfFile = spoolToTempFile(inputStream);
+
             // add multipart form data with application/xml header
             MultipartEntityBuilder builder = MultipartEntityBuilder.create()
                 .setMode(HttpMultipartMode.BROWSER_COMPATIBLE)
-                .addBinaryBody("input", inputStream);
+                .addPart("input", new UnnamedFileBody(pdfFile.toFile()));
 
             if (consolidateHeader != null) {
                 builder.addTextBody("consolidateHeader", consolidateHeader.getValue());
@@ -163,6 +176,51 @@ public class GrobidClientImpl implements GrobidClient {
             }
         } catch (IOException | UnsupportedOperationException e) {
             throw new GrobidClientException(e);
+        } finally {
+            deleteTempFile(pdfFile);
+        }
+    }
+
+    /**
+     * Copy the PDF into a new temporary file in {@code upload.temp.dir} (or java.io.tmpdir).
+     * The input stream is always closed, as the InputStreamBody used before did once it had
+     * been sent. If anything fails, the temporary file is deleted before the exception
+     * propagates.
+     */
+    private Path spoolToTempFile(InputStream inputStream) throws IOException {
+        Path file = null;
+        boolean spooled = false;
+        try {
+            try (InputStream in = inputStream) {
+                String tempDir = configurationService.hasProperty("upload.temp.dir")
+                        ? configurationService.getProperty("upload.temp.dir")
+                        : System.getProperty("java.io.tmpdir");
+                Path dir = Files.createDirectories(Paths.get(tempDir));
+                // Files.createTempFile makes the file readable by its owner only (on POSIX
+                // systems). Write into that file rather than replacing it, so these
+                // permissions are kept.
+                file = Files.createTempFile(dir, "grobid-", ".pdf");
+                try (OutputStream out = Files.newOutputStream(file)) {
+                    in.transferTo(out);
+                }
+            }
+            spooled = true;
+            return file;
+        } finally {
+            if (!spooled) {
+                deleteTempFile(file);
+            }
+        }
+    }
+
+    private void deleteTempFile(Path file) {
+        if (file == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            LOG.warn("Could not delete temporary GROBID input file {}", file, e);
         }
     }
 
@@ -196,6 +254,21 @@ public class GrobidClientImpl implements GrobidClient {
         } catch (UnsupportedOperationException | IOException e) {
             LOG.error("An error occurs reading HTTP response entity content", e);
             return Optional.empty();
+        }
+    }
+
+    /**
+     * A file part sent without a filename, as the InputStreamBody used before was. FileBody
+     * would otherwise send the name of the temporary file.
+     */
+    private static class UnnamedFileBody extends FileBody {
+        UnnamedFileBody(File file) {
+            super(file, ContentType.DEFAULT_BINARY);
+        }
+
+        @Override
+        public String getFilename() {
+            return null;
         }
     }
 
