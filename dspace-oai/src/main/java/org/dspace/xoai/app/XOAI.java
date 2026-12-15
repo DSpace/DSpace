@@ -68,7 +68,6 @@ import org.dspace.util.SolrUtils;
 import org.dspace.utils.DSpace;
 import org.dspace.xoai.exceptions.CompilingException;
 import org.dspace.xoai.services.api.CollectionsService;
-import org.dspace.xoai.services.api.cache.XOAICacheService;
 import org.dspace.xoai.services.api.cache.XOAIItemCacheService;
 import org.dspace.xoai.services.api.cache.XOAILastCompilationCacheService;
 import org.dspace.xoai.services.api.solr.SolrServerResolver;
@@ -573,14 +572,17 @@ public class XOAI {
         }
     }
 
-    private static void cleanCache(XOAIItemCacheService xoaiItemCacheService, XOAICacheService xoaiCacheService)
-            throws IOException {
-        System.out.println("Purging cached OAI responses.");
+    private static void cleanCache(XOAIItemCacheService xoaiItemCacheService) throws IOException {
+        System.out.println("Purging OAI compiled items cache.");
         xoaiItemCacheService.deleteAll();
-        xoaiCacheService.deleteAll();
     }
 
     private static final String COMMAND_IMPORT = "import";
+    /**
+     * OAI-PMH responses are no longer cached: this command only purges the compiled items cache, which is a
+     * leftover of the removed database storage mode.
+     */
+    @Deprecated(since = "11", forRemoval = true)
     private static final String COMMAND_CLEAN_CACHE = "clean-cache";
     private static final String COMMAND_COMPILE_ITEMS = "compile-items";
     private static final String COMMAND_ERASE_COMPILED_ITEMS = "erase-compiled-items";
@@ -590,7 +592,6 @@ public class XOAI {
         AnnotationConfigApplicationContext applicationContext = new AnnotationConfigApplicationContext(
                 new Class[] { BasicConfiguration.class });
 
-        XOAICacheService cacheService = applicationContext.getBean(XOAICacheService.class);
         XOAIItemCacheService itemCacheService = applicationContext.getBean(XOAIItemCacheService.class);
 
         Context ctx = null;
@@ -638,10 +639,10 @@ public class XOAI {
 
                     int imported = indexer.index();
                     if (imported > 0) {
-                        cleanCache(itemCacheService, cacheService);
+                        cleanCache(itemCacheService);
                     }
                 } else if (COMMAND_CLEAN_CACHE.equals(command)) {
-                    cleanCache(itemCacheService, cacheService);
+                    cleanCache(itemCacheService);
                 } else if (COMMAND_COMPILE_ITEMS.equals(command)) {
 
                     ctx = new Context();
@@ -650,10 +651,10 @@ public class XOAI {
 
                     indexer.compile();
 
-                    cleanCache(itemCacheService, cacheService);
+                    cleanCache(itemCacheService);
                 } else if (COMMAND_ERASE_COMPILED_ITEMS.equals(command)) {
                     cleanCompiledItems(itemCacheService);
-                    cleanCache(itemCacheService, cacheService);
+                    cleanCache(itemCacheService);
                 }
 
                 System.out.println("OAI 2.0 manager action ended. It took "
@@ -715,8 +716,8 @@ public class XOAI {
             System.out.println("OAI Manager Script");
             System.out.println("Syntax: oai <action> [parameters]");
             System.out.println("> Possible actions:");
-            System.out.println("     " + COMMAND_IMPORT + " - To import DSpace items into OAI index and cache system");
-            System.out.println("     " + COMMAND_CLEAN_CACHE + " - Cleans the OAI cached responses");
+            System.out.println("     " + COMMAND_IMPORT + " - To import DSpace items into OAI index");
+            System.out.println("     " + COMMAND_CLEAN_CACHE + " - Deprecated, will be removed in DSpace 12");
             System.out.println("> Parameters:");
             System.out.println("     -c Clear index (" + COMMAND_IMPORT + " only)");
             System.out.println("     -v Verbose output");
@@ -725,7 +726,7 @@ public class XOAI {
             System.out.println("OAI Manager Script");
             System.out.println("Syntax: oai <action> [parameters]");
             System.out.println("> Possible actions:");
-            System.out.println("     " + COMMAND_CLEAN_CACHE + " - Cleans the OAI cached responses");
+            System.out.println("     " + COMMAND_CLEAN_CACHE + " - Deprecated, purges the OAI compiled items cache");
             System.out.println("     " + COMMAND_COMPILE_ITEMS + " - Compiles all DSpace items");
             System.out.println("     " + COMMAND_ERASE_COMPILED_ITEMS + " - Erase the OAI compiled items");
             System.out.println("> Parameters:");
