@@ -37,7 +37,7 @@ public class RegistrationRest extends RestAddressableModel {
 
     private RegistrationTypeEnum registrationType;
 
-    @Size(max = 64)
+    @Size(max = 2306)
     private String netId;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

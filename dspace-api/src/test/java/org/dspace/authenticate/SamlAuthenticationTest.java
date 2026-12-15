@@ -176,6 +176,35 @@ public class SamlAuthenticationTest extends AbstractUnitTest {
     }
 
     @Test
+    public void testAuthenticateExistingUserByEmailStoresLongestPairwiseId() throws Exception {
+        // A SAML pairwise-id has at most 127 characters on each side of the "@".
+        String pairwiseId = "u".repeat(127) + "@" + "s".repeat(127);
+
+        context.setCurrentUser(null);
+        context.turnOffAuthorisationSystem();
+
+        testUser = EPersonBuilder.createEPerson(context)
+            .withEmail("carrie@dspace.org")
+            .withNameInMetadata("Carrie", "Pragma")
+            .withCanLogin(true)
+            .build();
+
+        context.restoreAuthSystemState();
+
+        request.setAttribute("org.dspace.saml.EMAIL", List.of("carrie@dspace.org"));
+        request.setAttribute("org.dspace.saml.NAME_ID", pairwiseId);
+
+        int result = samlAuth.authenticate(context, null, null, null, request);
+
+        assertEquals(AuthenticationMethod.SUCCESS, result);
+
+        // Flush, so the netid is written to the database
+        context.commit();
+
+        assertEquals(pairwiseId, context.reloadEntity(testUser).getNetid());
+    }
+
+    @Test
     public void testAuthenticateExistingUserByNetIdUpdatesEmail() throws Exception {
         context.setCurrentUser(null);
         context.turnOffAuthorisationSystem();
