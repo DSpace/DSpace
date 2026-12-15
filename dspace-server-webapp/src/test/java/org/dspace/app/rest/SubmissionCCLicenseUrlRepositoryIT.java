@@ -37,6 +37,33 @@ public class SubmissionCCLicenseUrlRepositoryIT extends AbstractControllerIntegr
     }
 
     @Test
+    public void searchRightsByPickerTest() throws Exception {
+        String epersonToken = getAuthToken(eperson.getEmail(), password);
+
+        getClient(epersonToken).perform(get(
+                "/api/config/submissioncclicenseUrls/search/rightsByQuestions?license=picker" +
+                        "&answer_license=by-nc-sa-4.0"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.url", is("https://creativecommons.org/licenses/by-nc-sa/4.0/")));
+
+        getClient(epersonToken).perform(get(
+                "/api/config/submissioncclicenseUrls/search/rightsByQuestions?license=picker" +
+                        "&answer_license=zero-1.0"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.url", is("https://creativecommons.org/publicdomain/zero/1.0/")));
+    }
+
+    @Test
+    public void searchRightsByPickerInvalidOption() throws Exception {
+        String epersonToken = getAuthToken(eperson.getEmail(), password);
+
+        getClient(epersonToken).perform(get(
+                "/api/config/submissioncclicenseUrls/search/rightsByQuestions?license=picker" +
+                        "&answer_license=by-xx-4.0"))
+                   .andExpect(status().isBadRequest());
+    }
+
+    @Test
     public void searchRightsByQuestionsTestLicenseForLicenseWithoutQuestions() throws Exception {
         String epersonToken = getAuthToken(eperson.getEmail(), password);
 

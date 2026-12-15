@@ -37,7 +37,15 @@ public class SubmissionCCLicenseRestRepositoryIT extends AbstractControllerInteg
         getClient(epersonToken).perform(get("/api/config/submissioncclicenses"))
                    .andExpect(status().isOk())
                    .andExpect(content().contentType(contentType))
+                // the picker first, then the newest CC version as a sensible default
+                .andExpect(jsonPath("$._embedded.submissioncclicenses[0].id", Matchers.is("picker")))
+                .andExpect(jsonPath("$._embedded.submissioncclicenses[1].id", Matchers.is("license265")))
                 .andExpect(jsonPath("$._embedded.submissioncclicenses", Matchers.containsInAnyOrder(
+                        SubmissionCCLicenseMatcher.matchLicenseEntry(
+                                "picker",
+                                "Select a license",
+                                new int[]{13}
+                        ),
                         SubmissionCCLicenseMatcher.matchLicenseEntry(
                                 "license1",
                                 "Creative Commons License (3.0)",
@@ -77,6 +85,25 @@ public class SubmissionCCLicenseRestRepositoryIT extends AbstractControllerInteg
                 .andExpect(jsonPath("$.fields[1].enums[0].id", Matchers.is("y")))
                 .andExpect(jsonPath("$.fields[1].enums[1].id", Matchers.is("sa")))
                 .andExpect(jsonPath("$.fields[1].enums[2].id", Matchers.is("n")));
+    }
+
+    @Test
+    public void findOnePickerTest() throws Exception {
+        String epersonToken = getAuthToken(eperson.getEmail(), password);
+
+        getClient(epersonToken).perform(get("/api/config/submissioncclicenses/picker"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(contentType))
+                .andExpect(jsonPath("$.id", Matchers.is("picker")))
+                .andExpect(jsonPath("$.name", Matchers.is("Select a license")))
+                .andExpect(jsonPath("$.fields", Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.fields[0].id", Matchers.is("license")))
+                .andExpect(jsonPath("$.fields[0].label", Matchers.is("cc-license.picker.label")))
+                .andExpect(jsonPath("$.fields[0].enums", Matchers.hasSize(13)))
+                .andExpect(jsonPath("$.fields[0].enums[0].id", Matchers.is("by-4.0")))
+                .andExpect(jsonPath("$.fields[0].enums[0].label",
+                        Matchers.is("CC BY 4.0 (Attribution 4.0 International)")))
+                .andExpect(jsonPath("$.fields[0].enums[12].id", Matchers.is("zero-1.0")));
     }
 
     @Test
