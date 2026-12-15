@@ -27,25 +27,26 @@ import org.springframework.stereotype.Component;
 public class BulkAccessConditionConverter
         implements DSpaceConverter<BulkAccessConditionConfiguration, BulkAccessConditionRest> {
 
-    DateMathParser dateMathParser = new DateMathParser();
-
     @Override
     public BulkAccessConditionRest convert(BulkAccessConditionConfiguration config, Projection projection) {
         BulkAccessConditionRest model = new BulkAccessConditionRest();
         model.setId(config.getName());
         model.setProjection(projection);
+        // A new parser on each call: DateMathParser keeps the "now" of its first use
+        DateMathParser dateMathParser = new DateMathParser();
 
         for (AccessConditionOption itemAccessConditionOption : config.getItemAccessConditionOptions()) {
-            model.getItemAccessConditionOptions().add(convertToRest(itemAccessConditionOption));
+            model.getItemAccessConditionOptions().add(convertToRest(itemAccessConditionOption, dateMathParser));
         }
 
         for (AccessConditionOption bitstreamAccessConditionOption : config.getBitstreamAccessConditionOptions()) {
-            model.getBitstreamAccessConditionOptions().add(convertToRest(bitstreamAccessConditionOption));
+            model.getBitstreamAccessConditionOptions().add(
+                convertToRest(bitstreamAccessConditionOption, dateMathParser));
         }
         return model;
     }
 
-    private AccessConditionOptionRest convertToRest(AccessConditionOption option) {
+    private AccessConditionOptionRest convertToRest(AccessConditionOption option, DateMathParser dateMathParser) {
         AccessConditionOptionRest optionRest = new AccessConditionOptionRest();
         optionRest.setHasStartDate(option.getHasStartDate());
         optionRest.setHasEndDate(option.getHasEndDate());
