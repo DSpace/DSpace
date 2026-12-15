@@ -594,6 +594,8 @@ public class CommunityServiceImpl extends DSpaceObjectServiceImpl<Community> imp
 
         Group g = community.getAdministrators();
 
+        clearLDNMessageReferences(context, community);
+
         // Delete community row
         communityDAO.delete(context, community);
 

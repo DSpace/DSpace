@@ -17,6 +17,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import org.dspace.core.ReloadableEntity;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 /**
  * Database object representing notify service inbound patterns. Every {@link org.dspace.app.ldn.NotifyServiceEntity}
@@ -38,6 +40,8 @@ public class NotifyServiceInboundPattern implements ReloadableEntity<Integer> {
 
     @ManyToOne
     @JoinColumn(name = "service_id", referencedColumnName = "id")
+    // The database deletes these rows with their service (ON DELETE CASCADE)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private NotifyServiceEntity notifyService;
 
     @Column(name = "pattern")

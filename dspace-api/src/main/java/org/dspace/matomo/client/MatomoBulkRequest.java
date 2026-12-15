@@ -9,10 +9,11 @@ package org.dspace.matomo.client;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import org.dspace.matomo.model.MatomoRequestDetails;
 import org.dspace.matomo.model.MatomoRequestDetailsListConverter;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 /**
  * Request that will be sent to Matomo tracking endpoint
@@ -20,7 +21,7 @@ import org.dspace.matomo.model.MatomoRequestDetailsListConverter;
  * @author Vincenzo Mecca (vins01-4science - vincenzo.mecca at 4science.com)
  **/
 record MatomoBulkRequest(
-    @JsonProperty(value = "token_auth", required = true) String token,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonProperty(value = "token_auth", required = true) String token,
     @JsonSerialize(using = MatomoRequestDetailsListConverter.class) List<MatomoRequestDetails> requests) {
 
 }

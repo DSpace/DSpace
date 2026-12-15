@@ -164,8 +164,9 @@ public class AccessConditionReplacePatchOperation extends ReplacePatchOperation<
     private String getValue(Object value) {
         if (value instanceof JsonValueEvaluator) {
             JsonValueEvaluator jsonValue = (JsonValueEvaluator) value;
-            if (jsonValue.getValueNode().fields().hasNext()) {
-                return jsonValue.getValueNode().fields().next().getValue().asText();
+            if (jsonValue.getValueNode().properties().iterator().hasNext()) {
+                // an object or array has no text: return an empty value, which is rejected as an invalid date
+                return jsonValue.getValueNode().properties().iterator().next().getValue().asString("");
             }
         }
         return StringUtils.EMPTY;
