@@ -891,20 +891,23 @@ public class DOIIdentifierProvider extends FilteredIdentifierProvider {
 //        String sql = "SELECT * FROM Doi WHERE resource_type_id = ? " +
 //                "AND resource_id = ? AND ((status != ? AND status != ?) OR status IS NULL)";
 
-        DOI doiRow = doiService.findDOIByDSpaceObject(context, dso, Arrays.asList(DELETED, TO_BE_DELETED));
-        if (null == doiRow) {
-            return null;
-        }
-
-        if (doiRow.getDoi() == null) {
+        // Only the DOI string is needed. A loaded DOI entity would stay in the Hibernate session with a
+        // reference to the dso, so Context#uncacheEntity could not release the dso any more (#13130).
+        String doi;
+        try {
+            doi = doiService.findDOIStringByDSpaceObject(context, dso, Arrays.asList(DELETED, TO_BE_DELETED));
+        } catch (IllegalStateException e) {
             log.error("A DOI with an empty doi column was found in the database. DSO-Type: {}, ID: {}.",
                 contentServiceFactory.getDSpaceObjectService(dso).getTypeText(dso),
                 dso.getID());
             throw new IllegalStateException("A DOI with an empty doi column was found in the database. DSO-Type: " +
-                contentServiceFactory.getDSpaceObjectService(dso).getTypeText(dso) + ", ID: " + dso.getID() + ".");
+                contentServiceFactory.getDSpaceObjectService(dso).getTypeText(dso) + ", ID: " + dso.getID() + ".", e);
+        }
+        if (null == doi) {
+            return null;
         }
 
-        return DOI.SCHEME + doiRow.getDoi();
+        return DOI.SCHEME + doi;
     }
 
     /**
