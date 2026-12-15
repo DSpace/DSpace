@@ -37,8 +37,10 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.apache.logging.log4j.Logger;
@@ -2010,6 +2012,59 @@ public class ItemTest extends AbstractDSpaceObjectTest {
         result = itemService.countByCollectionMapping(context, colToMapTo);
         assertThat("testFindByCollectionMapping 3", result, notNullValue());
         assertTrue("testFindByCollectionMapping 1", result == 2);
+    }
+
+    /**
+     * Test of findAllByCollection, findByCollection, findByCollectionMapping and countItems
+     * methods, of ItemService, with items owned by and mapped to the same collection,
+     * archived and withdrawn.
+     */
+    @Test
+    public void testFindAllByCollectionOwnedAndMapped() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Collection target = this.createCollection();
+        Item ownedA = installItem(target);
+        Item ownedB = installItem(target);
+        Item withdrawn = installItem(target);
+        itemService.withdraw(context, withdrawn);
+        // owned by "collection", mapped to target
+        Item mapped = this.createItem();
+        collectionService.addItem(context, target, mapped);
+        // owned by "collection", not mapped
+        this.createItem();
+        context.restoreAuthSystemState();
+
+        Set<Item> all = Set.of(ownedA, ownedB, withdrawn, mapped);
+        assertEquals("findAllByCollection", all, toSet(itemService.findAllByCollection(context, target)));
+
+        // pages are disjoint and together hold every item
+        Set<Item> paged = toSet(itemService.findAllByCollection(context, target, 2, 0));
+        assertEquals("findAllByCollection page 1", 2, paged.size());
+        Set<Item> page2 = toSet(itemService.findAllByCollection(context, target, 2, 2));
+        assertEquals("findAllByCollection page 2", 2, page2.size());
+        paged.addAll(page2);
+        assertEquals("findAllByCollection pages", all, paged);
+        assertFalse("findAllByCollection page 3",
+                    itemService.findAllByCollection(context, target, 2, 4).hasNext());
+
+        assertEquals("findByCollection", Set.of(ownedA, ownedB, mapped),
+                     toSet(itemService.findByCollection(context, target)));
+        assertEquals("findByCollectionMapping", Set.of(mapped),
+                     toSet(itemService.findByCollectionMapping(context, target, 10, 0)));
+        assertEquals("countByCollectionMapping", 1, itemService.countByCollectionMapping(context, target));
+        assertEquals("countItems", 3, itemService.countItems(context, target));
+    }
+
+    private Item installItem(Collection owner)
+        throws SQLException, IOException, AuthorizeException, IllegalAccessException {
+        WorkspaceItem workspaceItem = workspaceItemService.create(context, owner, false);
+        return installItemService.installItem(context, workspaceItem);
+    }
+
+    private static Set<Item> toSet(Iterator<Item> items) {
+        Set<Item> set = new HashSet<>();
+        items.forEachRemaining(set::add);
+        return set;
     }
 
     protected Collection createCollection() throws SQLException, AuthorizeException {
