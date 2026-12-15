@@ -12,6 +12,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.cli.CommandLine;
+import org.apache.commons.cli.DefaultParser;
+import org.apache.commons.cli.HelpFormatter;
+import org.apache.commons.cli.Options;
 import org.apache.logging.log4j.Logger;
 import org.dspace.authority.AuthorityValue;
 import org.dspace.authority.factory.AuthorityServiceFactory;
@@ -46,6 +50,15 @@ public class AuthorityIndexClient {
     private AuthorityIndexClient() { }
 
     public static void main(String[] args) throws Exception {
+        Options options = new Options();
+        options.addOption("h", "help", false, "print this help message");
+
+        CommandLine commandLine = new DefaultParser().parse(options, args);
+
+        if (commandLine.hasOption("h")) {
+            printHelp(options);
+            return;
+        }
 
         //Populate our solr
         Context context = new Context();
@@ -99,5 +112,9 @@ public class AuthorityIndexClient {
         context.complete();
         System.out.println("All done !");
         log.info("All done !");
+    }
+
+    private static void printHelp(Options options) {
+        new HelpFormatter().printHelp("dspace index-authority", options);
     }
 }
