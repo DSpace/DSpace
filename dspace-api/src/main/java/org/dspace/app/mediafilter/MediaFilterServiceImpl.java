@@ -40,6 +40,7 @@ import org.dspace.content.service.ItemService;
 import org.dspace.core.Constants;
 import org.dspace.core.Context;
 import org.dspace.core.SelfNamedPlugin;
+import org.dspace.core.service.PluginService;
 import org.dspace.eperson.Group;
 import org.dspace.eperson.service.GroupService;
 import org.dspace.scripts.handler.DSpaceRunnableHandler;
@@ -58,6 +59,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * maximum number of items.
  */
 public class MediaFilterServiceImpl implements MediaFilterService, InitializingBean {
+
+    //key (in dspace.cfg) which lists all enabled filters by name
+    private static final String MEDIA_FILTER_PLUGINS_KEY = "filter.plugins";
+
     @Autowired(required = true)
     protected AuthorizeService authorizeService;
     @Autowired(required = true)
@@ -76,6 +81,8 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     protected ItemService itemService;
     @Autowired(required = true)
     protected ConfigurationService configurationService;
+    @Autowired(required = true)
+    protected PluginService pluginService;
 
     protected DSpaceRunnableHandler handler;
 
@@ -440,15 +447,29 @@ public class MediaFilterServiceImpl implements MediaFilterService, InitializingB
     public void updatePoliciesOfDerivativeBitstreams(Context context, Item item, Bitstream source)
         throws SQLException, AuthorizeException {
 
-        if (filterClasses == null) {
-            return;
-        }
-
-        for (FormatFilter formatFilter : filterClasses) {
+        // Use all configured filters, not the filters of the last filter-media run: those are only
+        // set when that script has been run in this JVM, and may be limited to some of the plugins.
+        for (FormatFilter formatFilter : getConfiguredFilters()) {
             for (Bitstream bitstream : findDerivativeBitstreams(item, source, formatFilter)) {
                 updatePoliciesOfDerivativeBitstream(context, bitstream, formatFilter, source);
             }
         }
+    }
+
+    /**
+     * Get an instance of every media filter that is enabled in the "filter.plugins" configuration property.
+     *
+     * @return list of the configured filters
+     */
+    private List<FormatFilter> getConfiguredFilters() {
+        List<FormatFilter> filters = new ArrayList<>();
+        for (String filterName : configurationService.getArrayProperty(MEDIA_FILTER_PLUGINS_KEY)) {
+            FormatFilter filter = (FormatFilter) pluginService.getNamedPlugin(FormatFilter.class, filterName);
+            if (filter != null) {
+                filters.add(filter);
+            }
+        }
+        return filters;
     }
 
     /**
