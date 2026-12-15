@@ -55,6 +55,11 @@ public class CitationDocumentServiceImpl implements CitationDocumentService, Ini
     private static final Logger log = LogManager.getLogger(CitationDocumentServiceImpl.class);
 
     /**
+     * Default maximum size (50 MB) of a bitstream to add a citation cover page to.
+     */
+    public static final long DEFAULT_MAX_BITSTREAM_SIZE = 52428800L;
+
+    /**
      * A set of MIME types that can have a citation page added to them. That is,
      * MIME types in this set can be converted to a PDF which is then prepended
      * with a citation page.
@@ -241,9 +246,32 @@ public class CitationDocumentServiceImpl implements CitationDocumentService, Ini
         return citationAsFirstPage;
     }
 
+    /**
+     * A citation version can be generated for bitstreams with a supported MIME type whose size does not exceed
+     * {@code citation-page.max_bitstream_size}. Generating the cover page loads the whole document in memory, so
+     * larger bitstreams are delivered without a cover page. A value of 0 or less disables the size limit.
+     */
     @Override
     public boolean canGenerateCitationVersion(Context context, Bitstream bitstream) throws SQLException {
-        return VALID_TYPES.contains(bitstream.getFormat(context).getMIMEType());
+        return VALID_TYPES.contains(bitstream.getFormat(context).getMIMEType())
+            && isWithinMaxBitstreamSize(bitstream);
+    }
+
+    /**
+     * Check the bitstream size against {@code citation-page.max_bitstream_size}.
+     *
+     * @param bitstream the bitstream to check
+     * @return true if the size limit is disabled or the bitstream does not exceed it
+     */
+    protected boolean isWithinMaxBitstreamSize(Bitstream bitstream) {
+        long maxSize = configurationService.getLongProperty("citation-page.max_bitstream_size",
+                                                            DEFAULT_MAX_BITSTREAM_SIZE);
+        if (maxSize <= 0 || bitstream.getSizeBytes() <= maxSize) {
+            return true;
+        }
+        log.debug("Skipping citation cover page for bitstream {}: size {} exceeds " +
+                      "citation-page.max_bitstream_size {}", bitstream.getID(), bitstream.getSizeBytes(), maxSize);
+        return false;
     }
 
     @Override
