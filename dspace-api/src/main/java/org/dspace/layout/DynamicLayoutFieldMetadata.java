@@ -23,4 +23,6 @@ public class DynamicLayoutFieldMetadata extends DynamicLayoutField {
 
     public static final String METADATA_FIELD_TYPE = "METADATA";
 
+    public static final String METADATAGROUP_FIELD_TYPE = "METADATAGROUP";
+
 }

@@ -186,13 +186,13 @@ public class DynamicLayoutMetadataBoxConfigurator implements DynamicLayoutBoxCon
                 nestedField.setRendering(dynamicMetadataGroup.getRendering());
                 nestedField.setStyleLabel(dynamicMetadataGroup.getStyleLabel());
                 nestedField.setStyleValue(dynamicMetadataGroup.getStyleValue());
-                nestedField.setFieldType("METADATA");
+                nestedField.setFieldType(DynamicLayoutFieldMetadata.METADATA_FIELD_TYPE);
                 nestedFieldList.add(nestedField);
             }
 
             metadataGroup.setElements(nestedFieldList);
             field.setMetadataGroup(metadataGroup);
-            field.setFieldType("METADATAGROUP");
+            field.setFieldType(DynamicLayoutFieldMetadata.METADATAGROUP_FIELD_TYPE);
 
         }
 
