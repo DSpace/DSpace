@@ -211,7 +211,8 @@ public class CollectionRestRepository extends DSpaceObjectRestRepository<Collect
     }
 
     /**
-     * Returns the collections administered for the given entity type.
+     * Returns the collections of the given entity type that are shown as sections in the top bar of the
+     * user interface. For non-administrators only the collections administered by the current user are returned.
      *
      * @param query an optional query used to filter the collections
      * @param entityTypeLabel the entity type label
@@ -227,24 +228,19 @@ public class CollectionRestRepository extends DSpaceObjectRestRepository<Collect
         @Parameter(value = "entityType", required = true) String entityTypeLabel,
         Pageable pageable)
         throws SearchServiceException, SQLException {
-        try {
-            Context context = obtainContext();
-            EntityType entityType = this.entityTypeService.findByEntityType(context, entityTypeLabel);
-            if (entityType == null) {
-                throw new ResourceNotFoundException("There was no entityType found with label: " + entityTypeLabel);
-            }
-            List<Collection> collections = cs.findCollectionsAdministeredByEntityType(
-                query, entityTypeLabel, context,
-                Math.toIntExact(pageable.getOffset()),
-                pageable.getPageSize());
-            int tot = cs.countCollectionsAdministeredByEntityType(query, entityTypeLabel, context);
-            return converter.toRestPage(collections, pageable, tot, utils.obtainProjection());
-        } catch (SQLException e) {
-            throw new SQLException(e.getMessage(), e);
-        } catch (SearchServiceException e) {
-            throw new SearchServiceException(e.getMessage(), e);
+        Context context = obtainContext();
+        EntityType entityType = this.entityTypeService.findByEntityType(context, entityTypeLabel);
+        if (entityType == null) {
+            throw new ResourceNotFoundException("There was no entityType found with label: " + entityTypeLabel);
         }
+        List<Collection> collections = cs.findCollectionsAdministeredByEntityType(
+            query, entityTypeLabel, context,
+            Math.toIntExact(pageable.getOffset()),
+            pageable.getPageSize());
+        int tot = cs.countCollectionsAdministeredByEntityType(query, entityTypeLabel, context);
+        return converter.toRestPage(collections, pageable, tot, utils.obtainProjection());
     }
+
     @PreAuthorize("hasAuthority('AUTHENTICATED')")
     @SearchRestMethod(name = "findAdminAuthorized")
     public Page<CollectionRest> findAdminAuthorized (
