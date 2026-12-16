@@ -105,7 +105,7 @@ public class DynamicLayoutCell implements ReloadableEntity<Integer> {
     /**
      * Sets the boxex.
      */
-    public void setBoxex(List<DynamicLayoutBox> boxes) {
+    public void setBoxes(List<DynamicLayoutBox> boxes) {
         this.boxes = boxes;
     }
 }
