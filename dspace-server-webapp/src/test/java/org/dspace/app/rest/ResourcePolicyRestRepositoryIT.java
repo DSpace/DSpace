@@ -195,6 +195,14 @@ public class ResourcePolicyRestRepositoryIT extends AbstractControllerIntegratio
     }
 
     @Test
+    public void findOneNotFoundAsNonAdminTest() throws Exception {
+
+        String authToken = getAuthToken(eperson.getEmail(), password);
+        getClient(authToken).perform(get("/api/authz/resourcepolicies/" + Integer.MAX_VALUE))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
     public void findOneForbiddenTest() throws Exception {
         context.turnOffAuthorisationSystem();
 
