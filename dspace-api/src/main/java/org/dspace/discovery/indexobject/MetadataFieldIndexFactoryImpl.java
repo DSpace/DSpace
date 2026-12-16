@@ -50,7 +50,7 @@ public class MetadataFieldIndexFactoryImpl extends IndexFactoryImpl<IndexableMet
         addFacetIndex(doc, SCHEMA_FIELD_NAME, metadataField.getMetadataSchema().getName(),
             metadataField.getMetadataSchema().getName());
         addFacetIndex(doc, ELEMENT_FIELD_NAME, metadataField.getElement(), metadataField.getElement());
-        String fieldName = metadataField.toString().replace('_', '.');
+        String fieldName = metadataField.toString('.');
         addFacetIndex(doc, FIELD_NAME_VARIATIONS, fieldName, fieldName);
         if (StringUtils.isNotBlank(metadataField.getQualifier())) {
             addFacetIndex(doc, QUALIFIER_FIELD_NAME, metadataField.getQualifier(), metadataField.getQualifier());
