@@ -1284,19 +1284,14 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
                                                                        DiscoverQuery discoverQuery,
                                                                        String query, String entityType)
             throws SQLException, SearchServiceException {
-        String filterQuery = "";
         if (!authorizeService.isAdmin(context)) {
-            filterQuery = groupService.allMemberGroupsSet(context, context.getCurrentUser()).stream()
+            String adminFilterQuery = groupService.allMemberGroupsSet(context, context.getCurrentUser()).stream()
                     .map(group -> "g" + group.getID())
                     .collect(Collectors.joining(" OR ", "admin:(", ")"));
-            discoverQuery.addFilterQueries(filterQuery);
+            discoverQuery.addFilterQueries(adminFilterQuery);
         }
         if (StringUtils.isNoneBlank(entityType)) {
-            if (filterQuery.length() > 0) {
-                filterQuery += " AND ";
-            }
-            filterQuery += "search.entitytype: " + entityType;
-            discoverQuery.addFilterQueries(filterQuery);
+            discoverQuery.addFilterQueries("search.entitytype: " + entityType);
         }
         if (StringUtils.isNotBlank(query)) {
             StringBuilder buildQuery = new StringBuilder();
