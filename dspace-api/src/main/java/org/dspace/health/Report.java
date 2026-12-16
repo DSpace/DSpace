@@ -181,7 +181,7 @@ public class Report {
             int for_last_n_days = configurationService.getIntProperty(
                 "healthcheck.last_n_days");
             if (cmdline.hasOption(option_last_n)) {
-                for_last_n_days = Integer.getInteger(
+                for_last_n_days = Integer.parseInt(
                     cmdline.getOptionValue(option_last_n));
             }
             ReportInfo ri = new ReportInfo(for_last_n_days);
