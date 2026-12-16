@@ -11,9 +11,12 @@ package org.dspace.layout.service.impl;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.core.Is.is;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
@@ -27,11 +30,13 @@ import org.dspace.content.Item;
 import org.dspace.content.MetadataValue;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Context;
+import org.dspace.eperson.EPerson;
 import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutCell;
 import org.dspace.layout.DynamicLayoutRow;
 import org.dspace.layout.DynamicLayoutTab;
 import org.dspace.layout.dao.DynamicLayoutTabDAO;
+import org.dspace.layout.service.DynamicLayoutTabAccessService;
 import org.dspace.services.ConfigurationService;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -41,7 +46,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 
 /**
  * Unit tests for {@link DynamicLayoutTabServiceImpl} class.
- * Temporarily, only findByItem method is covered
+ * Covers findByItem and hasAccess
  *
  * @author Corrado Lombardi (corrado.lombardi at 4science.it)
  */
@@ -58,6 +63,8 @@ public class DynamicLayoutTabServiceImplTest {
     private ItemService itemService;
     @Mock
     private ConfigurationService configurationService;
+    @Mock
+    private DynamicLayoutTabAccessService dynamicLayoutTabAccessService;
 
     @InjectMocks
     private DynamicLayoutTabServiceImpl dynamicLayoutTabService;
@@ -68,31 +75,10 @@ public class DynamicLayoutTabServiceImplTest {
         Item item = mock(Item.class);
         String entityType = "relationshipEntity";
 
-        List<MetadataValue> itemMetadata = Arrays.asList(metadataValue(), metadataValue());
-
-        DynamicLayoutTab tabOne = grantedAccessTab("tab1",
-                                                boxWithContent(item, itemMetadata),
-                                                boxWithoutContent(item, itemMetadata),
-                                                restrictedBox(item, itemMetadata));
-        DynamicLayoutTab tabTwo = grantedAccessTab("tab2",
-                                                restrictedBox(item, itemMetadata),
-                                                boxWithContent(item, itemMetadata),
-                                                boxWithContent(item, itemMetadata));
-        DynamicLayoutTab tabThree = grantedAccessTab("tab3",
-                                                  boxWithoutContent(item, itemMetadata),
-                                                  boxWithoutContent(item, itemMetadata));
-
-        DynamicLayoutTab tabWithoutBoxes = grantedAccessTab("empty");
-        DynamicLayoutTab tabWithOnlyForbiddenBoxes = grantedAccessTab("forbidden",
-                                                                   restrictedBox(item, itemMetadata),
-                                                                   restrictedBox(item, itemMetadata),
-                                                                   restrictedBox(item, itemMetadata),
-                                                                   restrictedBox(item, itemMetadata));
-
-        forbiddenAccessTab("forbidden-tab",
-                           boxWithContent(item, itemMetadata),
-                           boxWithContent(item, itemMetadata),
-                           boxWithoutContent(item, itemMetadata));
+        DynamicLayoutTab tabOne = tab("tab1", box(), box(), box());
+        DynamicLayoutTab tabTwo = tab("tab2", box(), box(), box());
+        DynamicLayoutTab tabThree = tab("tab3", box(), box());
+        DynamicLayoutTab tabWithoutBoxes = tab("empty");
 
         when(itemService.find(context, UUID.fromString(itemUuid)))
             .thenReturn(item);
@@ -101,13 +87,12 @@ public class DynamicLayoutTabServiceImplTest {
             .thenReturn(entityType);
 
         when(tabDao.findByEntityTypeAndEagerlyFetchBoxes(context, entityType, null))
-            .thenReturn(Arrays.asList(tabOne, tabTwo, tabThree, tabWithoutBoxes, tabWithOnlyForbiddenBoxes));
+            .thenReturn(Arrays.asList(tabOne, tabTwo, tabThree, tabWithoutBoxes));
 
         List<DynamicLayoutTab> tabs = dynamicLayoutTabService.findByItem(context, itemUuid);
 
         assertThat(tabs.stream().map(DynamicLayoutTab::getShortName).collect(toList()),
-            containsInAnyOrder("tab1", "tab2", "tab3", "empty", "forbidden"));
-
+            containsInAnyOrder("tab1", "tab2", "tab3", "empty"));
     }
 
     @Test
@@ -143,11 +128,69 @@ public class DynamicLayoutTabServiceImplTest {
         when(itemService.getMetadata(item, "dspace.entity.type"))
             .thenReturn(entityType);
 
-        when(tabDao.findByEntityTypeAndEagerlyFetchBoxes(context, entityType, null)).thenReturn(List.of());
+        when(tabDao.findByEntityTypeAndEagerlyFetchBoxes(context, entityType, null)).thenReturn(null);
 
         List<DynamicLayoutTab> tabs = dynamicLayoutTabService.findByItem(context, itemUuid);
 
         assertThat(tabs, is(emptyList()));
+    }
+
+    @Test
+    public void tabsWithCustomFilterTakePrecedenceOverUnfilteredOnes() throws SQLException {
+        String itemUuid = UUID.randomUUID().toString();
+        String entityType = "Publication";
+        String filter = "article";
+        Item item = mock(Item.class);
+        MetadataValue layoutMetadata = mock(MetadataValue.class);
+
+        when(itemService.find(context, UUID.fromString(itemUuid))).thenReturn(item);
+        when(itemService.getMetadata(item, "dspace.entity.type")).thenReturn(entityType);
+        when(configurationService.getProperty("dynamic.layout.tab.metadata")).thenReturn("dc.type");
+        when(itemService.getMetadataByMetadataString(item, "dc.type")).thenReturn(List.of(layoutMetadata));
+        when(layoutMetadata.getValue()).thenReturn(filter);
+        when(tabDao.findByEntityTypeAndEagerlyFetchBoxes(context, entityType, "." + filter))
+            .thenReturn(List.of(tab("filtered")));
+
+        List<DynamicLayoutTab> tabs = dynamicLayoutTabService.findByItem(context, itemUuid);
+
+        assertThat(tabs.stream().map(DynamicLayoutTab::getShortName).collect(toList()), contains("filtered"));
+        verify(tabDao, never()).findByEntityTypeAndEagerlyFetchBoxes(context, entityType, null);
+    }
+
+    @Test
+    public void unfilteredTabsAreUsedWhenNoTabMatchesTheCustomFilter() throws SQLException {
+        String itemUuid = UUID.randomUUID().toString();
+        String entityType = "Publication";
+        Item item = mock(Item.class);
+        MetadataValue layoutMetadata = mock(MetadataValue.class);
+
+        when(itemService.find(context, UUID.fromString(itemUuid))).thenReturn(item);
+        when(itemService.getMetadata(item, "dspace.entity.type")).thenReturn(entityType);
+        when(configurationService.getProperty("dynamic.layout.tab.metadata")).thenReturn("dc.type");
+        when(itemService.getMetadataByMetadataString(item, "dc.type")).thenReturn(List.of(layoutMetadata));
+        when(layoutMetadata.getValue()).thenReturn("article");
+        when(tabDao.findByEntityTypeAndEagerlyFetchBoxes(context, entityType, null))
+            .thenReturn(List.of(tab("default")));
+
+        List<DynamicLayoutTab> tabs = dynamicLayoutTabService.findByItem(context, itemUuid);
+
+        assertThat(tabs.stream().map(DynamicLayoutTab::getShortName).collect(toList()), contains("default"));
+    }
+
+    @Test
+    public void hasAccessDelegatesToTheTabAccessService() {
+        EPerson user = mock(EPerson.class);
+        Item item = mock(Item.class);
+        DynamicLayoutTab tab = tab("restricted");
+
+        when(context.getCurrentUser()).thenReturn(user);
+        when(dynamicLayoutTabAccessService.hasAccess(context, user, tab, item)).thenReturn(false);
+
+        assertThat(dynamicLayoutTabService.hasAccess(context, tab, item), is(false));
+
+        when(dynamicLayoutTabAccessService.hasAccess(context, user, tab, item)).thenReturn(true);
+
+        assertThat(dynamicLayoutTabService.hasAccess(context, tab, item), is(true));
     }
 
     @Test(expected = NullPointerException.class)
@@ -160,16 +203,7 @@ public class DynamicLayoutTabServiceImplTest {
     }
 
 
-    private DynamicLayoutTab grantedAccessTab(String shortName, DynamicLayoutBox... boxes) throws SQLException {
-        return tab(shortName, true, boxes);
-    }
-
-    private DynamicLayoutTab forbiddenAccessTab(String shortName, DynamicLayoutBox... boxes) throws SQLException {
-        return tab(shortName, false, boxes);
-    }
-
-    private DynamicLayoutTab tab(String shortName, boolean grantedAccess, DynamicLayoutBox...boxes)
-            throws SQLException {
+    private DynamicLayoutTab tab(String shortName, DynamicLayoutBox... boxes) {
         DynamicLayoutTab tab = new DynamicLayoutTab();
         tab.setShortName(shortName);
 
@@ -184,24 +218,7 @@ public class DynamicLayoutTabServiceImplTest {
         return tab;
     }
 
-    private MetadataValue metadataValue() {
-        return mock(MetadataValue.class);
-    }
-
-    private DynamicLayoutBox boxWithContent(Item item, List<MetadataValue> itemMetadata) throws SQLException {
-        return box(item, itemMetadata, true, true);
-    }
-
-    private DynamicLayoutBox boxWithoutContent(Item item, List<MetadataValue> itemMetadata) throws SQLException {
-        return box(item, itemMetadata, false, true);
-    }
-
-    private DynamicLayoutBox restrictedBox(Item item, List<MetadataValue> itemMetadata) throws SQLException {
-        return box(item, itemMetadata, true, false);
-    }
-
-    private DynamicLayoutBox box(Item item, List<MetadataValue> itemMetadata, boolean hasContent, boolean grantedAccess)
-        throws SQLException {
+    private DynamicLayoutBox box() {
         DynamicLayoutBox box = new DynamicLayoutBox();
         box.setId(new Random().nextInt(10000));
         return box;
