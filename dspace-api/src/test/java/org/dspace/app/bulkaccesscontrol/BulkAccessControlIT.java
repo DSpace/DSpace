@@ -793,6 +793,65 @@ public class BulkAccessControlIT extends AbstractIntegrationTestWithDatabase {
     }
 
     @Test
+    public void performBulkAccessWithInvalidBitstreamAccessConditionDoesNotChangeItemsTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("community")
+                                              .build();
+
+        Collection collection = CollectionBuilder.createCollection(context, community)
+                                                 .withName("collection")
+                                                 .build();
+
+        // An item without bitstreams
+        Item item = ItemBuilder.createItem(context, collection).build();
+
+        context.restoreAuthSystemState();
+        // Commit the test data, because the script aborts its context when the input is invalid
+        context.commit();
+
+        // The item node is valid, but the embargo of the bitstream node has no start date
+        String json = "{ \"item\": {\n" +
+            "      \"mode\": \"replace\",\n" +
+            "      \"accessConditions\": [\n" +
+            "          {\n" +
+            "            \"name\": \"administrator\"\n" +
+            "          }\n" +
+            "      ]\n" +
+            "   },\n" +
+            " \"bitstream\": {\n" +
+            "      \"mode\": \"add\",\n" +
+            "      \"accessConditions\": [\n" +
+            "          {\n" +
+            "            \"name\": \"embargo\"\n" +
+            "          }\n" +
+            "      ]\n" +
+            "   }}\n";
+
+        buildJsonFile(json);
+
+        String[] args = new String[] {"bulk-access-control", "-u", item.getID().toString(), "-f", tempFilePath,
+            "-e", admin.getEmail()};
+
+        TestDSpaceRunnableHandler testDSpaceRunnableHandler = new TestDSpaceRunnableHandler();
+        ScriptLauncher.handleScript(args, ScriptLauncher.getConfig(kernelImpl), testDSpaceRunnableHandler, kernelImpl);
+
+        assertThat(testDSpaceRunnableHandler.getErrorMessages(), hasItem(
+            containsString("invalid access condition, The access condition 'embargo' requires a start date.")
+        ));
+
+        // The run must stop on the invalid access condition, before it changes any item
+        item = context.reloadEntity(item);
+        Group anonymousGroup = groupService.findByName(context, Group.ANONYMOUS);
+
+        assertThat(item.getResourcePolicies(), hasSize(1));
+        assertThat(item.getResourcePolicies(), hasItem(
+            matches(Constants.READ, anonymousGroup, ResourcePolicy.TYPE_INHERITED)
+        ));
+    }
+
+    @Test
     public void performBulkAccessWithInvalidLeaseAccessConditionDateTest() throws Exception {
         context.turnOffAuthorisationSystem();
 

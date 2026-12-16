@@ -330,7 +330,7 @@ public class BulkAccessControl extends DSpaceRunnable<BulkAccessControlScriptCon
                 context, accessCondition.getName(), accessCondition.getStartDate(), accessCondition.getEndDate());
         } catch (Exception e) {
             handler.logError("invalid access condition, " + e.getMessage());
-            handler.handleException(e);
+            throw new BulkAccessControlException("invalid access condition, " + e.getMessage(), e);
         }
     }
 
