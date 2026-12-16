@@ -1280,28 +1280,6 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
                 .collect(Collectors.toList());
     }
 
-    private DiscoverResult retrieveCollectionsAdministered(Context context, DiscoverQuery discoverQuery, String query)
-        throws SQLException, SearchServiceException {
-
-        if (!authorizeService.isAdmin(context)) {
-
-            String filterQuery = groupService.allMemberGroupsSet(context, context.getCurrentUser()).stream()
-                .map(group -> "g" + group.getID())
-                .collect(Collectors.joining(" OR ", "admin:(", ")"));
-
-            discoverQuery.addFilterQueries(filterQuery);
-        }
-
-        if (StringUtils.isNotBlank(query)) {
-            StringBuilder buildQuery = new StringBuilder();
-            String escapedQuery = ClientUtils.escapeQueryChars(query);
-            buildQuery.append(escapedQuery).append(" OR ").append(escapedQuery).append("*");
-            discoverQuery.setQuery(buildQuery.toString());
-        }
-
-        return searchService.search(context, discoverQuery);
-    }
-
     private DiscoverResult retrieveCollectionsAdministeredByEntityType(Context context,
                                                                        DiscoverQuery discoverQuery,
                                                                        String query, String entityType)
