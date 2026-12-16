@@ -193,7 +193,6 @@ public class DiscoveryRestRepository extends AbstractDSpaceRestRepository {
             } else {
                 searchResult = searchService.search(context, scopeObject, discoverQuery);
             }
-            searchResult = searchService.search(context, scopeObject, discoverQuery);
 
         } catch (SearchServiceException e) {
             log.error("Error while searching with Discovery", e);
