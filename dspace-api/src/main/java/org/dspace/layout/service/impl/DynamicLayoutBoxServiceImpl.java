@@ -16,6 +16,7 @@ import java.util.Objects;
 
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.EnumUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -32,6 +33,7 @@ import org.dspace.core.Context;
 import org.dspace.discovery.configuration.DiscoveryConfigurationUtilsService;
 import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutBoxConfiguration;
+import org.dspace.layout.DynamicLayoutBoxTypes;
 import org.dspace.layout.DynamicLayoutField;
 import org.dspace.layout.DynamicLayoutFieldBitstream;
 import org.dspace.layout.dao.DynamicLayoutBoxDAO;
@@ -156,16 +158,21 @@ public class DynamicLayoutBoxServiceImpl implements DynamicLayoutBoxService {
             return hasMetadataBoxContent(context, box, item);
         }
 
-        switch (boxType.toUpperCase()) {
-            case "RELATION":
+        DynamicLayoutBoxTypes type = EnumUtils.getEnumIgnoreCase(DynamicLayoutBoxTypes.class, boxType);
+        if (type == null) {
+            return hasMetadataBoxContent(context, box, item);
+        }
+
+        switch (type) {
+            case RELATION:
                 return hasRelationBoxContent(context, box, item);
-            case "COLLECTIONS":
+            case COLLECTIONS:
                 return isOwningCollectionPresent(item);
-            case "IIIFVIEWER":
+            case IIIFVIEWER:
                 return isIiifEnabled(item);
-            case "VERSIONING":
+            case VERSIONING:
                 return hasVersioningBox(context, item);
-            case "METADATA":
+            case METADATA:
             default:
                 return hasMetadataBoxContent(context, box, item);
         }
