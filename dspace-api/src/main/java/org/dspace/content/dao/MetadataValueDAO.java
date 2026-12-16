@@ -41,4 +41,5 @@ public interface MetadataValueDAO extends GenericDAO<MetadataValue> {
 
     int countRows(Context context) throws SQLException;
 
+    List<MetadataValue> findDistinctValuesByField(Context context, MetadataField metadataField) throws SQLException;
 }
