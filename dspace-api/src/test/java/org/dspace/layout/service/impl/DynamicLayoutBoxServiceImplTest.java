@@ -11,7 +11,9 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.dspace.authorize.AuthorizeException;
+import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.Bitstream;
 import org.dspace.content.Item;
 import org.dspace.content.MetadataField;
@@ -30,10 +34,13 @@ import org.dspace.content.service.BitstreamService;
 import org.dspace.content.service.ItemService;
 import org.dspace.core.Context;
 import org.dspace.discovery.configuration.DiscoveryConfigurationUtilsService;
+import org.dspace.eperson.EPerson;
 import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutBoxTypes;
 import org.dspace.layout.DynamicLayoutFieldBitstream;
 import org.dspace.layout.DynamicLayoutFieldMetadata;
+import org.dspace.layout.dao.DynamicLayoutBoxDAO;
+import org.dspace.layout.service.DynamicLayoutBoxAccessService;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -41,7 +48,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
 /**
- * Unit tests for DynamicLayoutBoxServiceImpl, so far only findByItem method is tested.
+ * Unit tests for DynamicLayoutBoxServiceImpl: hasContent, hasAccess and the admin checks on create, update and delete.
  *
  * @author Corrado Lombardi (corrado.lombardi at 4science.it)
  */
@@ -63,6 +70,15 @@ public class DynamicLayoutBoxServiceImplTest {
 
     @Mock
     private BitstreamService bitstreamService;
+
+    @Mock
+    private AuthorizeService authorizeService;
+
+    @Mock
+    private DynamicLayoutBoxAccessService dynamicLayoutBoxAccessService;
+
+    @Mock
+    private DynamicLayoutBoxDAO dao;
 
     @Test
     public void testHasContentWithMetadataBox() {
@@ -274,6 +290,57 @@ public class DynamicLayoutBoxServiceImplTest {
 
         assertThat(dynamicLayoutBoxService.hasContent(context, singleBitstreamBox, item), is(true));
 
+    }
+
+    @Test
+    public void hasAccessDelegatesToTheBoxAccessService() {
+        EPerson user = mock(EPerson.class);
+        Item item = item();
+        DynamicLayoutBox box = dynamicLayoutMetadataBox("Main Box");
+
+        when(context.getCurrentUser()).thenReturn(user);
+        when(dynamicLayoutBoxAccessService.hasAccess(context, user, box, item)).thenReturn(false);
+        assertFalse(dynamicLayoutBoxService.hasAccess(context, box, item));
+
+        when(dynamicLayoutBoxAccessService.hasAccess(context, user, box, item)).thenReturn(true);
+        assertTrue(dynamicLayoutBoxService.hasAccess(context, box, item));
+    }
+
+    @Test(expected = AuthorizeException.class)
+    public void createIsForbiddenToNonAdministrators() throws Exception {
+        when(authorizeService.isAdmin(context)).thenReturn(false);
+
+        dynamicLayoutBoxService.create(context, new DynamicLayoutBox());
+    }
+
+    @Test(expected = AuthorizeException.class)
+    public void updateIsForbiddenToNonAdministrators() throws Exception {
+        when(authorizeService.isAdmin(context)).thenReturn(false);
+
+        dynamicLayoutBoxService.update(context, new DynamicLayoutBox());
+    }
+
+    @Test
+    public void deleteIsForbiddenToNonAdministrators() throws Exception {
+        DynamicLayoutBox box = new DynamicLayoutBox();
+        when(authorizeService.isAdmin(context)).thenReturn(false);
+
+        try {
+            dynamicLayoutBoxService.delete(context, box);
+            fail("A non administrator must not delete a box");
+        } catch (AuthorizeException e) {
+            verify(dao, never()).delete(context, box);
+        }
+    }
+
+    @Test
+    public void administratorsCanDeleteBoxes() throws Exception {
+        DynamicLayoutBox box = new DynamicLayoutBox();
+        when(authorizeService.isAdmin(context)).thenReturn(true);
+
+        dynamicLayoutBoxService.delete(context, box);
+
+        verify(dao).delete(context, box);
     }
 
     private DynamicLayoutBox dynamicLayoutMetadataBox(String shortname, MetadataField... metadataFields) {
