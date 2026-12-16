@@ -20,10 +20,19 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 import org.dspace.eperson.Group;
 
+/**
+ * Join entity between a {@link DynamicLayoutTab} and a {@link Group}, stored in
+ * {@code dynamic_layout_tab2securitygroup}. The groups linked to a tab are its group security fields. The optional
+ * alternative tab is the tab this link is declared as an alternative to (the ALTERNATIVE_TO column of the layout
+ * tool spreadsheet).
+ */
 @Entity
 @Table(name = "dynamic_layout_tab2securitygroup")
 public class DynamicLayoutTab2SecurityGroup implements Serializable {
 
+    /**
+     * Composite primary key of {@link DynamicLayoutTab2SecurityGroup}: the tab and the group.
+     */
     @Embeddable
     public static class DynamicLayoutTab2SecurityGroupId implements Serializable {
         @ManyToOne(fetch = FetchType.LAZY)

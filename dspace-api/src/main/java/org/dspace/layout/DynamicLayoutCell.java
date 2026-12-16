@@ -25,6 +25,11 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import org.dspace.core.ReloadableEntity;
 
+/**
+ * A cell of a {@link DynamicLayoutRow}. It holds an ordered list of
+ * {@link DynamicLayoutBox}es and an optional style (e.g. CSS classes) applied
+ * to the cell.
+ */
 @Entity
 @Table(name = "dynamic_layout_cell")
 public class DynamicLayoutCell implements ReloadableEntity<Integer> {

@@ -34,10 +34,11 @@ public interface DynamicLayoutMetadataGroupService extends DSpaceCRUDService<Dyn
      */
     public DynamicMetadataGroup create(Context context, DynamicMetadataGroup nestedField) throws SQLException;
     /**
-     * Create and store in the database a new DynamicMetadataGroup {@Link DynamicMetadataGroup} instance
+     * Create and store in the database a new DynamicMetadataGroup {@link DynamicMetadataGroup} instance
      * with required field
      * @param context The relevant DSpace Context
      * @param mf MetadataField {@link MetadataField}
+     * @param cf the {@link DynamicLayoutField} this nested field belongs to
      * @param priority this attribute is used for define the position of the nested field on its field
      * @return the stored DynamicMetadataGroup instance
      * @throws SQLException An exception that provides information on a database errors.
@@ -51,7 +52,7 @@ public interface DynamicLayoutMetadataGroupService extends DSpaceCRUDService<Dyn
      * @return the total nested fields number of field
      * @throws SQLException An exception that provides information on a database errors.
      */
-    public Long countNestedFieldInCrisField(Context context, Integer field_id) throws SQLException;
+    public Long countNestedFieldByFieldId(Context context, Integer field_id) throws SQLException;
     /**
      * Returns the nested field that are available for specific field
      * @param context The relevant DSpace Context

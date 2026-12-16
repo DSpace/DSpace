@@ -211,13 +211,17 @@ public class CollectionRestRepository extends DSpaceObjectRestRepository<Collect
     }
 
     /**
-     * Returns the collections of the given entity type that are shown as sections in the top bar of the
-     * user interface. For non-administrators only the collections administered by the current user are returned.
+     * Returns a page of the collections of the given entity type that the current user administers
+     * (all collections of that entity type for a site administrator). The result can be narrowed down
+     * with an optional query.
+     * <p>
+     * Used by the UI to build the top bar sections.
      *
      * @param query an optional query used to filter the collections
-     * @param entityTypeLabel the entity type label
+     * @param entityTypeLabel the label of the entity type the collections must have
      * @param pageable the pagination information
-     * @return a page of matching collections
+     * @return a page of the collections of the given entity type administered by the current user
+     * @throws ResourceNotFoundException if no entity type exists with the given label
      * @throws SearchServiceException if the search fails
      * @throws SQLException if a database error occurs
      */

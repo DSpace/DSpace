@@ -80,9 +80,12 @@ public class FunctionalUtils {
     /**
      * Wraps a mapping function that may throw a checked exception into a standard function.
      *
+     * If the mapper throws, the exception is wrapped in a {@link RuntimeException} and rethrown;
+     * no value is returned in that case.
+     *
      * @param throwingConsumer the mapper that may throw a checked exception
-     * @param defaultValue the value returned when the mapper throws
-     * @return a function that returns the default value on failure
+     * @param defaultValue only used as the initial value of the result; it is never returned on failure
+     * @return a function that returns the mapper's result, or rethrows any exception as a runtime exception
      */
     public static <T, R> Function<T, R> throwingMapperWrapper(
             ThrowingMapper<T, R, Exception> throwingConsumer,

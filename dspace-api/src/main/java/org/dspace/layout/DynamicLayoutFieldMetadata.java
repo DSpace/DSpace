@@ -11,6 +11,9 @@ import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 
 /**
+ * Layout field that renders the values of the metadata field it is bound to
+ * (see {@link DynamicLayoutField#getMetadataField()}).
+ *
  * @author Danilo Di Nuzzo (danilo.dinuzzo at 4science.it)
  *
  */

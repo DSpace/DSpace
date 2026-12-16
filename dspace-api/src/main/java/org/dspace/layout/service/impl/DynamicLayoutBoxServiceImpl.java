@@ -28,9 +28,7 @@ import org.dspace.content.MetadataField;
 import org.dspace.content.MetadataFieldName;
 import org.dspace.content.service.BitstreamService;
 import org.dspace.content.service.ItemService;
-import org.dspace.core.Constants;
 import org.dspace.core.Context;
-import org.dspace.core.exception.SQLRuntimeException;
 import org.dspace.discovery.configuration.DiscoveryConfigurationUtilsService;
 import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutBoxConfiguration;
@@ -242,14 +240,6 @@ public class DynamicLayoutBoxServiceImpl implements DynamicLayoutBoxService {
 
     private boolean isOwningCollectionPresent(Item item) {
         return Objects.nonNull(item.getOwningCollection());
-    }
-
-    private boolean currentUserIsNotAllowedToReadItem(Context context, Item item) {
-        try {
-            return !authorizeService.authorizeActionBoolean(context, item, Constants.READ);
-        } catch (SQLException e) {
-            throw new SQLRuntimeException(e);
-        }
     }
 
     /**

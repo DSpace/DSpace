@@ -36,6 +36,11 @@ import org.dspace.core.ReloadableEntity;
 import org.dspace.eperson.Group;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
+/**
+ * A box of the dynamic layout, placed in a cell of a {@link DynamicLayoutTab} row.
+ * Its type (see {@link DynamicLayoutBoxTypes}) determines what the box displays,
+ * e.g. a set of metadata fields or related entities.
+ */
 @Entity
 @Table(name = "dynamic_layout_box")
 @Cacheable

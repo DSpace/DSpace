@@ -602,6 +602,21 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
         return null;
     }
 
+    /**
+     * Find the bitstream to show as thumbnail for the given bitstream. Candidates are looked up in this order, and
+     * the first one passing {@link #isValidThumbnail} is returned:
+     * <ol>
+     *   <li>a bitstream in the item's THUMBNAIL bundle named after the given bitstream plus an extension
+     *       (e.g. {@code file.pdf.jpg});</li>
+     *   <li>the same lookup in the item's PREVIEW bundle, used when there is no usable THUMBNAIL;</li>
+     *   <li>the given bitstream itself, if it is a valid thumbnail (e.g. a small image).</li>
+     * </ol>
+     *
+     * @param context   the DSpace context
+     * @param bitstream the bitstream to find a thumbnail for
+     * @return the thumbnail bitstream, or null if none is found
+     * @throws SQLException if a database error occurs
+     */
     @Override
     public Bitstream getThumbnail(Context context, Bitstream bitstream) throws SQLException {
         Pattern pattern = getBitstreamNamePattern(bitstream);
@@ -642,12 +657,34 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
         return Pattern.compile("^" + bitstream.getName() + ".([^.]+)$");
     }
 
+    /**
+     * Check whether a bitstream can be shown as a thumbnail. It must have an image/* MIME type and its size must
+     * not exceed {@code dynamic.layout.thumbnail.maxsize} (in bytes, default 250000). The size is an upper limit,
+     * small files are always accepted.
+     *
+     * @param context   the DSpace context
+     * @param thumbnail the candidate bitstream, may be null
+     * @return true if the bitstream is usable as a thumbnail
+     * @throws SQLException if a database error occurs
+     */
     @Override
     public boolean isValidThumbnail(Context context, Bitstream thumbnail) throws SQLException {
-        return thumbnail != null &&
-            configurationService.getIntProperty("dynamic.layout.thumbnail.maxsize", 250000) >=
-                thumbnail.getSizeBytes() &&
-            Strings.CI.contains(thumbnail.getFormat(context).getMIMEType(), "image/");
+        if (thumbnail == null) {
+            return false;
+        }
+        int maxSize = configurationService.getIntProperty("dynamic.layout.thumbnail.maxsize", 250000);
+        if (thumbnail.getSizeBytes() > maxSize) {
+            log.debug("Bitstream {} is not a valid thumbnail: size {} exceeds dynamic.layout.thumbnail.maxsize ({})",
+                      thumbnail.getID(), thumbnail.getSizeBytes(), maxSize);
+            return false;
+        }
+        String mimeType = thumbnail.getFormat(context).getMIMEType();
+        if (!Strings.CI.contains(mimeType, "image/")) {
+            log.debug("Bitstream {} is not a valid thumbnail: MIME type {} is not an image",
+                      thumbnail.getID(), mimeType);
+            return false;
+        }
+        return true;
     }
 
     @Override

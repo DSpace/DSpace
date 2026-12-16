@@ -20,13 +20,11 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
-import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.core.AbstractHibernateDAO;
 import org.dspace.core.Context;
 import org.dspace.layout.DynamicLayoutBox;
 import org.dspace.layout.DynamicLayoutBox_;
 import org.dspace.layout.dao.DynamicLayoutBoxDAO;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Database Access Object implementation class for the DynamicLayoutBox object
@@ -35,9 +33,6 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  */
 public class DynamicLayoutBoxDAOImpl extends AbstractHibernateDAO<DynamicLayoutBox> implements DynamicLayoutBoxDAO {
-
-    @Autowired(required = true)
-    protected AuthorizeService authorizeService;
 
     @Override
     public List<DynamicLayoutBox> findByEntityType(Context context, String entityType,

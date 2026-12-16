@@ -12,6 +12,9 @@ import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 
 /**
+ * Layout field that renders the bitstreams of an item. The bitstreams are taken from the configured bundle and,
+ * when a metadata field and a metadata value are set, only those having that value in the field are shown.
+ *
  * @author Danilo Di Nuzzo (danilo.dinuzzo at 4science.it)
  *
  */

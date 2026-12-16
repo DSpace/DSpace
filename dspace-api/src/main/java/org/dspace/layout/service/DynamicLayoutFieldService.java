@@ -31,7 +31,7 @@ public interface DynamicLayoutFieldService extends DSpaceCRUDService<DynamicLayo
     public DynamicLayoutField create(Context context, DynamicLayoutField field) throws SQLException;
 
     /**
-     * Returns the total number of field that are available for specific Box
+     * Returns the total number of fields that are available for specific Box
      * @param context The relevant DSpace Context
      * @param boxId id of the box {@link DynamicLayoutBox}
      * @return the total fields number of box
@@ -40,7 +40,7 @@ public interface DynamicLayoutFieldService extends DSpaceCRUDService<DynamicLayo
     public Long countFieldInBox(Context context, Integer boxId) throws SQLException;
 
     /**
-     * Returns the field that are available for specific Box
+     * Returns the fields that are available for specific Box
      * @param context The relevant DSpace Context
      * @param boxId id of the box {@link DynamicLayoutBox}
      * @param limit how many results return
@@ -52,12 +52,12 @@ public interface DynamicLayoutFieldService extends DSpaceCRUDService<DynamicLayo
             Context context, Integer boxId, Integer limit, Integer offset) throws SQLException;
 
     /**
-     * Returns all field of a specific row in a Box
+     * Returns all fields of a specific row in a Box, ordered by priority
      * @param context The relevant DSpace Context
      * @param boxId id of the box {@link DynamicLayoutBox}
-     * @param row
-     * @return
-     * @throws SQLException
+     * @param row the row number inside the box
+     * @return List of DynamicLayoutField {@link DynamicLayoutField} of the row, ordered by priority
+     * @throws SQLException An exception that provides information on a database errors.
      */
     public List<DynamicLayoutField> findFieldByBoxId(
             Context context, Integer boxId, Integer row) throws SQLException;

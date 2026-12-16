@@ -40,6 +40,11 @@ public class DiscoverQuery {
 
     private int start = 0;
     private int maxResults = -1;
+
+    /**
+     * Set for relation queries (see DiscoveryConfigurationUtilsService). Currently not read
+     * by any code in this repository.
+     */
     private IndexableObject scopeObject;
 
     /**

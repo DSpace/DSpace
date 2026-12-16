@@ -75,7 +75,7 @@ public class DynamicLayoutMetadataGroupServiceImpl implements DynamicLayoutMetad
     }
 
     @Override
-    public Long countNestedFieldInCrisField(Context context, Integer field_id) throws SQLException {
+    public Long countNestedFieldByFieldId(Context context, Integer field_id) throws SQLException {
         return dao.countByFieldId(context, field_id);
     }
 

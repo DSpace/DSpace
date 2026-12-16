@@ -39,6 +39,11 @@ import org.dspace.core.ReloadableEntity;
 import org.dspace.eperson.Group;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
+/**
+ * A tab of the dynamic layout of an item page, defined per entity type. A tab is
+ * made of ordered rows, each row holding cells which in turn contain
+ * {@link DynamicLayoutBox}es.
+ */
 @Entity
 @Table(name = "dynamic_layout_tab")
 @Cacheable

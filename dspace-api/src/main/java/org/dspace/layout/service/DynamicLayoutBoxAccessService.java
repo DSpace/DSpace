@@ -20,14 +20,14 @@ import org.dspace.layout.DynamicLayoutBox;
 public interface DynamicLayoutBoxAccessService {
 
     /**
-     * Establishes wether or not, user is enabled to have access to layout data
-     * contained in a layout box for a given Item.
+     * Check whether the user may access the layout data contained in a layout
+     * box for a given Item.
      *
      * @param context current Context
      * @param user    user to be checked
      * @param box     layout box
-     * @param item    item to whom metadata contained in the box belong to
-     * @return true if access has to be granded, false otherwise
+     * @param item    item the box data belongs to
+     * @return true if access must be granted, false otherwise
      */
     boolean hasAccess(Context context, EPerson user, DynamicLayoutBox box, Item item);
 }

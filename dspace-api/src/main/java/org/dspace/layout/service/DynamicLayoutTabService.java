@@ -49,6 +49,8 @@ public interface DynamicLayoutTabService extends DSpaceCRUDService<DynamicLayout
      * @param priority Priority of new Tab
      * @return stored DynamicLayoutTab instance {@link DynamicLayoutTab}
      * @throws SQLException An exception that provides information on a database errors.
+     * @throws AuthorizeException Exception indicating the current user of the context does not have permission
+     *                            to perform a particular action.
      */
     public DynamicLayoutTab create(Context context, EntityType eType, Integer priority)
             throws SQLException, AuthorizeException;
@@ -119,7 +121,7 @@ public interface DynamicLayoutTabService extends DSpaceCRUDService<DynamicLayout
      * returned by findByEntityType when called with a null custom filter
      * @param context The relevant DSpace Context
      * @param entityType entity type label
-     * @return List of DynamicLayoutTab {@link DynamicLayoutTab}
+     * @return number of tabs (Long) with the given entity type and no custom filter
      * @throws SQLException An exception that provides information on a database errors.
      */
     public Long countByEntityType(Context context, String entityType) throws SQLException;
@@ -155,7 +157,11 @@ public interface DynamicLayoutTabService extends DSpaceCRUDService<DynamicLayout
     public List<DynamicLayoutTab> findByItem(Context context, String itemUuid) throws SQLException;
 
     /**
-     * Returns whether access.
+     * Check whether the current user of the context is allowed to see the given tab for the given item.
+     * @param context The relevant DSpace Context, its current user is the one checked
+     * @param tab the tab {@link DynamicLayoutTab} to check access to
+     * @param item the item {@link Item} the tab is displayed for
+     * @return true if the current user has access to the tab, false otherwise
      */
     public boolean hasAccess(Context context, DynamicLayoutTab tab, Item item);
 }

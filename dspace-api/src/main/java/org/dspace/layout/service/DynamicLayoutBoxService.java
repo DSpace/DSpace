@@ -27,25 +27,27 @@ import org.dspace.service.DSpaceCRUDService;
 public interface DynamicLayoutBoxService extends DSpaceCRUDService<DynamicLayoutBox> {
 
     /**
-     * This method stores in the database a DynamicLayoutBox {@Link DynamicLayoutBox} instance
+     * This method stores in the database a {@link DynamicLayoutBox} instance
      * @param context The relevant DSpace Context
      * @param box DynamicLayoutBox instance to store in the database {@link DynamicLayoutBox}
      * @return the stored DynamicLayoutBox instance
      * @throws SQLException An exception that provides information on a database errors.
+     * @throws AuthorizeException if the current user is not allowed to create a box
      */
     public DynamicLayoutBox create(Context context, DynamicLayoutBox box) throws SQLException, AuthorizeException;
 
     /**
-     * Create and store in the database a new DynamicLayoutBox {@Link DynamicLayoutBox} instance
+     * Create and store in the database a new {@link DynamicLayoutBox} instance
      * with required field
      * @param context The relevant DSpace Context
-     * @param eType EntiType of new Box {@link EntityType}
+     * @param eType EntityType of new Box {@link EntityType}
      * @param boxType the type of Box
      * @param collapsed this attribute define if the box is collapsed or not
      * @param minor this attribute is used to flag box that should be ignored in the determination
      *              of the tab visualization
      * @return the stored DynamicLayoutBox instance
      * @throws SQLException An exception that provides information on a database errors.
+     * @throws AuthorizeException if the current user is not allowed to create a box
      */
     public DynamicLayoutBox create(Context context, EntityType eType, String boxType, boolean collapsed, boolean minor)
         throws SQLException, AuthorizeException;
@@ -92,14 +94,14 @@ public interface DynamicLayoutBoxService extends DSpaceCRUDService<DynamicLayout
      * @return the configuration details
      */
     public DynamicLayoutBoxConfiguration getConfiguration(DynamicLayoutBox box);
+
     /**
-     * Retrieve the configuration details of a specific box. By default the
-     * configuration object is just a wrapper of box object as all the details are
-     * currently stored inside the box object itself
+     * Returns the boxes defined for the given entity type and box type.
      *
-     * @param context the dspace context
-     * @param entity    entity type
-     * @return type type of the box
+     * @param context the DSpace context
+     * @param entity  the entity type label
+     * @param type    the box type
+     * @return the list of matching DynamicLayoutBox, empty if none is found
      */
     public List<DynamicLayoutBox> findByEntityAndType(Context context, String entity, String type);
 }

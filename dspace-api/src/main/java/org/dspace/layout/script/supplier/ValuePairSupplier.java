@@ -15,6 +15,15 @@ import org.dspace.content.authority.service.ChoiceAuthorityService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
+ * Supplies the allowed sub-types for the {@code valuepair} render type: the names
+ * of all the choice authorities known to the {@link ChoiceAuthorityService}.
+ * The list is computed on every call, so it always reflects the current configuration.
+ * <p>
+ * It is wired as the {@code subTypes} of the {@code valuepairRenderValidator} bean in
+ * {@code dynamic-layout-tool-render-validation.xml}, and is used by
+ * {@link org.dspace.layout.script.service.impl.DynamicLayoutToolRenderValidatorImpl}
+ * to check the sub-type of a {@code valuepair} field in the dynamic layout tool.
+ *
  * @author Mohamed Eskander (mohamed.eskander at 4science.it)
  */
 public class ValuePairSupplier implements Supplier<List<String>> {

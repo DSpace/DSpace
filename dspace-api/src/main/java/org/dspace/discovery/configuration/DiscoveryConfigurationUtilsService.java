@@ -22,6 +22,11 @@ import org.dspace.discovery.indexobject.IndexableItem;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
+ * Helper service for the relation boxes of the dynamic layout. It counts the items related to a
+ * given item through a named relation, using the discovery configuration called
+ * {@code RELATION.<entityType>.<relationName>}, where the entity type is taken from the
+ * {@code dspace.entity.type} metadata of the item.
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  */
 public class DiscoveryConfigurationUtilsService {

@@ -7,6 +7,9 @@
  */
 package org.dspace.layout;
 
+/**
+ * The kinds of content a {@link DynamicLayoutBox} can display.
+ */
 public enum DynamicLayoutBoxTypes {
     IIIFVIEWER,
     METADATA,
