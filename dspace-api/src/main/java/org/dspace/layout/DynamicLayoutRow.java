@@ -72,13 +72,6 @@ public class DynamicLayoutRow implements ReloadableEntity<Integer> {
     }
 
     /**
-     * Returns the id.
-     */
-    public Integer getId() {
-        return id;
-    }
-
-    /**
      * Sets the id.
      */
     public void setId(Integer id) {
