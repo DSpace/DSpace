@@ -6669,6 +6669,50 @@ public class WorkspaceItemRestRepositoryIT extends AbstractControllerIntegration
     }
 
     @Test
+    public void patchBitstreamReplaceAccessConditionOpenAccessWithEmbargo() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community community = CommunityBuilder.createCommunity(context).withName("Com").build();
+        Collection collection = CollectionBuilder.createCollection(context, community).withName("Col").build();
+        InputStream pdf = getClass().getResourceAsStream("simple-article.pdf");
+        WorkspaceItem wItem = WorkspaceItemBuilder.createWorkspaceItem(context, collection)
+            .withFulltext("upload.pdf", "/local/path/simple-article.pdf", pdf)
+            .build();
+        context.restoreAuthSystemState();
+
+        String authToken = getAuthToken(eperson.getEmail(), password);
+
+        List<Operation> addOps = new ArrayList<>();
+        addOps.add(new AddOperation("/sections/upload/files/0/accessConditions/-", Map.of("name", "openaccess")));
+
+        getClient(authToken)
+            .perform(patch("/api/submission/workspaceitems/" + wItem.getID())
+                .content(getPatchContent(addOps))
+                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sections.upload.files[0].accessConditions", hasSize(1)));
+
+        // replace the open access condition with an embargo
+        String startDate = DateTimeFormatter.ISO_LOCAL_DATE.format(LocalDate.now().plusMonths(6));
+        List<Operation> replaceOps = new ArrayList<>();
+        replaceOps.add(new ReplaceOperation("/sections/upload/files/0/accessConditions/0",
+            Map.of("name", "embargo", "startDate", startDate)));
+
+        getClient(authToken)
+            .perform(patch("/api/submission/workspaceitems/" + wItem.getID())
+                .content(getPatchContent(replaceOps))
+                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isOk());
+
+        // the open access policy must be gone: only the embargo is left
+        getClient(authToken)
+            .perform(get("/api/submission/workspaceitems/" + wItem.getID()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sections.upload.files[0].accessConditions", hasSize(1)))
+            .andExpect(jsonPath("$.sections.upload.files[0].accessConditions[0].name", is("embargo")))
+            .andExpect(jsonPath("$.sections.upload.files[0].accessConditions[0].startDate", is(startDate)));
+    }
+
+    @Test
     public void patchBitstreamWithAccessConditionLeaseAndValidEndDate() throws Exception {
         context.turnOffAuthorisationSystem();
         Community community = CommunityBuilder.createCommunity(context).withName("Com").build();

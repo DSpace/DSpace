@@ -8,8 +8,6 @@
 package org.dspace.app.rest.submit.factory.impl;
 
 import java.time.LocalDate;
-import java.util.Collection;
-import java.util.Iterator;
 import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +15,7 @@ import org.dspace.app.rest.model.ResourcePolicyRest;
 import org.dspace.app.rest.model.patch.LateObjectEvaluator;
 import org.dspace.authorize.ResourcePolicy;
 import org.dspace.authorize.service.AuthorizeService;
+import org.dspace.authorize.service.ResourcePolicyService;
 import org.dspace.content.Bitstream;
 import org.dspace.content.Bundle;
 import org.dspace.content.InProgressSubmission;
@@ -45,6 +44,8 @@ public class BitstreamResourcePolicyReplacePatchOperation extends ReplacePatchOp
     @Autowired
     AuthorizeService authorizeService;
     @Autowired
+    ResourcePolicyService resourcePolicyService;
+    @Autowired
     UploadConfigurationService uploadConfigurationService;
 
     @Override
@@ -53,12 +54,12 @@ public class BitstreamResourcePolicyReplacePatchOperation extends ReplacePatchOp
         // "path": "/sections/upload/files/0/accessConditions/0"
         // "abspath": "/files/0/accessConditions/0"
         String[] split = getAbsolutePath(path).split("/");
+        String[] splitPath = path.split("/");
         Item item = source.getItem();
 
         List<Bundle> bundle = itemService.getBundles(item, Constants.CONTENT_BUNDLE_NAME);
 
-        Collection<UploadConfiguration> uploadConfigsCollection = uploadConfigurationService.getMap().values();
-        Iterator<UploadConfiguration> uploadConfigs = uploadConfigsCollection.iterator();
+        UploadConfiguration uploadConfig = uploadConfigurationService.getMap().get(splitPath[2]);
         for (Bundle bb : bundle) {
             int idx = 0;
             for (Bitstream b : bb.getBitstreams()) {
@@ -73,23 +74,22 @@ public class BitstreamResourcePolicyReplacePatchOperation extends ReplacePatchOp
                         int toReplace = Integer.parseInt(rpIdx);
                         if (index == toReplace) {
                             b.getResourcePolicies().remove(policy);
+                            resourcePolicyService.delete(context, policy);
                             break;
                         }
                         index++;
                     }
 
                     if (split.length == 4) {
-                        while (uploadConfigs.hasNext()) {
-                            ResourcePolicyRest newAccessCondition = evaluateSingleObject((LateObjectEvaluator) value);
+                        ResourcePolicyRest newAccessCondition = evaluateSingleObject((LateObjectEvaluator) value);
 
-                            String name = newAccessCondition.getName();
-                            String description = newAccessCondition.getDescription();
-                            LocalDate startDate = newAccessCondition.getStartDate();
-                            LocalDate endDate = newAccessCondition.getEndDate();
-                            // TODO manage duplicate policy
-                            BitstreamResourcePolicyUtils.findApplyResourcePolicy(context, uploadConfigs.next(), b, name,
-                                    description, startDate, endDate);
-                        }
+                        String name = newAccessCondition.getName();
+                        String description = newAccessCondition.getDescription();
+                        LocalDate startDate = newAccessCondition.getStartDate();
+                        LocalDate endDate = newAccessCondition.getEndDate();
+                        // TODO manage duplicate policy
+                        BitstreamResourcePolicyUtils.findApplyResourcePolicy(context, uploadConfig, b, name,
+                                description, startDate, endDate);
                     } else {
                         // "path":
                         // "/sections/upload/files/0/accessConditions/0/startDate"
