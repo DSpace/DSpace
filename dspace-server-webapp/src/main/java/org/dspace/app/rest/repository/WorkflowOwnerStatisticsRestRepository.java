@@ -33,6 +33,7 @@ import org.dspace.util.UUIDUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
@@ -70,7 +71,8 @@ public class WorkflowOwnerStatisticsRestRepository extends DSpaceRestRepository<
      * @param endDate      the end date of the range (format yyyy-MM-dd), may be null
      * @param collectionId the id of the collection to filter by, may be null or blank for all collections
      * @return a page of workflow owner statistics
-     * @throws IllegalArgumentException if a collection id is provided but no matching collection is found
+     * @throws IllegalArgumentException if the provided collection id is not a valid UUID
+     * @throws ResourceNotFoundException if a collection id is provided but no matching collection is found
      */
     @SearchRestMethod(name = "byDateRange")
     @PreAuthorize("hasAuthority('ADMIN')")
@@ -83,7 +85,7 @@ public class WorkflowOwnerStatisticsRestRepository extends DSpaceRestRepository<
 
         Collection collection = findCollection(collectionId);
         if (isNotBlank(collectionId) && collection == null) {
-            throw new IllegalArgumentException("No collection found by id equals to " + collectionId);
+            throw new ResourceNotFoundException("No collection found by id equals to " + collectionId);
         }
 
         List<WorkflowOwnerStatistics> statistics = workflowOwnerStatisticsService.findOwnersByDateRange(context,
@@ -99,8 +101,12 @@ public class WorkflowOwnerStatisticsRestRepository extends DSpaceRestRepository<
     }
 
     private Collection findCollection(String collectionId) {
+        UUID collectionUuid = UUIDUtils.fromString(collectionId);
+        if (isNotBlank(collectionId) && collectionUuid == null) {
+            throw new IllegalArgumentException("No collection found by id equals to " + collectionId);
+        }
         try {
-            return collectionService.find(obtainContext(), UUIDUtils.fromString(collectionId));
+            return collectionService.find(obtainContext(), collectionUuid);
         } catch (SQLException e) {
             throw new SQLRuntimeException(e);
         }

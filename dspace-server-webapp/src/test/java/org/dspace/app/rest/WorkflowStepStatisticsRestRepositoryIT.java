@@ -767,6 +767,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
     }
 
     @Test
+    public void testSearchByDateRangeWithNotFoundCollectionScope() throws Exception {
+
+        String adminToken = getAuthToken(admin.getEmail(), password);
+        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+            .param("collection", UUID.randomUUID().toString()))
+            .andExpect(status().isNotFound());
+
+    }
+
+    @Test
     public void testSearchByDateRangeWithInvalidCollectionScope() throws Exception {
 
         String adminToken = getAuthToken(admin.getEmail(), password);

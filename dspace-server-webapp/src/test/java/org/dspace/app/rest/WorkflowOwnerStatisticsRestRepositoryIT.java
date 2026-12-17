@@ -404,7 +404,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
         String adminToken = getAuthToken(admin.getEmail(), password);
         getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
             .param("collection", UUID.randomUUID().toString()))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
     }
 
