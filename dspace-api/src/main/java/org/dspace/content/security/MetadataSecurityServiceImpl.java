@@ -10,9 +10,11 @@ package org.dspace.content.security;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
@@ -23,7 +25,6 @@ import org.apache.logging.log4j.Logger;
 import org.dspace.app.util.DCInputSet;
 import org.dspace.app.util.DCInputsReader;
 import org.dspace.app.util.DCInputsReaderException;
-import org.dspace.app.util.service.MetadataExposureService;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.DSpaceObject;
 import org.dspace.content.Item;
@@ -70,8 +71,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * <ul>
  *   <li><strong>Public Fields Configuration:</strong> {@code metadata.publicField} property
  *       defines which fields are always publicly visible. Supports wildcards (e.g., "dc.title.*")</li>
- *   <li><strong>Hidden Fields:</strong> Uses {@link MetadataExposureService} to check if fields
- *       are marked as hidden in the system configuration</li>
+ *   <li><strong>Hidden Fields:</strong> Evaluates {@code metadata.hide.*} configuration properties
+ *       to check if fields are marked as hidden in the system configuration</li>
  *   <li><strong>Submission Definitions:</strong> When in submission context, uses DCInput
  *       definitions to determine field visibility</li>
  *   <li><strong>Security Levels Map:</strong> The {@code securityLevelsMap} maps numeric security
@@ -104,7 +105,6 @@ import org.springframework.beans.factory.annotation.Autowired;
  * </ul>
  * 
  * @see MetadataSecurityService
- * @see MetadataExposureService
  * @see AuthorizeService
  * @see DCInputsReader
  * @see MetadataSecurityEvaluation
@@ -114,6 +114,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class MetadataSecurityServiceImpl implements MetadataSecurityService {
 
     private static final Logger log = LogManager.getLogger(MetadataSecurityServiceImpl.class);
+
+    private static final String HIDDEN_METADATA_CONFIG_PREFIX = "metadata.hide.";
 
     @Resource(name = "securityLevelsMap")
     private final Map<String, MetadataSecurityEvaluation> securityLevelsMap = new HashMap<>();
@@ -125,15 +127,15 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
     private AuthorizeService authorizeService;
 
     @Autowired
-    private MetadataExposureService metadataExposureService;
-
-    @Autowired
     private RequestService requestService;
 
     @Autowired
     private ConfigurationService configurationService;
 
     private DCInputsReader dcInputsReader;
+
+    private volatile Map<String, Set<String>> hiddenElementSets;
+    private volatile Map<String, Map<String, Set<String>>> hiddenElementMaps;
 
     @PostConstruct
     private void setup() throws DCInputsReaderException {
@@ -240,7 +242,7 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
             if (isPublicMetadataField(metadataField)) {
                 return true;
             }
-            return !metadataExposureService.isHidden(null, metadataField.getMetadataSchema().getName(),
+            return !isHidden(null, metadataField.getMetadataSchema().getName(),
                 metadataField.getElement(), metadataField.getQualifier());
         } catch (SQLException | RuntimeException e) {
             log.debug("Unable to evaluate public visibility of field {}", metadataField.toString('.'), e);
@@ -546,10 +548,82 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
     private boolean isNotHidden(Context context, MetadataField metadataField) {
         try {
             return metadataField != null &&
-                !metadataExposureService.isHidden(context, metadataField.getMetadataSchema().getName(),
-                                                  metadataField.getElement(), metadataField.getQualifier());
+                !isHidden(context, metadataField.getMetadataSchema().getName(),
+                          metadataField.getElement(), metadataField.getQualifier());
         } catch (SQLException e) {
             throw new SQLRuntimeException(e);
+        }
+    }
+
+    private boolean isHidden(Context context, String schema, String element, String qualifier) throws SQLException {
+        boolean hidden = false;
+
+        if (!isHiddenInitialized()) {
+            initHiddenMetadata();
+        }
+
+        if (qualifier == null) {
+            Set<String> elts = hiddenElementSets.get(schema);
+            hidden = elts != null && elts.contains(element);
+        } else {
+            Map<String, Set<String>> elts = hiddenElementMaps.get(schema);
+            if (elts == null) {
+                return false;
+            }
+            Set<String> quals = elts.get(element);
+            hidden = quals != null && quals.contains(qualifier);
+        }
+
+        if (hidden && context != null) {
+            // the administrator's override
+            hidden = !authorizeService.isAdmin(context);
+        }
+
+        return hidden;
+    }
+
+    private boolean isHiddenInitialized() {
+        return hiddenElementSets != null;
+    }
+
+    private synchronized void initHiddenMetadata() {
+        if (!isHiddenInitialized()) {
+            Map<String, Set<String>> elementSets = new HashMap<>();
+            Map<String, Map<String, Set<String>>> elementMaps = new HashMap<>();
+
+            List<String> propertyKeys = configurationService.getPropertyKeys();
+            for (String key : propertyKeys) {
+                if (key.startsWith(HIDDEN_METADATA_CONFIG_PREFIX)) {
+                    if (configurationService.getBooleanProperty(key, true)) {
+                        String mdField = key.substring(HIDDEN_METADATA_CONFIG_PREFIX.length());
+                        String[] segment = mdField.split("\\.", 3);
+
+                        // got schema.element.qualifier
+                        if (segment.length == 3) {
+                            Map<String, Set<String>> eltMap = elementMaps.get(segment[0]);
+                            if (eltMap == null) {
+                                eltMap = new HashMap<>();
+                                elementMaps.put(segment[0], eltMap);
+                            }
+                            if (!eltMap.containsKey(segment[1])) {
+                                eltMap.put(segment[1], new HashSet<>());
+                            }
+                            eltMap.get(segment[1]).add(segment[2]);
+                        } else if (segment.length == 2) { // got schema.element
+                            if (!elementSets.containsKey(segment[0])) {
+                                elementSets.put(segment[0], new HashSet<>());
+                            }
+                            elementSets.get(segment[0]).add(segment[1]);
+                        } else { // oops..
+                            log.warn("Bad format in hidden metadata directive, field=\"" + mdField + "\", " +
+                                "config property=" + key);
+                        }
+                    }
+                }
+            }
+
+            hiddenElementMaps = elementMaps;
+            hiddenElementSets = elementSets;
         }
     }
 
