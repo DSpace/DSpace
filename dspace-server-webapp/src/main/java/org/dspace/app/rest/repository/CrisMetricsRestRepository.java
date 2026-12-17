@@ -46,6 +46,7 @@ public class CrisMetricsRestRepository extends DSpaceRestRepository<CrisMetricsR
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ADMIN')")
     public Page<CrisMetricsRest> findAll(Context context, Pageable pageable) {
         throw new RepositoryMethodNotImplementedException(CrisMetricsRest.NAME, "findAll");
     }

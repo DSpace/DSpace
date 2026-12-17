@@ -94,6 +94,7 @@ public class WorkflowOwnerStatisticsRestRepository extends DSpaceRestRepository<
     }
 
     @Override
+    @PreAuthorize("hasAuthority('ADMIN')")
     public Page<WorkflowOwnerStatisticsRest> findAll(Context context, Pageable pageable) {
         throw new RepositoryMethodNotImplementedException("No implementation found; Method not allowed!", "findAll");
     }

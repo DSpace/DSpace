@@ -93,6 +93,7 @@ public class StatisticsCategoryRestRepository extends DSpaceRestRepository<Usage
     }
 
     @Override
+    @PreAuthorize("permitAll()")
     public Page<UsageReportCategoryRest> findAll(Context context, Pageable pageable) {
         throw new RepositoryMethodNotImplementedException("No implementation found; Method not allowed!", "findAll");
     }
