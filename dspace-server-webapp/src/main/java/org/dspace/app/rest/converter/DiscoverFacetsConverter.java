@@ -124,7 +124,6 @@ public class DiscoverFacetsConverter {
             }
         }
     }
-
     /**
      * Flags on the facet entry whether the "missing" count should be exposed and, when so, copies the number of
      * documents missing a value for the facet field into the entry.

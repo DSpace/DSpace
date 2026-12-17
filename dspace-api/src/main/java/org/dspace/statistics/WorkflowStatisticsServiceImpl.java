@@ -183,7 +183,6 @@ public class WorkflowStatisticsServiceImpl implements WorkflowStatisticsService 
             .collect(Collectors.joining(" AND "));
     }
 
-
     private String composeQueryFilter() {
         String baseFilter = getWorkflowTypeFilter() + " AND previousActionRequiresUI: true";
         return getActionFilter()

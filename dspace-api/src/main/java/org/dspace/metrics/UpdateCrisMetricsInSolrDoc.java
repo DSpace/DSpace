@@ -20,7 +20,7 @@ import org.dspace.utils.DSpace;
 
 /**
  * Implementation of {@link DSpaceRunnable} to update metrics field in Solr document
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  */
 public class UpdateCrisMetricsInSolrDoc extends

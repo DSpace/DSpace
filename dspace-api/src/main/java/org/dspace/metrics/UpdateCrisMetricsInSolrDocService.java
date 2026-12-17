@@ -59,7 +59,7 @@ public class UpdateCrisMetricsInSolrDocService {
     public void performUpdate(Context context, DSpaceRunnableHandler handler, boolean optimize, UUID resourceUuid) {
         try {
             List<CrisMetrics> metrics = resourceUuid == null
-                    ? crisMetricsService.findAllLast(context,-1,-1)
+                    ? crisMetricsService.findAllLast(context, -1, -1)
                     : crisMetricsService.findLastMetricsByResourceId(context, resourceUuid, -1, -1);
             handler.logInfo("Metric update start");
             for (CrisMetrics metric : metrics) {

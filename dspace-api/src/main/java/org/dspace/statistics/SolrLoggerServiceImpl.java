@@ -1096,7 +1096,6 @@ public class SolrLoggerServiceImpl implements SolrLoggerService, InitializingBea
         return found;
     }
 
-
     protected ObjectCount[] mapTimeFacet(
         Context context,
         String dateType,
@@ -1351,7 +1350,6 @@ public class SolrLoggerServiceImpl implements SolrLoggerService, InitializingBea
                 }
             }
             bundleQuery.append(")");
-
 
             solrQuery.addFilterQuery(bundleQuery.toString());
         }

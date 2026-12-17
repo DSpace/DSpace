@@ -29,6 +29,9 @@ import org.springframework.stereotype.Component;
 @Component
 @AuthorizationFeatureDocumentation(name = CanViewLoginStatisticsFeature.NAME,
     description = "Used to define if login statistics can be viewed")
+/**
+ * Checks whether the user can view login statistics.
+ */
 public class CanViewLoginStatisticsFeature implements AuthorizationFeature {
 
     public static final String NAME = "canViewLoginStatistics";

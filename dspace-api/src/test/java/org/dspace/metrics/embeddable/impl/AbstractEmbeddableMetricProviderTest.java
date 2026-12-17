@@ -135,5 +135,4 @@ public class AbstractEmbeddableMetricProviderTest {
                 itemUUID.toString() + AbstractEmbeddableMetricProvider.DYNAMIC_ID_SEPARATOR + provider.getMetricType());
     }
 
-
 }

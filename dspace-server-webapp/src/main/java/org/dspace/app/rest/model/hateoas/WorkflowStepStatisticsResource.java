@@ -21,6 +21,9 @@ import org.dspace.app.rest.utils.Utils;
 @RelNameDSpaceResource(WorkflowStepStatisticsRest.NAME)
 public class WorkflowStepStatisticsResource extends DSpaceResource<WorkflowStepStatisticsRest> {
 
+    /**
+     * Wrap the given {@link WorkflowStepStatisticsRest} as a HAL resource.
+     */
     public WorkflowStepStatisticsResource(WorkflowStepStatisticsRest item, Utils utils) {
         super(item, utils);
     }

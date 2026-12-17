@@ -26,35 +26,77 @@ import org.dspace.core.Context;
  */
 public interface CrisMetricsService {
 
+    /**
+     * Find all metrics.
+     */
     public List<CrisMetrics> findAll(Context context) throws SQLException;
 
+    /**
+     * Find all metrics, paginated.
+     */
     public List<CrisMetrics> findAll(Context context, Integer limit, Integer offset) throws SQLException;
 
+    /**
+     * Find all metrics of the given object.
+     */
     public List<CrisMetrics> findAllByDSO(Context context, DSpaceObject dSpaceObject) throws SQLException;
 
+    /**
+     * Find the latest metrics, paginated.
+     */
     public List<CrisMetrics> findAllLast(Context context, Integer limit, Integer offset) throws SQLException;
 
+    /**
+     * Count the latest metrics.
+     */
     public int countAllLast(Context context) throws SQLException;
 
+    /**
+     * Count all metrics.
+     */
     public int count(Context context) throws SQLException;
 
+    /**
+     * Create a new metric for the given object.
+     */
     public CrisMetrics create(Context context, DSpaceObject dSpaceObject) throws SQLException, AuthorizeException;
 
+    /**
+     * Delete the given metric.
+     */
     public void delete(Context context, CrisMetrics crisMetrics) throws SQLException, AuthorizeException;
 
+    /**
+     * Delete all metrics of the given object.
+     */
     public void deleteByResourceID(Context context, DSpaceObject dSpaceObject) throws SQLException, AuthorizeException;
 
+    /**
+     * Find the latest metric of the given type for a resource.
+     */
     public CrisMetrics findLastMetricByResourceIdAndMetricsTypes(Context context, String metricType, UUID resourceUuid)
             throws SQLException;
 
+    /**
+     * Find the latest metrics of a resource.
+     */
     public List<CrisMetrics> findLastMetricsByResourceId(Context context, UUID resourceUuid,
             Integer limit, Integer offset) throws SQLException;
 
+    /**
+     * Find the unique latest metric of a resource by resource type and metric type.
+     */
     public CrisMetrics uniqueLastMetricByResourceIdAndResourceTypeIdAndMetricsType(Context context, String metricType,
                              UUID resourceUuid, boolean last) throws SQLException;
 
+    /**
+     * Update the given metric.
+     */
     public void update(Context context, CrisMetrics crisMetrics) throws SQLException, AuthorizeException;
 
+    /**
+     * Find a metric by its id.
+     */
     public CrisMetrics find(Context context, int id) throws SQLException;
 
     /**

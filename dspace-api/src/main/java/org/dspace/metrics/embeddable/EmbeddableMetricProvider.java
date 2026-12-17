@@ -16,6 +16,9 @@ import org.dspace.content.Item;
 import org.dspace.core.Context;
 import org.dspace.metrics.embeddable.model.EmbeddableCrisMetrics;
 
+/**
+ * Provides embeddable metrics (e.g. third party badges) for an item.
+ */
 public interface EmbeddableMetricProvider {
 
     /**

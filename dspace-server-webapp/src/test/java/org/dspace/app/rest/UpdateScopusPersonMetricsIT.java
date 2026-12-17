@@ -261,7 +261,6 @@ public class UpdateScopusPersonMetricsIT extends AbstractControllerIntegrationTe
             scopusPersonRestConnector.setUrl("www.testurl.org/");
             scopusPersonRestConnector.setViewMode("ENHANCED");
 
-
             CloseableHttpResponse response = mockResponse(jsonExample, 200, "OK");
 
             when(httpClient.execute(ArgumentMatchers.any())).thenReturn(response);

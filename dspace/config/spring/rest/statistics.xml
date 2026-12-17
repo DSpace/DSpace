@@ -16,25 +16,25 @@
         <property name="viewMode" value="table"/>
         <property name="maxResults" value="10"/>
     </bean>
-    
+
     <bean id="topSiteCitiesGenerator" class="org.dspace.app.rest.statistics.TopCitiesGenerator">
         <property name="viewMode" value="table" />
         <property name="maxResults" value="10" />
         <property name="dsoType" value="2" />
     </bean>
-    
+
     <bean id="topSiteContinentsGenerator" class="org.dspace.app.rest.statistics.TopContinentsGenerator">
         <property name="viewMode" value="table" />
         <property name="maxResults" value="10" />
         <property name="dsoType" value="2" />
     </bean>
-    
+
     <bean id="topSiteDownloadCitiesGenerator" class="org.dspace.app.rest.statistics.TopCitiesGenerator">
         <property name="viewMode" value="table" />
         <property name="maxResults" value="10" />
         <property name="dsoType" value="0" />
     </bean>
-    
+
     <bean id="topSiteDownloadContinentsGenerator" class="org.dspace.app.rest.statistics.TopContinentsGenerator">
         <property name="viewMode" value="table" />
         <property name="maxResults" value="10" />
@@ -390,21 +390,21 @@
         <property name="maxResults" value="10"/>
         <property name="relation" value="RELATION.OrgUnit.projects" />
     </bean>
-    
+
     <bean id="totalSiteVisitPerPeriod" class="org.dspace.app.rest.statistics.TotalVisitPerPeriodGenerator">
         <property name="viewMode" value="chart.line"/>
         <property name="periodType" value="month"/>
         <property name="increment" value="1"/>
         <property name="dsoType" value="2" />
     </bean>
-    
+
     <bean id="totalSiteDownloadPerPeriod" class="org.dspace.app.rest.statistics.TotalVisitPerPeriodGenerator">
         <property name="viewMode" value="chart.line"/>
         <property name="periodType" value="month"/>
         <property name="increment" value="1"/>
         <property name="dsoType" value="0" />
     </bean>
-    
+
     <bean id="topSiteCategoriesGenerator" class="org.dspace.app.rest.statistics.TopCategoriesGenerator" >
         <property name="viewMode" value="chart.pie"/>
         <property name="maxResults" value="10"/>

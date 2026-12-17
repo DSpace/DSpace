@@ -22,7 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Implementation of service to manage Metric component of layout
- * 
+ *
  * @author Alessandro Martelli (alessandro.martelli at 4science.it)
  *
  */

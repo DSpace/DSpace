@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * The DynamicLayoutMetricsConfiguration details
- * 
+ *
  * @author Alessandro Martelli (alessandro.martelli at 4science.it)
  *
  */

@@ -15,8 +15,9 @@ package org.dspace.metrics;
  *
  */
 
+/**
+ * Script configuration for {@link StoreViewDownloadsCrisMetricsCli}.
+ */
 public class StoreViewDownloadsCrisMetricsCliScriptConfiguration<T extends StoreViewDownloadsCrisMetricsCli>
         extends StoreViewDownloadsCrisMetricsScriptConfiguration<T> {
 }
-
-

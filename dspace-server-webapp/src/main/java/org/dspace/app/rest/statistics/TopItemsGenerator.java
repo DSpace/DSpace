@@ -193,5 +193,4 @@ public class TopItemsGenerator extends AbstractUsageReportGenerator {
         return UsageReportUtils.TOP_ITEMS_REPORT_ID;
     }
 
-
 }

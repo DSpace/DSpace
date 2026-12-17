@@ -40,7 +40,6 @@ public class ScopusRestConnector {
 
     private CloseableHttpClient httpClient;
 
-
     /**
      * Query the Scopus service for the given identifier.
      *
@@ -59,7 +58,7 @@ public class ScopusRestConnector {
     /**
      * Fetches items using a url that is used for
      * linked entities
-     * 
+     *
      * @param nextItemUrl
      * @return fetched response
      */

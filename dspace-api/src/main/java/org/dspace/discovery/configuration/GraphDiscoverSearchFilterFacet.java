@@ -9,7 +9,7 @@ package org.dspace.discovery.configuration;
 
 /**
  * Special sidebar facet configuration used for Graph facets
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4Science.it)
  */
 public class GraphDiscoverSearchFilterFacet extends DiscoverySearchFilterFacet {

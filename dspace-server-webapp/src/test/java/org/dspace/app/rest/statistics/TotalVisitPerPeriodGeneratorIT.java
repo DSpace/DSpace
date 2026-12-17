@@ -215,7 +215,6 @@ public class TotalVisitPerPeriodGeneratorIT extends AbstractIntegrationTestWithD
         usageReportRest = generator.createUsageReport(context, site, "2023-03-14", "2023-03-15");
         assertThat(usageReportRest.getPoints(), contains(dateWithViews("March 2023", 0)));
 
-
     }
 
     @Test
@@ -376,7 +375,6 @@ public class TotalVisitPerPeriodGeneratorIT extends AbstractIntegrationTestWithD
             dateWithViews("14-03-2023", 0),
             dateWithViews("15-03-2023", 0)));
 
-
     }
 
     private TotalVisitPerPeriodGenerator createGenerator(String periodType, int increment, int dsoType) {
@@ -424,6 +422,5 @@ public class TotalVisitPerPeriodGeneratorIT extends AbstractIntegrationTestWithD
         solrClient.add(document);
         solrClient.commit();
     }
-
 
 }

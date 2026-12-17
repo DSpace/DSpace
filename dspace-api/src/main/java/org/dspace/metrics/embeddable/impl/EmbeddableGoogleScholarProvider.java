@@ -16,6 +16,9 @@ import org.dspace.content.Item;
 import org.dspace.content.MetadataValue;
 import org.dspace.core.Context;
 
+/**
+ * Embeddable provider for the Google Scholar citations link.
+ */
 public class EmbeddableGoogleScholarProvider extends AbstractEmbeddableMetricProvider {
 
     protected final String PERSON_URL = "https://scholar.google.com/citations?view_op=search_authors&mauthors={{searchText}}";

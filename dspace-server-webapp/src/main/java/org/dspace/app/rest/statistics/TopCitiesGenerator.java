@@ -55,7 +55,6 @@ public class TopCitiesGenerator extends AbstractTopSolrStatsFieldGenerator {
         return usageReportRest;
     }
 
-
     @Override
     public String getReportType() {
         return UsageReportUtils.TOP_CITIES_REPORT_ID;

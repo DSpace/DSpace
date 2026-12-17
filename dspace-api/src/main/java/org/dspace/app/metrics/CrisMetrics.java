@@ -22,7 +22,7 @@ import org.dspace.core.ReloadableEntity;
 import org.hibernate.Length;
 
 /**
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  */
 @Entity

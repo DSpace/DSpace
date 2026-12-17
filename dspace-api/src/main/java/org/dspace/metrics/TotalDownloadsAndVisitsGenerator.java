@@ -21,6 +21,9 @@ import org.dspace.statistics.SolrLoggerServiceImpl;
 import org.dspace.statistics.factory.StatisticsServiceFactory;
 import org.dspace.statistics.service.SolrLoggerService;
 
+/**
+ * Computes the total downloads and visits of an item from the statistics core.
+ */
 public class TotalDownloadsAndVisitsGenerator {
     protected final SolrLoggerService solrLoggerService = StatisticsServiceFactory.getInstance().getSolrLoggerService();
 

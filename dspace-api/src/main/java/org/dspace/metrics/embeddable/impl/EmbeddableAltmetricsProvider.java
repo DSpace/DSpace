@@ -15,6 +15,9 @@ import org.dspace.content.Item;
 import org.dspace.content.MetadataFieldName;
 import org.dspace.core.Context;
 
+/**
+ * Embeddable provider for the Altmetric badge.
+ */
 public class EmbeddableAltmetricsProvider extends AbstractEmbeddableMetricProvider {
 
     private String doiField;

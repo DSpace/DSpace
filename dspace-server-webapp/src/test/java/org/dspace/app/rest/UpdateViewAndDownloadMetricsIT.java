@@ -77,7 +77,6 @@ public class UpdateViewAndDownloadMetricsIT extends AbstractControllerIntegratio
         configurationService.setProperty("solr-statistics.autoCommit", false);
     }
 
-
     //test with views and downloads
     @Test
     public void storeCrisMetricsForItemWithViewAndDownloads() throws Exception {
@@ -348,7 +347,6 @@ public class UpdateViewAndDownloadMetricsIT extends AbstractControllerIntegratio
         assertFalse(old_metric_downloads_week.getLast());
     }
 
-
     //test with previous week and month views and downloads for community and items
     @Test
     public void storeCrisMetricsForCommunityAndItemsWithViewWithPreviousWeekAndMonthValues()
@@ -426,7 +424,6 @@ public class UpdateViewAndDownloadMetricsIT extends AbstractControllerIntegratio
                         .contentType(contentType))
                 .andExpect(status().isCreated());
 
-
         String[] args = new String[] {"store-metrics"};
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
         int status = handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
@@ -444,7 +441,6 @@ public class UpdateViewAndDownloadMetricsIT extends AbstractControllerIntegratio
                                                                     crisMetrics_previous_week_views_comm.getID());
         CrisMetrics old_metric_downloads_week = crisMetriscService.find(context,
                                                                         crisMetrics_previous_week_downloads.getID());
-
 
         //control download values
         assertEquals("download", metric_download.getMetricType());
@@ -617,13 +613,11 @@ public class UpdateViewAndDownloadMetricsIT extends AbstractControllerIntegratio
         assertTrue(metric_view_item.getDeltaPeriod1() == 0.0);
         assertTrue(metric_view_item.getLast());
 
-
         assertEquals("view", metrics_views_cols.getMetricType());
         assertEquals(2, metrics_views_cols.getMetricCount(), 0);
         assertTrue(metrics_views_cols.getDeltaPeriod1() == 1.0);
         assertTrue(metrics_views_cols.getDeltaPeriod2() == -1.0);
         assertTrue(metrics_views_cols.getLast());
-
 
         // all last values of previous must be false
         assertFalse(old_metric_views_month.getLast());
@@ -705,7 +699,6 @@ public class UpdateViewAndDownloadMetricsIT extends AbstractControllerIntegratio
                         .contentType(contentType))
                 .andExpect(status().isCreated());
 
-
         String[] args = new String[] {"store-metrics"};
         TestDSpaceRunnableHandler handler = new TestDSpaceRunnableHandler();
         int status = handleScript(args, ScriptLauncher.getConfig(kernelImpl), handler, kernelImpl, admin);
@@ -723,7 +716,6 @@ public class UpdateViewAndDownloadMetricsIT extends AbstractControllerIntegratio
                                                                        crisMetrics_previous_week_views_col.getID());
         CrisMetrics old_metric_view_month_col = crisMetriscService.find(context,
                                                                         crisMetrics_previous_month_views_col.getID());
-
 
         assertEquals("view", metrics_views_comm.getMetricType());
         assertTrue(metrics_views_comm.getLast());

@@ -18,8 +18,14 @@ import org.dspace.services.factory.DSpaceServicesFactory;
  */
 public abstract class CrisMetricsServiceFactory {
 
+    /**
+     * Get the {@link CrisMetricsService}.
+     */
     public abstract CrisMetricsService getCrisMetricsService();
 
+    /**
+     * Get the factory instance from the service manager.
+     */
     public static CrisMetricsServiceFactory getInstance() {
         return DSpaceServicesFactory.getInstance().getServiceManager().getServiceByName(
                            "crisMetricsServiceFactory", CrisMetricsServiceFactory.class);

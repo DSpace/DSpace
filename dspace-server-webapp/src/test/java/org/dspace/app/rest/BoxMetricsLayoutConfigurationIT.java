@@ -36,7 +36,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-
 /**
  * Testing class for the {@link  org.dspace.metricsSecurity.BoxMetricsLayoutConfigurationService} filter
  * @author alba aliu (alb.aliu at atis.al)

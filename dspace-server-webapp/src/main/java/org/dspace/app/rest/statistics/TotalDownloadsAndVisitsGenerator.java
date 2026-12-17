@@ -29,6 +29,9 @@ import org.dspace.statistics.factory.StatisticsServiceFactory;
 import org.dspace.statistics.service.SolrLoggerService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Usage report generator for the total downloads and visits.
+ */
 public class TotalDownloadsAndVisitsGenerator extends AbstractUsageReportGenerator {
     @Autowired
     private DiscoveryConfigurationService discoveryConfigurationService;
@@ -118,7 +121,6 @@ public class TotalDownloadsAndVisitsGenerator extends AbstractUsageReportGenerat
         usageReportRest.addPoint(totalVisitPointBitstream);
         return usageReportRest;
     }
-
 
     @Override
     public String getReportType() {

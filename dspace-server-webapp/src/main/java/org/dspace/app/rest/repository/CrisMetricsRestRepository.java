@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * This is the repository responsible to manage CrisMetrics Rest object
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  */
 @Component(CrisMetricsRest.CATEGORY + "." + CrisMetricsRest.NAME_PLURAL)

@@ -26,6 +26,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Base class for {@link EmbeddableMetricProvider} implementations.
+ */
 public abstract class AbstractEmbeddableMetricProvider implements EmbeddableMetricProvider {
 
     public static final String DYNAMIC_ID_SEPARATOR = ":";

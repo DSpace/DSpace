@@ -31,7 +31,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Link repository for "CrisMetrics" of an individual item.
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  */
 @Component(ItemRest.CATEGORY + "." + ItemRest.PLURAL_NAME + "." + ItemRest.METRICS)

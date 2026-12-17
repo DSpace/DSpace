@@ -21,6 +21,9 @@ import org.dspace.app.rest.utils.Utils;
 @RelNameDSpaceResource(LoginStatisticsRest.NAME)
 public class LoginStatisticsResource extends DSpaceResource<LoginStatisticsRest> {
 
+    /**
+     * Wrap the given {@link LoginStatisticsRest} as a HAL resource.
+     */
     public LoginStatisticsResource(LoginStatisticsRest item, Utils utils) {
         super(item, utils);
     }

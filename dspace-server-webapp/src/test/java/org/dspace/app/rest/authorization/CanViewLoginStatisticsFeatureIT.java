@@ -41,7 +41,6 @@ public class CanViewLoginStatisticsFeatureIT extends AbstractControllerIntegrati
     @Autowired
     private Utils utils;
 
-
     private SiteRest siteRest;
 
     @Before
@@ -49,7 +48,6 @@ public class CanViewLoginStatisticsFeatureIT extends AbstractControllerIntegrati
         context.turnOffAuthorisationSystem();
 
         Site site = siteService.findSite(context);
-
 
         context.restoreAuthSystemState();
 

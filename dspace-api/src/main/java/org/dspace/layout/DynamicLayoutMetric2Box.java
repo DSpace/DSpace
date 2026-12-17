@@ -23,7 +23,7 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 /**
  * This class map the join table for relation beetwen the objects
  * DynamicLayoutBox and DynamicLayoutMetric
- * 
+ *
  * @author Alessandro Martelli (alessandro.martelli at 4science.it)
  *
  */

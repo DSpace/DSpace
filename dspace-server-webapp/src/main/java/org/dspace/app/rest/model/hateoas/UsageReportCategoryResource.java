@@ -18,6 +18,9 @@ import org.dspace.app.rest.utils.Utils;
  */
 @RelNameDSpaceResource(UsageReportCategoryRest.NAME)
 public class UsageReportCategoryResource extends DSpaceResource<UsageReportCategoryRest> {
+    /**
+     * Wrap the given {@link UsageReportCategoryRest} as a HAL resource.
+     */
     public UsageReportCategoryResource(UsageReportCategoryRest content, Utils utils) {
         super(content, utils);
     }

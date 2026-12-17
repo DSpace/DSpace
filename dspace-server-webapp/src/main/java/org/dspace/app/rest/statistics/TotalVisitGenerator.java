@@ -88,7 +88,6 @@ public class TotalVisitGenerator extends AbstractUsageReportGenerator {
         return Optional.ofNullable(this.getRelation()).map(ignored -> "Views").orElseGet(dso::getName);
     }
 
-
     @Override
     public String getReportType() {
         return UsageReportUtils.TOTAL_VISITS_REPORT_ID;

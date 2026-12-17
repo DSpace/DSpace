@@ -29,7 +29,7 @@ public interface WorkflowStatisticsService {
      * Find the workflow step statistics related to the step with the given name. If
      * no step exists with the provided name or does not have statistics, an empty
      * Optional is returned.
-     * 
+     *
      * @param  context  the DSpace Context
      * @param  stepName the step name
      * @return          the found statistics
@@ -40,7 +40,7 @@ public interface WorkflowStatisticsService {
      * Find the workflow step statistics related to the owner with the given id. If
      * no owner (eperson or group) exists with the provided id or does not have
      * statistics, an empty Optional is returned.
-     * 
+     *
      * @param  context  the DSpace Context
      * @return          the found statistics
      */

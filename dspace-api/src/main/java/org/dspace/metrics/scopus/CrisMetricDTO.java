@@ -14,7 +14,7 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.Transient;
 
 /**
- * 
+ *
  * @author mykhaylo boychuk (mykhaylo.boychuk at 4science.it)
  */
 public class CrisMetricDTO {

@@ -32,6 +32,9 @@ import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
+/**
+ * REST repository exposing the usage report categories.
+ */
 @Component(StatisticsSupportRest.CATEGORY + "." + UsageReportCategoryRest.PLURAL_NAME)
 public class StatisticsCategoryRestRepository extends DSpaceRestRepository<UsageReportCategoryRest, String> {
 

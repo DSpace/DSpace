@@ -361,6 +361,9 @@ public class DiscoverResult {
         }
     }
 
+    /**
+     * Result of a pivot facet, with its nested pivot values.
+     */
     public static class FacetPivotResult {
 
         private long count;

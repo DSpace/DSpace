@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * This is the converter from Entity CrisMetrics to the REST data model
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  */
 @Component

@@ -29,7 +29,6 @@ import org.dspace.core.Email;
 import org.dspace.core.I18nUtil;
 import org.dspace.eperson.EPerson;
 
-
 /**
  * Standalone generator which handles the logic of sending the emails
  * in case of 'statistics' subscriptionType. It builds an Excel report of the

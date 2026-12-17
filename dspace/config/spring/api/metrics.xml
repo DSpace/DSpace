@@ -52,7 +52,7 @@
     </bean>
 
 
-    <!-- 
+    <!--
         CrisItem Metrics Beans and Embeddable Providers
      -->
     <bean id="org.dspace.metrics.CrisItemMetricsServiceImpl"
@@ -151,10 +151,10 @@
     </bean>
     <bean class="org.dspace.metrics.embeddable.impl.DefaultDownloadEmbeddableProvider">
     </bean>
-    <!-- 
+    <!--
         VALIDATORS
      -->
-    <!-- 
+    <!--
         Sub Conditions
      -->
     <bean id="item-is-person" class="org.dspace.content.logic.condition.MetadataValueMatchCondition">
@@ -200,7 +200,7 @@
         </property>
     </bean>
 
-    <!-- 
+    <!--
         Altmetrics
      -->
     <bean id="publication-has-altmetrics" class="org.dspace.content.logic.DefaultFilter">
@@ -249,7 +249,7 @@
         </property>
     </bean>
 
-    <!-- 
+    <!--
         Google scholar: we assume that dc.title metadata is always present
      -->
     <bean id="item-has-googlescholar" class="org.dspace.content.logic.DefaultFilter">

@@ -79,7 +79,6 @@ public class CrisMetricsBuilder extends AbstractBuilder<CrisMetrics, CrisMetrics
         }
     }
 
-
     public void delete(CrisMetrics crisMetrics) throws Exception {
         try (Context c = new Context()) {
             c.turnOffAuthorisationSystem();

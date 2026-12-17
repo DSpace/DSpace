@@ -34,7 +34,7 @@ import org.xml.sax.SAXException;
 /**
  * This class is the implementation of the ExternalDataProvider interface that
  * will deal with the SCOPUS External Data lookup
- * 
+ *
  * @author mykhaylo boychuk (mykhaylo.boychuk at 4science.it)
  * @author Corrado Lombardi (corrado.lombardi at 4science.it)
  */
@@ -57,7 +57,7 @@ public class ScopusProvider {
      *  once fetched and parsed the response explores for linked urls
      *  to fetch and adds all of them to the list.
      * </p>
-     * 
+     *
      * @param id Appender to the URL defined in the props
      * @return List of CrisMetrics fetched
      */

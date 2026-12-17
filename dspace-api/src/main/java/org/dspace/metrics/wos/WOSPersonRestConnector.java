@@ -44,7 +44,6 @@ public class WOSPersonRestConnector {
     private String wosUrl;
     private CloseableHttpClient httpClient;
 
-
     /**
      * Query Web of Science for all records of the given author and sum their
      * citation counts into a single metric, paging through the results.

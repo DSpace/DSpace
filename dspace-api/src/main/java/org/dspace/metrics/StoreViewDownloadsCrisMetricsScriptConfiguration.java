@@ -18,6 +18,9 @@ import org.slf4j.LoggerFactory;
  * @author alba aliu
  */
 
+/**
+ * Script configuration for {@link StoreViewDownloadsCrisMetrics}.
+ */
 public class StoreViewDownloadsCrisMetricsScriptConfiguration<T extends StoreViewDownloadsCrisMetrics>
         extends ScriptConfiguration<T> {
 

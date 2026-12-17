@@ -21,7 +21,7 @@ import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  * @author Vincenzo Mecca (vins01-4science - vincenzo.mecca at 4science.com)
  */
@@ -41,7 +41,7 @@ public abstract class MetricsExternalServices {
 
     /**
      * Updates and fetches metrics of a target {@code item}
-     * 
+     *
      * @param context
      * @param item
      * @param param
@@ -53,7 +53,7 @@ public abstract class MetricsExternalServices {
      * Updates and fetches all items by delegating call to
      * {@link org.dspace.metrics.MetricsExternalServices.updateMetric(Context, Item,
      * String)}
-     * 
+     *
      * @param context
      * @param itemList
      * @param param
@@ -67,7 +67,7 @@ public abstract class MetricsExternalServices {
      * Updates and fetches all items by delegating call to
      * {@link org.dspace.metrics.MetricsExternalServices.updateMetric(Context, Item,
      * String)}
-     * 
+     *
      * @param context
      * @param itemIterator iterator of items
      * @param param
@@ -110,7 +110,7 @@ public abstract class MetricsExternalServices {
 
     /**
      * Checks if the service can fetch multiple items at once
-     * 
+     *
      * @return true if can fetch multiple items at once
      */
     public boolean canMultiFetch() {

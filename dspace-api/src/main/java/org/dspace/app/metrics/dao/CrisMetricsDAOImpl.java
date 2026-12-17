@@ -64,6 +64,9 @@ public class CrisMetricsDAOImpl extends AbstractHibernateDAO<CrisMetrics> implem
         return list(context, criteriaQuery, false, CrisMetrics.class, -1, -1);
     }
 
+    /**
+     * Find the latest metrics, ordered and paginated.
+     */
     public List<CrisMetrics> findAllLast(Context context, Integer limit, Integer offset) throws SQLException {
         CriteriaBuilder criteriaBuilder = getCriteriaBuilder(context);
         CriteriaQuery criteriaQuery = getCriteriaQuery(criteriaBuilder, CrisMetrics.class);
@@ -72,6 +75,9 @@ public class CrisMetricsDAOImpl extends AbstractHibernateDAO<CrisMetrics> implem
         return list(context, criteriaQuery, false, CrisMetrics.class, limit, offset);
     }
 
+    /**
+     * Count the latest metrics.
+     */
     public int countAllLast(Context context) throws SQLException {
         Query query = createQuery(context,
                 "SELECT count(*)"

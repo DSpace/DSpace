@@ -91,7 +91,8 @@ public class DiscoverySearchFilterFacet extends DiscoverySearchFilter {
     }
 
     /**
-     * This method sets the boolean for {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#exposeMissing}
+     * This method sets the boolean for
+     * {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#exposeMissing}
      * @param exposeMissing A boolean value that will be set to return in the above mentioned link
      */
     public void setExposeMissing(boolean exposeMissing) {
@@ -127,7 +128,8 @@ public class DiscoverySearchFilterFacet extends DiscoverySearchFilter {
     }
 
     /**
-     * This method sets the boolean for {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#exposeTotalElements}
+     * This method sets the boolean for
+     * {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#exposeTotalElements}
      * @param exposeTotalElements A boolean value that will be set to return in the above mentioned link
      */
     public void setExposeTotalElements(boolean exposeTotalElements) {
@@ -145,7 +147,8 @@ public class DiscoverySearchFilterFacet extends DiscoverySearchFilter {
     }
 
     /**
-     * This method sets the boolean for {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#fillDateGaps}
+     * This method sets the boolean for
+     * {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#fillDateGaps}
      * @param fillDateGaps A boolean value that will be set to return in the above mentioned link
      */
     public void setFillDateGaps(boolean fillDateGaps) {
@@ -163,7 +166,8 @@ public class DiscoverySearchFilterFacet extends DiscoverySearchFilter {
     }
 
     /**
-     * This method sets the boolean for {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#inverseDirection}
+     * This method sets the boolean for
+     * {@link org.dspace.discovery.configuration.DiscoverySearchFilterFacet#inverseDirection}
      * @param inverseDirection A boolean value that will be set to return in the above mentioned link
      */
     public void setInverseDirection(boolean inverseDirection) {

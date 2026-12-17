@@ -15,6 +15,9 @@ package org.dspace.metrics;
  *
  */
 
+/**
+ * CLI variant of {@link StoreViewDownloadsCrisMetrics}.
+ */
 public class StoreViewDownloadsCrisMetricsCli extends StoreViewDownloadsCrisMetrics  {
 
 }

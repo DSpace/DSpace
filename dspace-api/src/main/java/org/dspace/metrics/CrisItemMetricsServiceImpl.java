@@ -34,6 +34,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Default {@link CrisItemMetricsService}, combining stored and embeddable metrics of an item.
+ */
 public class CrisItemMetricsServiceImpl implements CrisItemMetricsService {
 
     protected static final Logger log = LoggerFactory.getLogger(CrisItemMetricsServiceImpl.class);

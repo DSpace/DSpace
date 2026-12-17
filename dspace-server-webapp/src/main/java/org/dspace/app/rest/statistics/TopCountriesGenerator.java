@@ -59,7 +59,6 @@ public class TopCountriesGenerator extends AbstractTopSolrStatsFieldGenerator {
         return usageReportRest;
     }
 
-
     @Override
     public String getReportType() {
         return UsageReportUtils.TOP_COUNTRIES_REPORT_ID;

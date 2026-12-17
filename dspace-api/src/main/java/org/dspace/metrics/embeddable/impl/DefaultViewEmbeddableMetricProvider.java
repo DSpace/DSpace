@@ -16,6 +16,9 @@ import org.dspace.app.metrics.CrisMetrics;
 import org.dspace.content.Item;
 import org.dspace.core.Context;
 
+/**
+ * Embeddable provider exposing the item views count.
+ */
 public class DefaultViewEmbeddableMetricProvider extends AbstractEmbeddableMetricProvider {
 
     private final String TEMPLATE =

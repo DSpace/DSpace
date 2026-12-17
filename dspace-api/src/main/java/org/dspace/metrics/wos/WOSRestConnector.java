@@ -36,7 +36,6 @@ public class WOSRestConnector {
     private String wosUrl;
     private CloseableHttpClient httpClient;
 
-
     /**
      * Query the Web of Science service for the given identifier.
      *

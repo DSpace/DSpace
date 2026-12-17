@@ -459,7 +459,6 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         context.restoreAuthSystemState();
 
-
         String adminToken = getAuthToken(admin.getEmail(), password);
 
         getClient(adminToken).perform(get("/api/statistics/workflowowners/" + firstUser.getID()))

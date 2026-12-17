@@ -1958,7 +1958,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                 .build();
         context.restoreAuthSystemState();
 
-
         ViewEventRest viewEventRest = new ViewEventRest();
         viewEventRest.setTargetType("item");
         viewEventRest.setTargetId(item.getID());
@@ -2113,7 +2112,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                                 .contentType(contentType))
                    .andExpect(status().isCreated());
     }
-
 
     @Test
     public void usageReportsSearch_Community_DownloadReports() throws Exception {
@@ -2568,7 +2566,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
                 expectedPoint1.setType("item");
                 points.add(expectedPoint1);
 
-
                 UsageReportPointCategoryRest publicationCategory = new UsageReportPointCategoryRest();
                 publicationCategory.addValue("views", 0);
                 publicationCategory.setId("publication");
@@ -2823,7 +2820,6 @@ public class StatisticsRestRepositoryIT extends AbstractControllerIntegrationTes
         ViewEventRest viewEventRestSecondPublicationBitstream = new ViewEventRest();
         viewEventRestSecondPublicationBitstream.setTargetType("bitstream");
         viewEventRestSecondPublicationBitstream.setTargetId(bitstreampublication_second.getID());
-
 
         //create expected report points for visits
         UsageReportPointDsoTotalVisitsRest totalVisitRelation = new UsageReportPointDsoTotalVisitsRest();

@@ -13,7 +13,7 @@ import org.dspace.layout.dao.DynamicLayoutMetric2BoxDAO;
 
 /**
  * Database Access Object implementation class for the DynamicLayoutMetric2Box object
- * 
+ *
  * @author Alessandro Martelli (alessandro.martelli at 4science.it)
  *
  */

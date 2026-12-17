@@ -33,6 +33,9 @@ public class BoxMetricsLayoutConfigurationService {
     protected ItemService itemService;
     protected AuthorizeService authorizeService;
 
+    /**
+     * Create the service with its required collaborators.
+     */
     public BoxMetricsLayoutConfigurationService(DynamicLayoutBoxAccessService dynamicLayoutBoxAccessService,
                                                 DynamicLayoutBoxService dynamicLayoutBoxService,
                                                 ItemService itemService, AuthorizeService authorizeService) {

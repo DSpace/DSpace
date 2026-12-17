@@ -13,7 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 
+ *
  * @author Mykhaylo Boychuk (mykhaylo.boychuk at 4science.it)
  */
 public class UpdateCrisMetricsInSolrDocScriptConfiguration<T extends UpdateCrisMetricsInSolrDoc>

@@ -16,7 +16,7 @@ import org.dspace.layout.DynamicLayoutMetric2Box;
 import org.dspace.service.DSpaceCRUDService;
 /**
  * Interface of service to manage Metric2Box component of layout
- * 
+ *
  * @author Alessandro Martelli (alessandro.martelli at 4science.it)
  *
  */

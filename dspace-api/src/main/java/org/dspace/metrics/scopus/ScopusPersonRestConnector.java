@@ -40,7 +40,6 @@ public class ScopusPersonRestConnector {
 
     private CloseableHttpClient httpClient;
 
-
     /**
      * Query the Scopus author service for the given author identifier.
      *

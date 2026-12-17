@@ -9,6 +9,9 @@ package org.dspace.externalservices.scopus.factory;
 import org.dspace.app.metrics.service.CrisMetricsService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Default {@link CrisMetricsServiceFactory} implementation.
+ */
 public class CrisMetricsServiceFactoryImpl extends CrisMetricsServiceFactory {
 
     @Autowired

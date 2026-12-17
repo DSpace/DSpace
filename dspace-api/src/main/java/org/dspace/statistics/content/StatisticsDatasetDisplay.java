@@ -39,6 +39,9 @@ import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.statistics.SolrLoggerServiceImpl;
 import org.dspace.statistics.util.LocationUtils;
 
+/**
+ * Builds a dataset for display from statistics query results.
+ */
 public class StatisticsDatasetDisplay {
     protected final ConfigurationService configurationService =
         DSpaceServicesFactory.getInstance().getConfigurationService();
@@ -106,7 +109,6 @@ public class StatisticsDatasetDisplay {
                     } else {
                         identifier = "id/" + bit.getID();
                     }
-
 
                     String url = configurationService.getProperty("dspace.ui.url") + "/bitstream/" + identifier + "/";
 

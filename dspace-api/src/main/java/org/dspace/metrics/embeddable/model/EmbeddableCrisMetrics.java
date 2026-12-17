@@ -9,6 +9,9 @@ package org.dspace.metrics.embeddable.model;
 
 import org.dspace.app.metrics.CrisMetrics;
 
+/**
+ * {@link CrisMetrics} carrying an embeddable identifier.
+ */
 public class EmbeddableCrisMetrics extends CrisMetrics {
     private String embeddableId;
 

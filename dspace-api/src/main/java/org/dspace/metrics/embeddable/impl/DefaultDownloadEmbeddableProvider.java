@@ -17,6 +17,9 @@ import org.dspace.core.Context;
 import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Embeddable provider exposing the item downloads count.
+ */
 public class DefaultDownloadEmbeddableProvider extends AbstractEmbeddableMetricProvider {
 
     @Autowired
@@ -29,7 +32,6 @@ public class DefaultDownloadEmbeddableProvider extends AbstractEmbeddableMetricP
                     + ">"
                     + "Downloads"
                     + "</a>";
-
 
     @Override
     public boolean hasMetric(Context context, Item item, List<CrisMetrics> retrivedStoredMetrics) {

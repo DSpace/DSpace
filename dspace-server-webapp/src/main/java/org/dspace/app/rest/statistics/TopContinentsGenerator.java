@@ -54,7 +54,6 @@ public class TopContinentsGenerator extends AbstractTopSolrStatsFieldGenerator {
         return usageReportRest;
     }
 
-
     private Dataset getContinentDataset(Context context, DSpaceObject dso, String startDate, String endDate) {
         try {
             return this.getTypeStatsDataset(context, dso, "continent", startDate, endDate);

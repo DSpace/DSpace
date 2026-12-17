@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * This is the configurator for metrics layout box
- * 
+ *
  * @author Alessandro Martelli (alessandro.martelli at 4science.it)
  *
  */
