@@ -210,41 +210,6 @@ public class CollectionRestRepository extends DSpaceObjectRestRepository<Collect
         }
     }
 
-    /**
-     * Returns a page of the collections of the given entity type that the current user administers
-     * (all collections of that entity type for a site administrator). The result can be narrowed down
-     * with an optional query.
-     * <p>
-     * Used by the UI to build the top bar sections.
-     *
-     * @param query an optional query used to filter the collections
-     * @param entityTypeLabel the label of the entity type the collections must have
-     * @param pageable the pagination information
-     * @return a page of the collections of the given entity type administered by the current user
-     * @throws ResourceNotFoundException if no entity type exists with the given label
-     * @throws SearchServiceException if the search fails
-     * @throws SQLException if a database error occurs
-     */
-    @PreAuthorize("permitAll()")
-    @SearchRestMethod(name = "findAllVisibleSectionsInTopBar")
-    public Page<CollectionRest> findAllVisibleSectionsInTopBar(
-        @Parameter(value = "query") String query,
-        @Parameter(value = "entityType", required = true) String entityTypeLabel,
-        Pageable pageable)
-        throws SearchServiceException, SQLException {
-        Context context = obtainContext();
-        EntityType entityType = this.entityTypeService.findByEntityType(context, entityTypeLabel);
-        if (entityType == null) {
-            throw new ResourceNotFoundException("There was no entityType found with label: " + entityTypeLabel);
-        }
-        List<Collection> collections = cs.findCollectionsAdministeredByEntityType(
-            query, entityTypeLabel, context,
-            Math.toIntExact(pageable.getOffset()),
-            pageable.getPageSize());
-        int tot = cs.countCollectionsAdministeredByEntityType(query, entityTypeLabel, context);
-        return converter.toRestPage(collections, pageable, tot, utils.obtainProjection());
-    }
-
     @PreAuthorize("hasAuthority('AUTHENTICATED')")
     @SearchRestMethod(name = "findAdminAuthorized")
     public Page<CollectionRest> findAdminAuthorized (
