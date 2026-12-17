@@ -7,7 +7,12 @@
  */
 package org.dspace.app.rest.converter;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 import org.dspace.app.rest.model.DynamicLayoutSectionRest;
+import org.dspace.app.rest.model.DynamicLayoutSectionRest.DynamicLayoutCountersComponentRest;
+import org.dspace.app.rest.model.DynamicLayoutSectionRest.DynamicLayoutCountersComponentRest.CounterSettingsRest;
 import org.dspace.layout.DynamicLayoutCountersComponent;
 import org.dspace.layout.DynamicLayoutSectionComponent;
 import org.springframework.stereotype.Component;
@@ -27,7 +32,11 @@ public class DynamicLayoutCountersComponentConverter implements DynamicLayoutSec
 
     @Override
     public DynamicLayoutSectionRest.DynamicLayoutSectionComponentRest convert(DynamicLayoutSectionComponent component) {
-        return DynamicLayoutSectionRest.DynamicLayoutCountersComponentRest.from(
-            (DynamicLayoutCountersComponent) component);
+        DynamicLayoutCountersComponent counters = (DynamicLayoutCountersComponent) component;
+        List<CounterSettingsRest> settings = counters.getCounterSettingsList().stream()
+            .map(s -> new CounterSettingsRest(s.getDiscoveryConfigurationName(), s.getIcon(), s.getLabel(),
+                s.getLink()))
+            .collect(Collectors.toList());
+        return new DynamicLayoutCountersComponentRest(counters.getStyle(), settings);
     }
 }

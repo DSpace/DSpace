@@ -45,11 +45,15 @@ public class DynamicLayoutMultiColumnTopComponentConverter implements DynamicLay
         rest.setTitleKey(topComponent.getTitleKey());
         rest.setNumberOfItems(topComponent.getNumberOfItems());
 
-        List<Column> columnList =  topComponent.getColumns().stream().map(Column::from)
+        List<Column> columnList =  topComponent.getColumns().stream().map(this::convertColumn)
             .collect(Collectors.toList());
 
         rest.setColumnList(columnList);
 
         return rest;
+    }
+
+    private Column convertColumn(DynamicLayoutMultiColumnTopComponent.Column column) {
+        return new Column(column.getStyle(), column.getMetadataField(), column.getTitleKey());
     }
 }

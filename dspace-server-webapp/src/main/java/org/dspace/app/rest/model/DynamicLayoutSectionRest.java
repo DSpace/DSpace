@@ -10,12 +10,9 @@ package org.dspace.app.rest.model;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonGetter;
 import org.dspace.app.rest.RestResourceController;
-import org.dspace.layout.DynamicLayoutCountersComponent;
-import org.dspace.layout.DynamicLayoutMultiColumnTopComponent;
 
 /**
  * The Layout section REST resource related to the explore functionality.
@@ -519,20 +516,6 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
         private final String style;
         private final List<CounterSettingsRest> counterSettingsList;
 
-        /**
-         * Creates a REST representation from the given counters component.
-         *
-         * @param source the counters component to convert
-         * @return the REST representation
-         */
-        public static DynamicLayoutCountersComponentRest from (DynamicLayoutCountersComponent source) {
-            return new DynamicLayoutCountersComponentRest(source.getStyle(),
-                source.getCounterSettingsList().stream()
-                .map(CounterSettingsRest::from)
-                .collect(Collectors.toList())
-                );
-        }
-
         @Override
         public String getComponentType() {
             return "counters";
@@ -552,29 +535,30 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
             return counterSettingsList;
         }
 
-        private DynamicLayoutCountersComponentRest(String style,
-                                                List<CounterSettingsRest> counterSettingsList) {
+        /**
+         * Creates a counters component.
+         *
+         * @param style               the style
+         * @param counterSettingsList the counter settings
+         */
+        public DynamicLayoutCountersComponentRest(String style,
+                                                  List<CounterSettingsRest> counterSettingsList) {
             this.style = style;
             this.counterSettingsList = counterSettingsList;
         }
 
-        static class CounterSettingsRest {
+        /**
+         * REST representation of a single counter setting.
+         */
+        public static class CounterSettingsRest {
 
             private final String discoveryConfigurationName;
             private final String icon;
             private final String entityName;
             private final String link;
 
-            static CounterSettingsRest from (DynamicLayoutCountersComponent.CounterSettings source) {
-
-                return new CounterSettingsRest(source.getDiscoveryConfigurationName(),
-                    source.getIcon(),
-                    source.getLabel(),
-                    source.getLink());
-            }
-
-            private CounterSettingsRest(String discoveryConfigurationName, String icon, String entityName,
-                                        String link) {
+            public CounterSettingsRest(String discoveryConfigurationName, String icon, String entityName,
+                                       String link) {
                 this.discoveryConfigurationName = discoveryConfigurationName;
                 this.icon = icon;
                 this.entityName = entityName;
@@ -741,18 +725,7 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
             private final String metadataField;
             private final String titleKey;
 
-            /**
-             * Creates a REST representation from the given column.
-             *
-             * @param column the column to convert
-             * @return the REST representation
-             */
-            public static Column from (DynamicLayoutMultiColumnTopComponent.Column column) {
-                return new Column(column.getStyle(), column.getMetadataField(),
-                    column.getTitleKey());
-            }
-
-            private Column(String style, String metadataField, String titleKey) {
+            public Column(String style, String metadataField, String titleKey) {
                 this.style = style;
                 this.metadataField = metadataField;
                 this.titleKey = titleKey;
