@@ -166,4 +166,3 @@
         <property name="subTypeValidationRule" value="NOT_ALLOWED"/>
     </bean>
 </beans>
-
