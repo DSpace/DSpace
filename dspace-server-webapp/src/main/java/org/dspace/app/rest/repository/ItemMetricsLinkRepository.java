@@ -15,6 +15,7 @@ import jakarta.annotation.Nullable;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.BadRequestException;
 import org.dspace.app.metrics.CrisMetrics;
+import org.dspace.app.rest.model.CrisMetricsRest;
 import org.dspace.app.rest.model.ItemRest;
 import org.dspace.app.rest.projection.Projection;
 import org.dspace.content.Item;
@@ -55,7 +56,7 @@ public class ItemMetricsLinkRepository extends AbstractDSpaceRestRepository
      * @throws ResourceNotFoundException if no item exists for the given UUID
      */
     @PreAuthorize("hasPermission(#itemUuid, 'ITEM', 'READ')")
-    public Page<CrisMetrics> getMetrics(@Nullable HttpServletRequest request, UUID itemUuid,
+    public Page<CrisMetricsRest> getMetrics(@Nullable HttpServletRequest request, UUID itemUuid,
             @Nullable Pageable optionalPageable, Projection projection) {
         Context context = obtainContext();
         if (Objects.isNull(itemUuid)) {
