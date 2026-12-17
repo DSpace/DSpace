@@ -310,6 +310,9 @@ updates:
       # Don't try to auto-update any DSpace dependencies
       - dependency-name: "org.dspace:*"
       - dependency-name: "org.dspace.*:*"
+      # xml-maven-plugin 1.3.0+ requires Maven 3.9, which is only required from DSpace 11 onwards
+      - dependency-name: "org.codehaus.mojo:xml-maven-plugin"
+        versions: [">=1.3.0"]
       # Don't automatically update BouncyCastle because maven-gpg-plugin REQUIRES a very specific version or release
       # errors will occur. See https://github.com/DSpace/DSpace/pull/11696
       - dependency-name: "org.bouncycastle:*"
@@ -488,6 +491,9 @@ updates:
       # Last version of errorprone to support JDK 17 is 2.42.x
       - dependency-name: "com.google.errorprone:*"
         versions: [">=2.43.0"]
+      # xml-maven-plugin 1.3.0+ requires Maven 3.9, which is only required from DSpace 11 onwards
+      - dependency-name: "org.codehaus.mojo:xml-maven-plugin"
+        versions: [">=1.3.0"]
       # Don't automatically update BouncyCastle because maven-gpg-plugin REQUIRES a very specific version or release
       # errors will occur. See https://github.com/DSpace/DSpace/pull/11696
       - dependency-name: "org.bouncycastle:*"
@@ -666,6 +672,9 @@ updates:
       # Last version of errorprone to support JDK 17 is 2.42.x
       - dependency-name: "com.google.errorprone:*"
         versions: [">=2.43.0"]
+      # xml-maven-plugin 1.3.0+ requires Maven 3.9, which is only required from DSpace 11 onwards
+      - dependency-name: "org.codehaus.mojo:xml-maven-plugin"
+        versions: [">=1.3.0"]
       # Don't automatically update BouncyCastle because maven-gpg-plugin REQUIRES a very specific version or release
       # errors will occur. See https://github.com/DSpace/DSpace/pull/11696
       - dependency-name: "org.bouncycastle:*"
