@@ -10,6 +10,7 @@ package org.dspace.app.rest.model;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.validation.constraints.Size;
 
 /**
  * The DynamicLayoutMetricsConfiguration details
@@ -23,8 +24,10 @@ public class DynamicLayoutMetricsConfigurationRest implements DynamicLayoutBoxCo
 
     private Integer maxColumns;
 
-    private List<String> metrics = new ArrayList<>();
+    @Size(max = 255)
+    private List<@Size(max = 255) String> metrics = new ArrayList<>();
 
+    @Size(max = 255)
     private String type = NAME;
 
     public String getType() {
