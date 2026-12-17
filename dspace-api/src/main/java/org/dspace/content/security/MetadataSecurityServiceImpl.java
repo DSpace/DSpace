@@ -10,18 +10,21 @@ package org.dspace.content.security;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.dspace.app.util.DCInputSet;
 import org.dspace.app.util.DCInputsReader;
 import org.dspace.app.util.DCInputsReaderException;
-import org.dspace.app.util.service.MetadataExposureService;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.DSpaceObject;
 import org.dspace.content.Item;
@@ -68,8 +71,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * <ul>
  *   <li><strong>Public Fields Configuration:</strong> {@code metadata.publicField} property
  *       defines which fields are always publicly visible. Supports wildcards (e.g., "dc.title.*")</li>
- *   <li><strong>Hidden Fields:</strong> Uses {@link MetadataExposureService} to check if fields
- *       are marked as hidden in the system configuration</li>
+ *   <li><strong>Hidden Fields:</strong> Evaluates {@code metadata.hide.*} configuration properties
+ *       to check if fields are marked as hidden in the system configuration</li>
  *   <li><strong>Submission Definitions:</strong> When in submission context, uses DCInput
  *       definitions to determine field visibility</li>
  *   <li><strong>Security Levels Map:</strong> The {@code securityLevelsMap} maps numeric security
@@ -102,7 +105,6 @@ import org.springframework.beans.factory.annotation.Autowired;
  * </ul>
  * 
  * @see MetadataSecurityService
- * @see MetadataExposureService
  * @see AuthorizeService
  * @see DCInputsReader
  * @see MetadataSecurityEvaluation
@@ -110,6 +112,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * @author Luca Giamminonni (4science.it)
  */
 public class MetadataSecurityServiceImpl implements MetadataSecurityService {
+
+    private static final Logger log = LogManager.getLogger(MetadataSecurityServiceImpl.class);
+
+    private static final String HIDDEN_METADATA_CONFIG_PREFIX = "metadata.hide.";
 
     @Resource(name = "securityLevelsMap")
     private final Map<String, MetadataSecurityEvaluation> securityLevelsMap = new HashMap<>();
@@ -121,15 +127,15 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
     private AuthorizeService authorizeService;
 
     @Autowired
-    private MetadataExposureService metadataExposureService;
-
-    @Autowired
     private RequestService requestService;
 
     @Autowired
     private ConfigurationService configurationService;
 
     private DCInputsReader dcInputsReader;
+
+    private volatile Map<String, Set<String>> hiddenElementSets;
+    private volatile Map<String, Map<String, Set<String>>> hiddenElementMaps;
 
     @PostConstruct
     private void setup() throws DCInputsReaderException {
@@ -159,6 +165,125 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
         DSpaceObjectService<T> dSpaceObjectService = ContentServiceFactory.getInstance().getDSpaceObjectService(dso);
         List<MetadataValue> values = dSpaceObjectService.getMetadata(dso, Item.ANY, Item.ANY, Item.ANY, language);
         return getPermissionFilteredMetadata(context, dso, values);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public List<MetadataValue> getPublicMetadataValues(Item item) {
+        if (item == null) {
+            return List.of();
+        }
+        try {
+            List<MetadataValue> values = itemService.getMetadata(item, Item.ANY, Item.ANY, Item.ANY, Item.ANY);
+            return filterPublicMetadataValues(item, values);
+        } catch (RuntimeException e) {
+            log.debug("Unable to read metadata values for item {}", item.getID(), e);
+            return List.of();
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public List<MetadataValue> getPublicMetadataValues(Item item, String schema, String element, String qualifier) {
+        if (item == null) {
+            return List.of();
+        }
+        try {
+            List<MetadataValue> values = itemService.getMetadata(item, schema, element, qualifier, Item.ANY);
+            return filterPublicMetadataValues(item, values);
+        } catch (RuntimeException e) {
+            log.debug("Unable to read metadata values for item {} and field {}", item.getID(),
+                fieldName(schema, element, qualifier), e);
+            return List.of();
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isPublicMetadataValue(Item item, MetadataValue metadataValue) {
+        if (item == null || metadataValue == null) {
+            return false;
+        }
+
+        if (item.isWithdrawn()) {
+            log.debug("Item {} is withdrawn; no public metadata values are exposed", item.getID());
+            return false;
+        }
+
+        MetadataField metadataField = metadataValue.getMetadataField();
+        if (!isPubliclyVisibleMetadataField(metadataField)) {
+            log.debug("Metadata value for item {} is not public (field {})", item.getID(),
+                metadataField != null ? metadataField.toString('.') : null);
+            return false;
+        }
+
+        return isPublicSecurityLevelAllowed(item, metadataValue, metadataField);
+    }
+
+    private List<MetadataValue> filterPublicMetadataValues(Item item, List<MetadataValue> values) {
+        if (values == null) {
+            return List.of();
+        }
+        return values.stream()
+                     .filter(value -> isPublicMetadataValue(item, value))
+                     .collect(Collectors.toList());
+    }
+
+    /**
+     * Checks whether the field of a metadata value is publicly visible, regardless of the
+     * current user. A field is visible when it is listed in the {@code metadata.publicField}
+     * configuration or when it is not marked as hidden.
+     *
+     * @param metadataField the metadata field to evaluate
+     * @return {@code true} if the field is publicly visible, {@code false} otherwise
+     */
+    private boolean isPubliclyVisibleMetadataField(MetadataField metadataField) {
+        if (metadataField == null) {
+            return false;
+        }
+        try {
+            if (isPublicMetadataField(metadataField)) {
+                return true;
+            }
+            return !isHidden(null, metadataField.getMetadataSchema().getName(),
+                metadataField.getElement(), metadataField.getQualifier());
+        } catch (SQLException | RuntimeException e) {
+            log.debug("Unable to evaluate public visibility of field {}", metadataField.toString('.'), e);
+            return false;
+        }
+    }
+
+    /**
+     * Checks whether the security level of a metadata value allows public access. A value
+     * without a security level is public; otherwise the configured evaluator is invoked with a
+     * {@code null} context so that no user-specific elevation can apply.
+     *
+     * @param item          the item owning the metadata value
+     * @param metadataValue the metadata value to evaluate
+     * @param metadataField the field of the metadata value
+     * @return {@code true} if the value is public according to its security level
+     */
+    private boolean isPublicSecurityLevelAllowed(Item item, MetadataValue metadataValue,
+                                                 MetadataField metadataField) {
+        Integer securityLevel = metadataValue.getSecurityLevel();
+        if (securityLevel == null) {
+            return true;
+        }
+
+        MetadataSecurityEvaluation evaluator = getMetadataSecurityEvaluator(securityLevel);
+        if (evaluator == null) {
+            log.debug("No evaluator configured for security level {} of field {} on item {}", securityLevel,
+                metadataField.toString('.'), item.getID());
+            return false;
+        }
+
+        try {
+            return evaluator.allowMetadataFieldReturn(null, item, metadataField);
+        } catch (SQLException | RuntimeException e) {
+            log.debug("Unable to evaluate security level {} of field {} on item {}", securityLevel,
+                metadataField.toString('.'), item.getID(), e);
+            return false;
+        }
     }
 
     /**
@@ -346,6 +471,10 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
         return List.of(configurationService.getArrayProperty("metadata.publicField"));
     }
 
+    private String fieldName(String schema, String element, String qualifier) {
+        return qualifier == null ? schema + "." + element : schema + "." + element + "." + qualifier;
+    }
+
     private Optional<List<DCInputSet>> submissionDefinitionInputs() {
         return Optional.ofNullable(requestService.getCurrentRequest())
                        .map(rq -> (String) rq.getAttribute("submission-name"))
@@ -422,10 +551,82 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
     private boolean isNotHidden(Context context, MetadataField metadataField) {
         try {
             return metadataField != null &&
-                !metadataExposureService.isHidden(context, metadataField.getMetadataSchema().getName(),
-                                                  metadataField.getElement(), metadataField.getQualifier());
+                !isHidden(context, metadataField.getMetadataSchema().getName(),
+                          metadataField.getElement(), metadataField.getQualifier());
         } catch (SQLException e) {
             throw new SQLRuntimeException(e);
+        }
+    }
+
+    private boolean isHidden(Context context, String schema, String element, String qualifier) throws SQLException {
+        boolean hidden = false;
+
+        if (!isHiddenInitialized()) {
+            initHiddenMetadata();
+        }
+
+        if (qualifier == null) {
+            Set<String> elts = hiddenElementSets.get(schema);
+            hidden = elts != null && elts.contains(element);
+        } else {
+            Map<String, Set<String>> elts = hiddenElementMaps.get(schema);
+            if (elts == null) {
+                return false;
+            }
+            Set<String> quals = elts.get(element);
+            hidden = quals != null && quals.contains(qualifier);
+        }
+
+        if (hidden && context != null) {
+            // the administrator's override
+            hidden = !authorizeService.isAdmin(context);
+        }
+
+        return hidden;
+    }
+
+    private boolean isHiddenInitialized() {
+        return hiddenElementSets != null;
+    }
+
+    private synchronized void initHiddenMetadata() {
+        if (!isHiddenInitialized()) {
+            Map<String, Set<String>> elementSets = new HashMap<>();
+            Map<String, Map<String, Set<String>>> elementMaps = new HashMap<>();
+
+            List<String> propertyKeys = configurationService.getPropertyKeys();
+            for (String key : propertyKeys) {
+                if (key.startsWith(HIDDEN_METADATA_CONFIG_PREFIX)) {
+                    if (configurationService.getBooleanProperty(key, true)) {
+                        String mdField = key.substring(HIDDEN_METADATA_CONFIG_PREFIX.length());
+                        String[] segment = mdField.split("\\.", 3);
+
+                        // got schema.element.qualifier
+                        if (segment.length == 3) {
+                            Map<String, Set<String>> eltMap = elementMaps.get(segment[0]);
+                            if (eltMap == null) {
+                                eltMap = new HashMap<>();
+                                elementMaps.put(segment[0], eltMap);
+                            }
+                            if (!eltMap.containsKey(segment[1])) {
+                                eltMap.put(segment[1], new HashSet<>());
+                            }
+                            eltMap.get(segment[1]).add(segment[2]);
+                        } else if (segment.length == 2) { // got schema.element
+                            if (!elementSets.containsKey(segment[0])) {
+                                elementSets.put(segment[0], new HashSet<>());
+                            }
+                            elementSets.get(segment[0]).add(segment[1]);
+                        } else { // oops..
+                            log.warn("Bad format in hidden metadata directive, field=\"" + mdField + "\", " +
+                                "config property=" + key);
+                        }
+                    }
+                }
+            }
+
+            hiddenElementMaps = elementMaps;
+            hiddenElementSets = elementSets;
         }
     }
 

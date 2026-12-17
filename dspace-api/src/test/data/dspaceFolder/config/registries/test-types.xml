@@ -16,4 +16,11 @@
         <scope_note></scope_note>
     </dc-type>
 
+    <dc-type>
+        <schema>ds-rel-test</schema>
+        <element>additional</element>
+        <qualifier>email</qualifier>
+        <scope_note>Target of the hidden person.email source used by the enhancer visibility tests</scope_note>
+    </dc-type>
+
 </dspace-dc-types>

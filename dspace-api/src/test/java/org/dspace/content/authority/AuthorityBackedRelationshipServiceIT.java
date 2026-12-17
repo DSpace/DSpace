@@ -9,6 +9,7 @@ package org.dspace.content.authority;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
@@ -132,6 +133,27 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
     }
 
     @Test
+    public void testPromotionWritesAtMostOnePrimaryPerEndpoint() throws Exception {
+        context.turnOffAuthorisationSystem();
+        MetadataValue value = author();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, value, target);
+
+        List<MetadataValue> values = metadataValueService.findByRelationship(context, relationship);
+        assertThat(values, hasSize(1));
+        MetadataValue primary = values.get(0);
+        assertThat(primary.getDSpaceObject().getID(), equalTo(owner.getID()));
+        assertThat(primary.getMetadataField().toString('.'), equalTo("dc.contributor.author"));
+
+        // The Person side has no configured primary field, so no metadata is written on that endpoint.
+        assertThat(values.stream().noneMatch(candidate -> candidate.getDSpaceObject().getID()
+            .equals(target.getID())), is(true));
+
+        // The relationship still exists and stays navigable from both endpoints.
+        assertThat(relationshipService.findByItem(context, owner), hasItem(relationship));
+        assertThat(relationshipService.findByItem(context, target), hasItem(relationship));
+    }
+
+    @Test
     public void testPromotionIsIdempotentButDoesNotSilentlyRelink() throws Exception {
         context.turnOffAuthorisationSystem();
         Relationship first = service.promoteResolvedAuthority(context, owner, author(), target);
@@ -154,86 +176,94 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
     }
 
     @Test
-    public void testMultipleMetadataValuesShareOneRelationship() throws Exception {
-        context.turnOffAuthorisationSystem();
-        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
-        MetadataValue orcid = addOrcid();
-        service.attachMetadataToRelationship(context, orcid, relationship);
-        context.commit();
-        relationship = context.reloadEntity(relationship);
-        assertThat(metadataValueService.findByRelationship(context, relationship), hasSize(2));
-        assertThat(metadataValueService.countByRelationship(context, relationship), equalTo(2));
-        assertThat(relationshipService.findByItem(context, owner), hasSize(1));
-    }
-
-    @Test
-    public void testRemoveDependentRelationshipMetadataRetainsRelationshipAndAuthor() throws Exception {
-        context.turnOffAuthorisationSystem();
-        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
-        MetadataValue orcid = addOrcid();
-        service.attachMetadataToRelationship(context, orcid, relationship);
-        service.removeAdditionalRelationshipMetadata(context, orcid);
-        context.commit();
-        assertThat(relationshipService.find(context, relationship.getID()), notNullValue());
-        assertThat(metadataValueService.findByRelationship(context, relationship), hasSize(1));
-    }
-
-    @Test
     public void testRemovingFinalPrimaryRelationshipMetadataRemovesAllRelationshipMetadata() throws Exception {
         context.turnOffAuthorisationSystem();
         Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
-        service.attachMetadataToRelationship(context, addOrcid(), relationship);
-        service.removeMetadataValue(context, author());
+        assertThat(service.removeMetadataValue(context, author(), null), is(true));
         context.commit();
         assertThat(relationshipService.find(context, relationship.getID()), nullValue());
         assertThat(itemService.getMetadata(owner, "dc", "contributor", "author", Item.ANY), hasSize(0));
-        assertThat(itemService.getMetadata(owner, "person", "identifier", "orcid", Item.ANY), hasSize(0));
     }
 
     @Test
-    public void testDetachRetainsTextAndDoesNotRemint() throws Exception {
-        context.turnOffAuthorisationSystem();
-        MetadataValue value = author();
-        value.setAuthority(target.getID().toString());
-        value.setConfidence(Choices.CF_ACCEPTED);
-        Relationship relationship = service.promoteResolvedAuthority(context, owner, value, target);
-        service.detachRelationshipKeepMetadata(context, relationship);
-        itemService.update(context, owner);
-        context.commit();
-        value = context.reloadEntity(value);
-        assertThat(value.getRelationship(), nullValue());
-        assertThat(value.getAuthority(), nullValue());
-        assertThat(value.getValue(), equalTo("Smith, John"));
-        assertThat(value.getConfidence(), equalTo(Choices.CF_RELATIONSHIP_REJECTED));
-        assertThat(relationshipService.find(context, relationship.getID()), nullValue());
-    }
-
-    @Test
-    public void testReplacementPreservesRelationshipIdentityAndDisplayText() throws Exception {
-        context.turnOffAuthorisationSystem();
-        author().setAuthority(target.getID().toString());
-        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
-        Integer id = relationship.getID();
-        Item replacement = ItemBuilder.createItem(context, collection).withTitle("replacement")
-            .withEntityType("Person").build();
-        service.replaceRelatedObject(context, owner, relationship, replacement);
-        context.commit();
-        relationship = context.reloadEntity(relationship);
-        assertThat(relationship.getID(), equalTo(id));
-        assertThat(relationship.getRightItem(), equalTo(replacement));
-        assertThat(author().getValue(), equalTo("Smith, John"));
-        assertThat(author().getAuthority(), equalTo(replacement.getID().toString()));
-    }
-
-    @Test
-    public void testUnrelatedMetadataOwnerIsRejected() throws Exception {
+    public void testRemovingAdditionalValuesKeepsPrimaryAndRelationship() throws Exception {
         context.turnOffAuthorisationSystem();
         Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
-        Item stranger = ItemBuilder.createItem(context, collection).withTitle("stranger").withAuthor("other").build();
-        MetadataValue otherValue = itemService.getMetadata(stranger, "dc", "contributor", "author", Item.ANY).get(0);
+        MetadataValue removed = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        MetadataValue kept = addAdditional(relationship, "additional.identifier.orcid", "0000-0002-9079-593X");
+        service.removeAdditionalRelationshipMetadata(context, relationship, List.of(removed));
+        context.restoreAuthSystemState();
+
+        owner = context.reloadEntity(owner);
+        assertThat(context.reloadEntity(relationship), notNullValue());
+        assertThat(author().getRelationship().getID(), equalTo(relationship.getID()));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.affiliation.name"), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.identifier.orcid"), hasSize(1));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.identifier.orcid").get(0).getID(),
+            equalTo(kept.getID()));
+    }
+
+    @Test
+    public void testRemovingAdditionalValuesRejectsPrimaryValueBeforeDeletingAnything() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue additional = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        List<MetadataValue> values = List.of(additional, author());
         assertThrows(IllegalArgumentException.class,
-            () -> service.attachMetadataToRelationship(context, otherValue, relationship));
-        assertThat(otherValue.getRelationship(), nullValue());
+            () -> service.removeAdditionalRelationshipMetadata(context, relationship, values));
+        context.restoreAuthSystemState();
+
+        owner = context.reloadEntity(owner);
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.affiliation.name"), hasSize(1));
+        assertThat(author().getRelationship(), notNullValue());
+    }
+
+    @Test
+    public void testRemovingAdditionalValuesRejectsValueOfAnotherRelationship() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue unrelated = itemService.addMetadata(context, owner, "additional", "affiliation", "name",
+            null, "Plain");
+        assertThrows(IllegalArgumentException.class,
+            () -> service.removeAdditionalRelationshipMetadata(context, relationship, List.of(unrelated)));
+        context.restoreAuthSystemState();
+    }
+
+    @Test
+    public void testRemovingAdditionalValuesRequiresWritePermission() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue additional = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        EPerson user = EPersonBuilder.createEPerson(context).withEmail("no-write@example.com").build();
+        context.restoreAuthSystemState();
+
+        context.setCurrentUser(user);
+        try {
+            assertThrows(AuthorizeException.class,
+                () -> service.removeAdditionalRelationshipMetadata(context, relationship, List.of(additional)));
+        } finally {
+            context.setCurrentUser(admin);
+        }
+        assertThat(itemService.getMetadataByMetadataString(context.reloadEntity(owner),
+            "additional.affiliation.name"), hasSize(1));
+    }
+
+    @Test
+    public void testRemovingMultipleAdditionalValuesOfSameItemIgnoresDuplicates() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, author(), target);
+        MetadataValue first = addAdditional(relationship, "additional.affiliation.name", "4Science");
+        MetadataValue second = addAdditional(relationship, "additional.identifier.orcid", "0000-0002-9079-593X");
+        MetadataValue third = addAdditional(relationship, "additional.affiliation.name", "Other");
+        service.removeAdditionalRelationshipMetadata(context, relationship,
+            List.of(first, second, third, first));
+        context.restoreAuthSystemState();
+
+        owner = context.reloadEntity(owner);
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.affiliation.name"), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(owner, "additional.identifier.orcid"), hasSize(0));
+        assertThat(context.reloadEntity(relationship), notNullValue());
+        assertThat(author().getRelationship().getID(), equalTo(relationship.getID()));
     }
 
     @Test
@@ -286,6 +316,45 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
     }
 
     @Test
+    public void testDetachRetainsTextAndDoesNotRemint() throws Exception {
+        context.turnOffAuthorisationSystem();
+        MetadataValue value = author();
+        value.setAuthority(target.getID().toString());
+        value.setConfidence(Choices.CF_ACCEPTED);
+        Relationship relationship = service.promoteResolvedAuthority(context, owner, value, target);
+        service.detachRelationshipKeepMetadata(context, relationship);
+        itemService.update(context, owner);
+        value = context.reloadEntity(value);
+        assertThat(value.getRelationship(), nullValue());
+        assertThat(value.getAuthority(), nullValue());
+        assertThat(value.getValue(), equalTo("Smith, John"));
+        assertThat(value.getConfidence(), equalTo(Choices.CF_REJECTED));
+        assertThat(relationshipService.find(context, relationship.getID()), nullValue());
+    }
+
+    @Test
+    public void testChangingPrimaryTargetIsDeleteThenCreate() throws Exception {
+        context.turnOffAuthorisationSystem();
+        author().setAuthority(target.getID().toString());
+        Relationship first = service.promoteResolvedAuthority(context, owner, author(), target);
+        Integer firstId = first.getID();
+        Item replacement = ItemBuilder.createItem(context, collection).withTitle("replacement")
+            .withEntityType("Person").build();
+
+        service.removeRelationshipAndMetadata(context, first);
+        assertThat(itemService.getMetadata(owner, "dc", "contributor", "author", Item.ANY), hasSize(0));
+        itemService.addMetadata(context, owner, "dc", "contributor", "author", null, "Smith, John",
+            replacement.getID().toString(), Choices.CF_ACCEPTED);
+        Relationship second = service.promoteResolvedAuthority(context, owner, author(), replacement);
+
+        assertThat(relationshipService.find(context, firstId), nullValue());
+        assertThat(second.getID(), not(equalTo(firstId)));
+        assertThat(second.getRightItem(), equalTo(replacement));
+        assertThat(author().getValue(), equalTo("Smith, John"));
+        assertThat(author().getAuthority(), equalTo(replacement.getID().toString()));
+    }
+
+    @Test
     public void testPromotesRightEndpointWithMatchingPrimaryFieldOnBothSides() throws Exception {
         context.turnOffAuthorisationSystem();
         RelationshipConfigurationServiceImpl configurations = new DSpace().getServiceManager().getServiceByName(
@@ -328,7 +397,6 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
         context.turnOffAuthorisationSystem();
         Relationship relationship = relationshipService
             .createConfigBackedRelationship(context, owner, target, authorRelationshipConfiguration());
-        context.commit();
         relationship = context.reloadEntity(relationship);
         assertThat(relationship, notNullValue());
         assertThat(metadataValueService.findByRelationship(context, relationship), hasSize(0));
@@ -491,10 +559,12 @@ public class AuthorityBackedRelationshipServiceIT extends AbstractIntegrationTes
         context.rollback();
     }
 
-    private MetadataValue addOrcid() throws Exception {
-        itemService.addMetadata(context, owner, "person", "identifier", "orcid", null, "0000-0002-1825-0097");
-        List<MetadataValue> values = itemService.getMetadata(owner, "person", "identifier", "orcid", Item.ANY);
-        return values.get(values.size() - 1);
+    private MetadataValue addAdditional(Relationship relationship, String field, String text) throws Exception {
+        String[] parts = field.split("\\.");
+        MetadataValue value = itemService.addMetadata(context, owner, parts[0], parts[1], parts[2], null, text);
+        value.setRelationship(relationship);
+        metadataValueService.update(context, value);
+        return value;
     }
 
     private MetadataValue author() {

@@ -14,10 +14,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.apache.solr.client.solrj.SolrQuery;
 import org.apache.solr.common.SolrDocument;
 import org.dspace.content.authority.Choice;
 import org.dspace.content.authority.ItemAuthorityExtraMetadataGenerator;
+import org.dspace.core.Context;
+import org.dspace.discovery.DiscoverQuery;
+import org.dspace.discovery.SearchServiceException;
+import org.dspace.discovery.SolrServiceResourceRestrictionPlugin;
+import org.dspace.discovery.SolrServiceSearchPlugin;
 import org.dspace.utils.DSpace;
+import org.dspace.web.ContextUtil;
 
 /**
  * Utility class for building authority-related metadata and choice objects.
@@ -30,9 +39,35 @@ import org.dspace.utils.DSpace;
  */
 public class ItemAuthorityUtils {
 
+    private static final Logger log = LogManager.getLogger(ItemAuthorityUtils.class);
+
+    private static final String MATCH_NOTHING = "-*:*";
+
     private static final DSpace dspace = new DSpace();
 
     private ItemAuthorityUtils() {
+    }
+
+    /**
+     * Restricts an authority query to the items the current user can read.
+     * Administrators are not restricted and nothing is added outside a web request.
+     * If the restriction cannot be computed the query matches nothing.
+     *
+     * @param solrQuery the authority query to restrict
+     */
+    public static void addReadPermissionFilter(SolrQuery solrQuery) {
+        Context context = ContextUtil.obtainCurrentRequestContext();
+        if (context == null) {
+            return;
+        }
+        SolrServiceSearchPlugin restrictionPlugin = dspace.getServiceManager().getServiceByName(
+            SolrServiceResourceRestrictionPlugin.class.getName(), SolrServiceSearchPlugin.class);
+        try {
+            restrictionPlugin.additionalSearchParameters(context, new DiscoverQuery(), solrQuery);
+        } catch (SearchServiceException | RuntimeException e) {
+            log.error("Unable to compute the read restriction for the item authority, no item will be returned", e);
+            solrQuery.addFilterQuery(MATCH_NOTHING);
+        }
     }
 
     /**
