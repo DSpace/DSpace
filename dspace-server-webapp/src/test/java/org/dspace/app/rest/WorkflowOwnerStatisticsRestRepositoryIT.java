@@ -426,12 +426,12 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
         getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
             .param("startDate", "invalid date")
             .param("endDate", formatDate(addDays(new Date(), 1))))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().isBadRequest());
 
         getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -1)))
             .param("endDate", "18/12/2021"))
-            .andExpect(status().isUnprocessableEntity());
+            .andExpect(status().isBadRequest());
     }
 
     @Test

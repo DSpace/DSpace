@@ -20,7 +20,6 @@ import java.util.List;
 import org.dspace.app.rest.Parameter;
 import org.dspace.app.rest.SearchRestMethod;
 import org.dspace.app.rest.exception.RepositoryMethodNotImplementedException;
-import org.dspace.app.rest.exception.UnprocessableEntityException;
 import org.dspace.app.rest.model.StatisticsSupportRest;
 import org.dspace.app.rest.model.WorkflowStepStatisticsRest;
 import org.dspace.content.Collection;
@@ -129,7 +128,7 @@ public class WorkflowStepStatisticsRestRepository extends DSpaceRestRepository<W
         try {
             return isNotBlank(date) ? DATE_FORMATTER.parse(date) : null;
         } catch (ParseException e) {
-            throw new UnprocessableEntityException("The provided date has not a valid format. Expected: yyyy-MM-dd", e);
+            throw new IllegalArgumentException("The provided date has not a valid format. Expected: yyyy-MM-dd", e);
         }
     }
 
