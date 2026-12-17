@@ -8596,6 +8596,11 @@ ResourcePolicyBuilder.createResourcePolicy(context, null, adminGroup)
                              .andExpect(jsonPath("$.sections.defaultAC.accessConditions[0].name",
                                      is("administrator")))
                              .andExpect(jsonPath("$.sections.defaultAC.accessConditions[1].name").doesNotExist());
+
+        // the policy must now be for the administrator group, not only have its name
+        List<ResourcePolicy> policies = resourcePolicyService.find(context, witem.getItem(), TYPE_CUSTOM);
+        assertThat(policies, hasSize(1));
+        assertEquals(Group.ADMIN, policies.get(0).getGroup().getName());
     }
 
     @Test

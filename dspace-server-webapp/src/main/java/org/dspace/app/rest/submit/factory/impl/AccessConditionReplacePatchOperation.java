@@ -90,8 +90,21 @@ public class AccessConditionReplacePatchOperation extends ReplacePatchOperation<
             String attributeReplace = absolutePath[2];
             ResourcePolicy rpToReplace = policies.get(idxToReplace);
             AccessConditionDTO accessConditionDTO = createDTO(rpToReplace, attributeReplace, valueToReplace);
-            updatePolicy(context, valueToReplace, attributeReplace, rpToReplace);
-            getOption(configuration, accessConditionDTO).updateResourcePolicy(context, rpToReplace);
+            AccessConditionOption option = getOption(configuration, accessConditionDTO);
+            if (Objects.isNull(option)) {
+                throw new UnprocessableEntityException("The access condition " + accessConditionDTO.getName()
+                        + " is not supported!");
+            }
+            if ("name".equals(attributeReplace)) {
+                // another access condition can have another group: create its policy again
+                item.getResourcePolicies().remove(rpToReplace);
+                resourcePolicyService.delete(context, rpToReplace);
+                option.createResourcePolicy(context, item, accessConditionDTO.getName(), null,
+                                            accessConditionDTO.getStartDate(), accessConditionDTO.getEndDate());
+            } else {
+                updatePolicy(context, valueToReplace, attributeReplace, rpToReplace);
+                option.updateResourcePolicy(context, rpToReplace);
+            }
         } else {
             throw new UnprocessableEntityException("The patch operation for path:" + path + " is not supported!");
         }
