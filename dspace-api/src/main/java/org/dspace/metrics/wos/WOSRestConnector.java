@@ -17,8 +17,8 @@ import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.logging.log4j.Logger;
+import org.dspace.app.client.DSpaceHttpClientFactory;
 
 /**
  * This class deals with logic management to connect to the WOS external service
@@ -55,7 +55,7 @@ public class WOSRestConnector {
     private String sendRequestToWOS(String id)
             throws IOException {
         try (CloseableHttpClient httpClient = Optional.ofNullable(this.httpClient)
-            .orElseGet(HttpClients::createDefault)) {
+            .orElseGet(() -> DSpaceHttpClientFactory.getInstance().build())) {
             HttpGet httpGet = new HttpGet(wosUrl.concat("DO=(").concat(URLEncoder.encode(id, StandardCharsets.UTF_8))
                 .concat(")&count=10&firstRecord=1"));
             httpGet.setHeader("Accept-Encoding", "gzip, deflate, br");

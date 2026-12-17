@@ -18,8 +18,8 @@ import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.logging.log4j.Logger;
+import org.dspace.app.client.DSpaceHttpClientFactory;
 
 /**
  * This class deals with logic management to connect to the SCOPUS external service
@@ -75,7 +75,7 @@ public class ScopusRestConnector {
     private String sendRequestToScopus(String id)
             throws IOException {
         try (CloseableHttpClient httpClient = Optional.ofNullable(this.httpClient)
-            .orElseGet(HttpClients::createDefault)) {
+            .orElseGet(() -> DSpaceHttpClientFactory.getInstance().build())) {
 
             HttpGet httpGet = new HttpGet(scopusUrl + URLEncoder.encode(id, Charset.defaultCharset()));
             mapCommonHeaders(httpGet);
@@ -107,7 +107,7 @@ public class ScopusRestConnector {
     private String sendNextItemRequestToScopus(String nextItemUrl)
             throws IOException {
         try (CloseableHttpClient httpClient = Optional.ofNullable(this.httpClient)
-                .orElseGet(HttpClients::createDefault)) {
+                .orElseGet(() -> DSpaceHttpClientFactory.getInstance().build())) {
 
             HttpGet httpGet = new HttpGet(nextItemUrl);
             mapCommonHeaders(httpGet);

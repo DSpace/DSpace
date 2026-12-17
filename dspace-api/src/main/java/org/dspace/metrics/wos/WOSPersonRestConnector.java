@@ -19,8 +19,8 @@ import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.logging.log4j.Logger;
+import org.dspace.app.client.DSpaceHttpClientFactory;
 import org.dspace.metrics.scopus.CrisMetricDTO;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -66,7 +66,7 @@ public class WOSPersonRestConnector {
         while (!error && (recordsFound == -1 || record < recordsFound)) {
             recordsFound = 0;
             try (CloseableHttpClient httpClient = Optional.ofNullable(this.httpClient)
-                .orElseGet(HttpClients::createDefault)) {
+                .orElseGet(() -> DSpaceHttpClientFactory.getInstance().build())) {
                 HttpGet httpGet = new HttpGet(wosUrl.concat("AI=(").concat(orcidId).concat(")&count=")
                     .concat(String.valueOf(count)).concat("&firstRecord=").concat(String.valueOf(record + 1)));
                 httpGet.setHeader("Accept-Encoding", "gzip, deflate, br");
