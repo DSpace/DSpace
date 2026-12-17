@@ -14,6 +14,7 @@ import org.dspace.app.rest.model.DynamicLayoutSectionRest;
 import org.dspace.app.rest.model.DynamicLayoutSectionRest.DynamicLayoutCountersComponentRest;
 import org.dspace.app.rest.model.DynamicLayoutSectionRest.DynamicLayoutCountersComponentRest.CounterSettingsRest;
 import org.dspace.layout.DynamicLayoutCountersComponent;
+import org.dspace.layout.DynamicLayoutCountersComponent.CounterSettings;
 import org.dspace.layout.DynamicLayoutSectionComponent;
 import org.springframework.stereotype.Component;
 
@@ -34,9 +35,13 @@ public class DynamicLayoutCountersComponentConverter implements DynamicLayoutSec
     public DynamicLayoutSectionRest.DynamicLayoutSectionComponentRest convert(DynamicLayoutSectionComponent component) {
         DynamicLayoutCountersComponent counters = (DynamicLayoutCountersComponent) component;
         List<CounterSettingsRest> settings = counters.getCounterSettingsList().stream()
-            .map(s -> new CounterSettingsRest(s.getDiscoveryConfigurationName(), s.getIcon(), s.getLabel(),
-                s.getLink()))
+            .map(this::convertCounterSetting)
             .collect(Collectors.toList());
         return new DynamicLayoutCountersComponentRest(counters.getStyle(), settings);
+    }
+
+    private CounterSettingsRest convertCounterSetting(CounterSettings setting) {
+        return new CounterSettingsRest(setting.getDiscoveryConfigurationName(), setting.getIcon(),
+            setting.getLabel(), setting.getLink());
     }
 }

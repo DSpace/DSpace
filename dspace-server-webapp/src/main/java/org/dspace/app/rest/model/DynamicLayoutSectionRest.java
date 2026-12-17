@@ -557,6 +557,14 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
             private final String entityName;
             private final String link;
 
+            /**
+             * Creates a counter setting.
+             *
+             * @param discoveryConfigurationName name of the discovery configuration used to count items
+             * @param icon                       icon shown next to the counter
+             * @param entityName                 label of the counted entity
+             * @param link                       link associated with the counter
+             */
             public CounterSettingsRest(String discoveryConfigurationName, String icon, String entityName,
                                        String link) {
                 this.discoveryConfigurationName = discoveryConfigurationName;
@@ -725,6 +733,13 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
             private final String metadataField;
             private final String titleKey;
 
+            /**
+             * Creates a column.
+             *
+             * @param style         CSS style/width of the column
+             * @param metadataField metadata field shown in the column
+             * @param titleKey      i18n key of the column header
+             */
             public Column(String style, String metadataField, String titleKey) {
                 this.style = style;
                 this.metadataField = metadataField;
