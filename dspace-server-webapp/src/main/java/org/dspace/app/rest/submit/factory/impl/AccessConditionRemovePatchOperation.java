@@ -73,7 +73,7 @@ public class AccessConditionRemovePatchOperation extends RemovePatchOperation<Ac
 
         if (item != null && item.isArchived() && noLongerHasCustomPolicies(context, item)) {
             List<ResourcePolicy> defaultCollectionPolicies = authorizeService
-                .getPoliciesActionFilter(context, item.getOwningCollection(), Constants.DEFAULT_BITSTREAM_READ);
+                .getPoliciesActionFilter(context, item.getOwningCollection(), Constants.DEFAULT_ITEM_READ);
 
             authorizeService.addDefaultPoliciesNotInPlace(context, item, defaultCollectionPolicies);
         }
