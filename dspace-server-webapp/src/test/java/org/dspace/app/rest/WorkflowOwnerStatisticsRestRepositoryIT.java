@@ -140,20 +140,20 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", hasSize(3)))
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(
+            .andExpect(jsonPath("$._embedded.workflowowners", hasSize(3)))
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(
                 match(firstUser, 6), match(thirdUser, 4), match(secondUser, 3))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 2),
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[1]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[1]", allOf(
                 matchActionCount("editstep.claimaction", 2),
                 matchActionCount("editstep.editaction", 2))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[2]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[2]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 1))));
 
@@ -186,17 +186,17 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", hasSize(3)))
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(
+            .andExpect(jsonPath("$._embedded.workflowowners", hasSize(3)))
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(
                 match(firstUser, 3), match(thirdUser, 2), match(secondUser, 1))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.reviewaction", 2),
                 matchActionCount("editstep.editaction", 1))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[1]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[1]", allOf(
                 matchActionCount("editstep.editaction", 2))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[2]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[2]", allOf(
                 matchActionCount("reviewstep.reviewaction", 1))));
 
     }
@@ -226,17 +226,17 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("size", "2"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(match(firstUser, 6), match(thirdUser, 4))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(match(firstUser, 6), match(thirdUser, 4))))
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 2),
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[1]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[1]", allOf(
                 matchActionCount("editstep.claimaction", 2),
                 matchActionCount("editstep.editaction", 2))));
 
@@ -256,58 +256,58 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -1)))
             .param("endDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(match(firstUser, 4))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(match(firstUser, 4))))
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 1),
                 matchActionCount("reviewstep.reviewaction", 1),
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("endDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(match(firstUser, 4))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(match(firstUser, 4))))
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 1),
                 matchActionCount("reviewstep.reviewaction", 1),
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(match(firstUser, 4))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(match(firstUser, 4))))
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 1),
                 matchActionCount("reviewstep.reviewaction", 1),
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), 1)))
             .param("endDate", formatDate(addDays(new Date(), 2))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowowners").doesNotExist());
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -2)))
             .param("endDate", formatDate(addDays(new Date(), -1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowowners").doesNotExist());
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowowners").doesNotExist());
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("endDate", formatDate(addDays(new Date(), -1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowowners").doesNotExist());
 
     }
 
@@ -343,56 +343,56 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", hasSize(3)))
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(
+            .andExpect(jsonPath("$._embedded.workflowowners", hasSize(3)))
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(
                 match(firstUser, 6), match(thirdUser, 4), match(secondUser, 3))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 2),
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[1]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[1]", allOf(
                 matchActionCount("editstep.claimaction", 2),
                 matchActionCount("editstep.editaction", 2))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[2]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[2]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("collection", collection.getID().toString()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(match(firstUser, 6), match(thirdUser, 2))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(match(firstUser, 6), match(thirdUser, 2))))
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 2),
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[1]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[1]", allOf(
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("collection", anotherCollection.getID().toString()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(match(secondUser, 3), match(thirdUser, 2))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(match(secondUser, 3), match(thirdUser, 2))))
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 1))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[1]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners[1]", allOf(
                 matchActionCount("editstep.claimaction", 1),
                 matchActionCount("editstep.editaction", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("collection", anotherCollection.getID().toString())
             .param("size", "1"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowOwners", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowOwners", contains(match(secondUser, 3))))
-            .andExpect(jsonPath("$._embedded.workflowOwners[0]", allOf(
+            .andExpect(jsonPath("$._embedded.workflowowners", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowowners", contains(match(secondUser, 3))))
+            .andExpect(jsonPath("$._embedded.workflowowners[0]", allOf(
                 matchActionCount("reviewstep.claimaction", 2),
                 matchActionCount("reviewstep.reviewaction", 1))));
 
@@ -402,7 +402,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
     public void testSearchByDateRangeWithNotFoundCollectionScope() throws Exception {
 
         String adminToken = getAuthToken(admin.getEmail(), password);
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("collection", UUID.randomUUID().toString()))
             .andExpect(status().isNotFound());
 
@@ -412,7 +412,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
     public void testSearchByDateRangeWithInvalidCollectionScope() throws Exception {
 
         String adminToken = getAuthToken(admin.getEmail(), password);
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("collection", "invalid"))
             .andExpect(status().isBadRequest());
 
@@ -423,12 +423,12 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("startDate", "invalid date")
             .param("endDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isBadRequest());
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -1)))
             .param("endDate", "18/12/2021"))
             .andExpect(status().isBadRequest());
@@ -439,7 +439,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String token = getAuthToken(eperson.getEmail(), password);
 
-        getClient(token).perform(get("/api/statistics/workflowOwners/search/byDateRange"))
+        getClient(token).perform(get("/api/statistics/workflowowners/search/byDateRange"))
             .andExpect(status().isForbidden());
     }
 
@@ -462,7 +462,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/" + firstUser.getID()))
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/" + firstUser.getID()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", match(firstUser, 6)))
             .andExpect(jsonPath("$", matchActionCount("reviewstep.claimaction", 2)))
@@ -477,7 +477,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/" + firstUser.getID().toString()))
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/" + firstUser.getID().toString()))
             .andExpect(status().isNotFound());
     }
 
@@ -486,7 +486,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/workflowOwners/" + UUID.randomUUID().toString()))
+        getClient(adminToken).perform(get("/api/statistics/workflowowners/" + UUID.randomUUID().toString()))
             .andExpect(status().isNotFound());
     }
 
@@ -495,7 +495,7 @@ public class WorkflowOwnerStatisticsRestRepositoryIT extends AbstractControllerI
 
         String token = getAuthToken(eperson.getEmail(), password);
 
-        getClient(token).perform(get("/api/statistics/workflowOwners/" + UUID.randomUUID().toString()))
+        getClient(token).perform(get("/api/statistics/workflowowners/" + UUID.randomUUID().toString()))
             .andExpect(status().isForbidden());
     }
 

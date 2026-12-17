@@ -129,73 +129,73 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(match("reviewstep", "reviewstep", 3))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("claimaction", 3)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(match("reviewstep", "reviewstep", 3))))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("claimaction", 3)));
 
         ClaimedTask claimedTask = claimTask(firstWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(match("reviewstep", "reviewstep", 3))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]",
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(match("reviewstep", "reviewstep", 3))))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]",
                 matchActionCounts("claimaction", 2, "reviewaction", 1)));
 
         approveClaimedTaskViaRest(user, claimedTask);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("reviewstep", "reviewstep", 2),
                 match("editstep", "editstep", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("claimaction", 2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("claimaction", 1)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("claimaction", 2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("claimaction", 1)));
 
         claimTaskAndReject(secondWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 1),
                 match("editstep", "editstep", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("claimaction", 1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("claimaction", 1)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("claimaction", 1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("claimaction", 1)));
 
         claimTaskAndApprove(thirdWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(match("editstep", "editstep", 2))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("claimaction", 2)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(match("editstep", "editstep", 2))))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("claimaction", 2)));
 
         claimedTask = claimTask(firstWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(match("editstep", "editstep", 2))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]",
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(match("editstep", "editstep", 2))))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]",
                 matchActionCounts("claimaction", 1, "editaction", 1)));
 
         rejectClaimedTaskViaRest(user, claimedTask, "Bad item");
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(match("editstep", "editstep", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("claimaction", 1)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(match("editstep", "editstep", 1))))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("claimaction", 1)));
 
         claimTaskAndApprove(thirdWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics").doesNotExist());
 
     }
 
@@ -219,12 +219,12 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/current")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/current")
             .param("size", "1"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(match("editstep", "editstep", 2))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]",
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(match("editstep", "editstep", 2))))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]",
                 matchActionCounts("claimaction", 1, "editaction", 1)));
 
     }
@@ -242,47 +242,47 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("submit", "submit", 3))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("submit", 3)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("submit", 3)));
 
         ClaimedTask claimedTask = claimTask(firstWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("submit", "submit", 3),
                 match("reviewstep", "reviewstep", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("submit", 3)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("claimaction", 1)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("submit", 3)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("claimaction", 1)));
 
         approveClaimedTaskViaRest(user, claimedTask);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("submit", "submit", 3),
                 match("reviewstep", "reviewstep", 2))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("submit", 3)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]",
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("submit", 3)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]",
                 matchActionCounts("claimaction", 1, "reviewaction", 1)));
 
         claimTaskAndApprove(firstWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(4)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(4)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("submit", "submit", 3),
                 match("reviewstep", "reviewstep", 2),
                 match("editstep", "editstep", 2),
                 match("item", "item", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 3),
                 matchActionCounts("claimaction", 1, "reviewaction", 1),
                 matchActionCounts("claimaction", 1, "editaction", 1),
@@ -290,16 +290,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndReject(secondWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 4),
                 match("submit", "submit", 3),
                 match("editstep", "editstep", 2),
                 match("item", "item", 1),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCounts("claimaction", 2, "reviewaction", 2),
                 matchActionCount("submit", 3),
                 matchActionCounts("claimaction", 1, "editaction", 1),
@@ -308,16 +308,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndApprove(thirdWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 6),
                 match("submit", "submit", 3),
                 match("editstep", "editstep", 2),
                 match("item", "item", 1),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCounts("claimaction", 3, "reviewaction", 3),
                 matchActionCount("submit", 3),
                 matchActionCounts("claimaction", 1, "editaction", 1),
@@ -326,16 +326,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndApprove(thirdWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 6),
                 match("submit", "submit", 3),
                 match("editstep", "editstep", 4),
                 match("item", "item", 2),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCounts("claimaction", 3, "reviewaction", 3),
                 matchActionCount("submit", 3),
                 matchActionCounts("claimaction", 2, "editaction", 2),
@@ -350,16 +350,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndApprove(fourthWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 8),
                 match("submit", "submit", 4),
                 match("editstep", "editstep", 4),
                 match("item", "item", 2),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCounts("claimaction", 4, "reviewaction", 4),
                 matchActionCount("submit", 4),
                 matchActionCounts("claimaction", 2, "editaction", 2),
@@ -368,16 +368,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndReject(fourthWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 8),
                 match("submit", "submit", 4),
                 match("editstep", "editstep", 6),
                 match("item", "item", 2),
                 match("workspace", "workspace", 2))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCounts("claimaction", 4, "reviewaction", 4),
                 matchActionCount("submit", 4),
                 matchActionCounts("claimaction", 3, "editaction", 3),
@@ -400,44 +400,44 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("submit", "submit", 3))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("submit", 3)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("submit", 3)));
 
         ClaimedTask claimedTask = claimTask(firstWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(1)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(1)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("submit", "submit", 3))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("submit", 3)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("submit", 3)));
 
         approveClaimedTaskViaRest(user, claimedTask);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("submit", "submit", 3),
                 match("reviewstep", "reviewstep", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCount("submit", 3)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("reviewaction", 1)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]", matchActionCount("submit", 3)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("reviewaction", 1)));
 
         claimTaskAndApprove(firstWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(4)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(4)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("submit", "submit", 3),
                 match("reviewstep", "reviewstep", 1),
                 match("editstep", "editstep", 1),
                 match("item", "item", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 3),
                 matchActionCount("reviewaction", 1),
                 matchActionCount("editaction", 1),
@@ -445,16 +445,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndReject(secondWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 2),
                 match("submit", "submit", 3),
                 match("editstep", "editstep", 1),
                 match("item", "item", 1),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("reviewaction", 2),
                 matchActionCount("submit", 3),
                 matchActionCount("editaction", 1),
@@ -463,16 +463,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndApprove(thirdWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 3),
                 match("submit", "submit", 3),
                 match("editstep", "editstep", 1),
                 match("item", "item", 1),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("reviewaction", 3),
                 matchActionCount("submit", 3),
                 matchActionCount("editaction", 1),
@@ -481,16 +481,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndApprove(thirdWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 3),
                 match("submit", "submit", 3),
                 match("editstep", "editstep", 2),
                 match("item", "item", 2),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("reviewaction", 3),
                 matchActionCount("submit", 3),
                 matchActionCount("editaction", 2),
@@ -505,16 +505,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndApprove(fourthWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 4),
                 match("submit", "submit", 4),
                 match("editstep", "editstep", 2),
                 match("item", "item", 2),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("reviewaction", 4),
                 matchActionCount("submit", 4),
                 matchActionCount("editaction", 2),
@@ -523,16 +523,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         claimTaskAndReject(fourthWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 4),
                 match("submit", "submit", 4),
                 match("editstep", "editstep", 3),
                 match("item", "item", 2),
                 match("workspace", "workspace", 2))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("reviewaction", 4),
                 matchActionCount("submit", 4),
                 matchActionCount("editaction", 3),
@@ -559,15 +559,16 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("size", "2"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("reviewstep", "reviewstep", 5),
                 match("submit", "submit", 4))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCounts("claimaction", 3, "reviewaction", 2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("submit", 4)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]",
+                matchActionCounts("claimaction", 3, "reviewaction", 2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("submit", 4)));
 
     }
 
@@ -589,58 +590,61 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -1)))
             .param("endDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("reviewstep", "reviewstep", 5),
                 match("submit", "submit", 4))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCounts("claimaction", 3, "reviewaction", 2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("submit", 4)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]",
+                matchActionCounts("claimaction", 3, "reviewaction", 2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("submit", 4)));
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("endDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("reviewstep", "reviewstep", 5),
                 match("submit", "submit", 4))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCounts("claimaction", 3, "reviewaction", 2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("submit", 4)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]",
+                matchActionCounts("claimaction", 3, "reviewaction", 2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("submit", 4)));
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", contains(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", contains(
                 match("reviewstep", "reviewstep", 5),
                 match("submit", "submit", 4))))
-            .andExpect(jsonPath("$._embedded.workflowSteps[0]", matchActionCounts("claimaction", 3, "reviewaction", 2)))
-            .andExpect(jsonPath("$._embedded.workflowSteps[1]", matchActionCount("submit", 4)));
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[0]",
+                matchActionCounts("claimaction", 3, "reviewaction", 2)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics[1]", matchActionCount("submit", 4)));
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), 1)))
             .param("endDate", formatDate(addDays(new Date(), 2))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics").doesNotExist());
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -2)))
             .param("endDate", formatDate(addDays(new Date(), -1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics").doesNotExist());
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics").doesNotExist());
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("endDate", formatDate(addDays(new Date(), -1))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps").doesNotExist());
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics").doesNotExist());
 
     }
 
@@ -670,44 +674,44 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(4)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(4)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 4),
                 match("submit", "submit", 4),
                 match("editstep", "editstep", 3),
                 match("item", "item", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 4),
                 matchActionCounts("claimaction", 2, "reviewaction", 2),
                 matchActionCounts("claimaction", 2, "editaction", 1),
                 matchActionCount("approve", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("collection", collection.getID().toString()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(4)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(4)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 2),
                 match("submit", "submit", 2),
                 match("editstep", "editstep", 2),
                 match("item", "item", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 2),
                 matchActionCounts("claimaction", 1, "reviewaction", 1),
                 matchActionCounts("claimaction", 1, "editaction", 1),
                 matchActionCount("approve", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("collection", anotherCollection.getID().toString()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(3)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(3)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 2),
                 match("submit", "submit", 2),
                 match("editstep", "editstep", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 2),
                 matchActionCounts("claimaction", 1, "reviewaction", 1),
                 matchActionCount("claimaction", 1))));
@@ -716,49 +720,49 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
         claimTaskAndApprove(fourthWorkflowItem, user);
         claimTaskAndApprove(fourthWorkflowItem, user);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 8),
                 match("submit", "submit", 4),
                 match("editstep", "editstep", 5),
                 match("item", "item", 2),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 4),
                 matchActionCounts("claimaction", 4, "reviewaction", 4),
                 matchActionCounts("claimaction", 3, "editaction", 2),
                 matchActionCount("approve", 2),
                 matchActionCount("reject", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("collection", collection.getID().toString()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(5)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(5)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 4),
                 match("submit", "submit", 2),
                 match("editstep", "editstep", 2),
                 match("item", "item", 1),
                 match("workspace", "workspace", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 2),
                 matchActionCounts("claimaction", 2, "reviewaction", 2),
                 matchActionCounts("claimaction", 1, "editaction", 1),
                 matchActionCount("approve", 1),
                 matchActionCount("reject", 1))));
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("collection", anotherCollection.getID().toString()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$._embedded.workflowSteps", hasSize(4)))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", hasSize(4)))
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 match("reviewstep", "reviewstep", 4),
                 match("submit", "submit", 2),
                 match("editstep", "editstep", 3),
                 match("item", "item", 1))))
-            .andExpect(jsonPath("$._embedded.workflowSteps", containsInAnyOrder(
+            .andExpect(jsonPath("$._embedded.workflowstepstatistics", containsInAnyOrder(
                 matchActionCount("submit", 2),
                 matchActionCounts("claimaction", 2, "reviewaction", 2),
                 matchActionCounts("claimaction", 2, "editaction", 1),
@@ -770,7 +774,7 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
     public void testSearchByDateRangeWithNotFoundCollectionScope() throws Exception {
 
         String adminToken = getAuthToken(admin.getEmail(), password);
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("collection", UUID.randomUUID().toString()))
             .andExpect(status().isNotFound());
 
@@ -780,7 +784,7 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
     public void testSearchByDateRangeWithInvalidCollectionScope() throws Exception {
 
         String adminToken = getAuthToken(admin.getEmail(), password);
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("collection", "invalid"))
             .andExpect(status().isBadRequest());
 
@@ -791,12 +795,12 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("startDate", "invalid date")
             .param("endDate", formatDate(addDays(new Date(), 1))))
             .andExpect(status().isBadRequest());
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/search/byDateRange")
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange")
             .param("startDate", formatDate(addDays(new Date(), -1)))
             .param("endDate", "18/12/2021"))
             .andExpect(status().isBadRequest());
@@ -807,7 +811,7 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String token = getAuthToken(eperson.getEmail(), password);
 
-        getClient(token).perform(get("/api/statistics/wfSteps/search/byDateRange"))
+        getClient(token).perform(get("/api/statistics/workflowstepstatistics/search/byDateRange"))
             .andExpect(status().isForbidden());
     }
 
@@ -834,28 +838,28 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String stepName = "reviewstep";
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/" + stepName))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/" + stepName))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", match(stepName, stepName, 6)))
             .andExpect(jsonPath("$", matchActionCounts("claimaction", 3, "reviewaction", 3)));
 
         configurationService.setProperty("statistics.workflow.actions-to-filter", "claimaction");
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/" + stepName))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/" + stepName))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", match(stepName, stepName, 3)))
             .andExpect(jsonPath("$", matchActionCount("reviewaction", 3)));
 
         stepName = "item";
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/" + stepName))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/" + stepName))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", match(stepName, stepName, 1)))
             .andExpect(jsonPath("$", matchActionCount("approve", 1)));
 
         stepName = "workspace";
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/" + stepName))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/" + stepName))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", match(stepName, stepName, 2)))
             .andExpect(jsonPath("$", matchActionCount("reject", 2)));
@@ -869,12 +873,12 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/" + stepName))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/" + stepName))
             .andExpect(status().isNotFound());
 
         stepName = "archived";
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/" + stepName))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/" + stepName))
             .andExpect(status().isNotFound());
     }
 
@@ -883,7 +887,7 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String adminToken = getAuthToken(admin.getEmail(), password);
 
-        getClient(adminToken).perform(get("/api/statistics/wfSteps/" + UUID.randomUUID().toString()))
+        getClient(adminToken).perform(get("/api/statistics/workflowstepstatistics/" + UUID.randomUUID().toString()))
             .andExpect(status().isNotFound());
     }
 
@@ -892,7 +896,7 @@ public class WorkflowStepStatisticsRestRepositoryIT extends AbstractControllerIn
 
         String token = getAuthToken(eperson.getEmail(), password);
 
-        getClient(token).perform(get("/api/statistics/wfSteps/archived"))
+        getClient(token).perform(get("/api/statistics/workflowstepstatistics/archived"))
             .andExpect(status().isForbidden());
     }
 

@@ -20,9 +20,9 @@ import org.dspace.app.rest.RestResourceController;
 @SuppressWarnings({ "serial", "rawtypes" })
 public class WorkflowOwnerStatisticsRest extends BaseObjectRest<String> {
 
-    public static final String NAME = "workflowOwner";
+    public static final String NAME = "workflowowner";
     public static final String CATEGORY = RestModel.STATISTICS;
-    public static final String NAME_PLURAL = "workflowOwners";
+    public static final String NAME_PLURAL = "workflowowners";
 
     private String name;
 

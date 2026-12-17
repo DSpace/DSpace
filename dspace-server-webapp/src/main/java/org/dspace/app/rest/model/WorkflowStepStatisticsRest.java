@@ -22,8 +22,8 @@ import org.dspace.app.rest.RestResourceController;
 @SuppressWarnings({ "serial", "rawtypes" })
 public class WorkflowStepStatisticsRest extends BaseObjectRest<String> {
 
-    public static final String NAME = "workflowStep";
-    public static final String NAME_PLURAL = "wfSteps";
+    public static final String NAME = "workflowstepstatistic";
+    public static final String NAME_PLURAL = "workflowstepstatistics";
     public static final String CATEGORY = RestModel.STATISTICS;
 
     private String name;
