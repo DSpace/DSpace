@@ -105,6 +105,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
         public String getStyle();
     }
 
+    /**
+     * Browse component: lists the browse indexes (browseNames) available in the section.
+     */
     public static class DynamicLayoutBrowseComponentRest implements DynamicLayoutSectionComponentRest {
 
         private List<String> browseNames;
@@ -144,6 +147,10 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
 
     }
 
+    /**
+     * Top component: shows the first numberOfItems items of a discovery configuration,
+     * sorted by sortField and order, with optional thumbnails.
+     */
     public static class DynamicLayoutTopComponentRest implements DynamicLayoutSectionComponentRest {
 
         private String discoveryConfigurationName;
@@ -263,6 +270,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
         }
     }
 
+    /**
+     * Facet component: shows the facets of a discovery configuration, facetsPerRow per row.
+     */
     public static class DynamicLayoutFacetComponentRest implements DynamicLayoutSectionComponentRest {
 
         private String discoveryConfigurationName;
@@ -317,6 +327,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
         }
     }
 
+    /**
+     * Search component: search box with searchType, initialStatements and displayTitle.
+     */
     public static class DynamicLayoutSearchComponentRest implements DynamicLayoutSectionComponentRest {
 
         private String discoveryConfigurationName;
@@ -403,6 +416,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
         }
     }
 
+    /**
+     * Text row component: single text row with the content of contentType, ordered by order.
+     */
     public static class DynamicLayoutTextRowComponentRest implements DynamicLayoutSectionComponentRest,
         Comparable<DynamicLayoutTextRowComponentRest> {
 
@@ -456,6 +472,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
         }
     }
 
+    /**
+     * Text box component: group of text rows.
+     */
     public static class DynamicLayoutTextBoxComponentRest implements DynamicLayoutSectionComponentRest {
 
         private final List<DynamicLayoutTextRowComponentRest> textRows;
@@ -492,6 +511,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
         }
     }
 
+    /**
+     * Counters component: counters based on a discovery configuration, with icon, entity name and link.
+     */
     public static class DynamicLayoutCountersComponentRest implements DynamicLayoutSectionComponentRest {
 
         private final String style;
@@ -590,6 +612,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
 
     }
 
+    /**
+     * Multi column top component: top items shown as a table whose columns are listed in columnList.
+     */
     public static class DynamicLayoutMultiColumnTopComponentRest implements DynamicLayoutSectionComponentRest {
 
         private String discoveryConfigurationName;
@@ -708,6 +733,9 @@ public class DynamicLayoutSectionRest extends BaseObjectRest<String> {
             return numberOfItems;
         }
 
+        /**
+         * Column of the table: CSS style/width, metadataField shown and titleKey (i18n header key).
+         */
         public static class Column {
             private final String style;
             private final String metadataField;

@@ -18,8 +18,8 @@ import org.dspace.layout.DynamicLayoutSectionComponent;
 import org.springframework.stereotype.Component;
 
 /**
- * extension of {@link DynamicLayoutTopComponentConverter} to convert
- * {@link org.dspace.layout.DynamicLayoutMultiColumnTopComponent} to rest.
+ * Converter of DynamicLayoutMultiColumnTopComponent into DynamicLayoutMultiColumnTopComponentRest,
+ * including the list of Columns.
  *
  * @author Corrado Lombardi (corrado.lombardi at 4science.it)
  *

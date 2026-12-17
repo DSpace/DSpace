@@ -131,6 +131,9 @@ public class DynamicLayoutMultiColumnTopComponent implements DynamicLayoutSectio
         return numberOfItems;
     }
 
+    /**
+     * A column of a DynamicLayoutMultiColumnTopComponent: metadata field shown per item, column header and CSS style.
+     */
     public static class Column {
         private String style;
         private String metadataField;
