@@ -10,6 +10,7 @@ package org.dspace.app.rest.repository.patch.operation;
 import java.sql.SQLException;
 import java.util.List;
 
+import org.dspace.app.rest.converter.ItemConverter;
 import org.dspace.app.rest.exception.DSpaceBadRequestException;
 import org.dspace.app.rest.exception.UnprocessableEntityException;
 import org.dspace.app.rest.model.MetadataValueRest;
@@ -23,6 +24,7 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.DSpaceObjectService;
 import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,6 +42,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class DSpaceObjectMetadataCopyOperation<R extends DSpaceObject> extends PatchOperation<R> {
+
+    @Autowired
+    private ItemConverter itemConverter;
 
     @Autowired
     DSpaceObjectMetadataPatchUtils metadataPatchUtils;
@@ -67,6 +72,10 @@ public class DSpaceObjectMetadataCopyOperation<R extends DSpaceObject> extends P
     private void copy(Context context, DSpaceObject dso, DSpaceObjectService dsoService, MetadataField metadataField,
                       String indexToCopyFrom) {
         metadataPatchUtils.checkMetadataFieldNotNull(metadataField);
+        if (dso instanceof Item && !itemConverter.checkMetadataFieldVisibility(context, (Item) dso, metadataField)) {
+            throw new AccessDeniedException(
+                    "Current user does not have permission to execute patch operation on " + metadataField);
+        }
         List<MetadataValue> metadataValues = dsoService.getMetadata(dso, metadataField.getMetadataSchema().getName(),
                 metadataField.getElement(), metadataField.getQualifier(), Item.ANY);
         try {
