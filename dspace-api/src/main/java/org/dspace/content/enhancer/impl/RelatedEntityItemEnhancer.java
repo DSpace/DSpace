@@ -79,6 +79,14 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
     @Autowired
     private MetadataSecurityService metadataSecurityService;
 
+    /**
+     * All items are eligible for relationship-based enhancement; the presence of relationships to
+     * process is evaluated during {@link #enhance(Context, Item, boolean)}.
+     *
+     * @param context the DSpace context
+     * @param item    the item to check
+     * @return always {@code true}
+     */
     @Override
     public boolean canEnhance(Context context, Item item) {
         return true;

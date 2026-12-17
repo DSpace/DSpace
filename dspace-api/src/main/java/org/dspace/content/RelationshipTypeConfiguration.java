@@ -113,10 +113,21 @@ public class RelationshipTypeConfiguration {
             && (rightEntityTypes.isEmpty() || rightEntityTypes.contains(ownerEntityType)));
     }
 
+    /**
+     * Returns the additional metadata generators configured for the left endpoint.
+     *
+     * @return an immutable map of target metadata field names to generators
+     */
     public Map<String, RelationshipMetadataGenerator> getLeftMetadataGenerators() {
         return Map.copyOf(leftMetadataGenerators);
     }
 
+    /**
+     * Sets the additional metadata generators configured for the left endpoint.
+     *
+     * @param leftMetadataGenerators map of target metadata field names to generators
+     * @throws IllegalArgumentException if any generator is {@code null}
+     */
     public void setLeftMetadataGenerators(Map<String, RelationshipMetadataGenerator> leftMetadataGenerators) {
         if (leftMetadataGenerators.values().stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Metadata generators cannot be null on the left endpoint");
@@ -125,10 +136,21 @@ public class RelationshipTypeConfiguration {
         this.leftMetadataGenerators = new HashMap<>(leftMetadataGenerators);
     }
 
+    /**
+     * Returns the additional metadata generators configured for the right endpoint.
+     *
+     * @return an immutable map of target metadata field names to generators
+     */
     public Map<String, RelationshipMetadataGenerator> getRightMetadataGenerators() {
         return Map.copyOf(rightMetadataGenerators);
     }
 
+    /**
+     * Sets the additional metadata generators configured for the right endpoint.
+     *
+     * @param rightMetadataGenerators map of target metadata field names to generators
+     * @throws IllegalArgumentException if any generator is {@code null}
+     */
     public void setRightMetadataGenerators(Map<String, RelationshipMetadataGenerator> rightMetadataGenerators) {
         if (rightMetadataGenerators.values().stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Metadata generators cannot be null on the right endpoint");

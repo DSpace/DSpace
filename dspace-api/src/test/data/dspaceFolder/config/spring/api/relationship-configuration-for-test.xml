@@ -14,30 +14,30 @@
            http://www.springframework.org/schema/beans/spring-beans-2.5.xsd"
 >
 
-  <!-- Test-only: copies person.email, which is hidden by default (metadata.hide.person.email) -->
-  <bean id="testHiddenEmailMetadataGenerator"
-        class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
-    <property name="sourceField" value="person.email" />
-  </bean>
+    <!-- Test-only: copies person.email, which is hidden by default (metadata.hide.person.email) -->
+    <bean id="testHiddenEmailMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="person.email" />
+    </bean>
 
-  <bean id="testPublicationAdvisorRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
-    <property name="id" value="authority:dc.contributor.advisor" />
-    <property name="leftEntityTypes">
-      <set>
-        <value>Publication</value>
-      </set>
-    </property>
-    <property name="rightEntityTypes">
-      <set>
-        <value>Person</value>
-      </set>
-    </property>
-    <property name="leftPrimaryMetadataField" value="dc.contributor.advisor" />
-    <property name="leftMetadataGenerators">
-      <map>
-        <entry key="ds-rel-test.additional.email" value-ref="testHiddenEmailMetadataGenerator" />
-      </map>
-    </property>
-  </bean>
+    <bean id="testPublicationAdvisorRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:dc.contributor.advisor" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>Publication</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>Person</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="dc.contributor.advisor" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="ds-rel-test.additional.email" value-ref="testHiddenEmailMetadataGenerator" />
+            </map>
+        </property>
+    </bean>
 
 </beans>

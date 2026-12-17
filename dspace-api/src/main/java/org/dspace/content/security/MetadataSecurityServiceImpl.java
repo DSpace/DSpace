@@ -167,6 +167,7 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
         return getPermissionFilteredMetadata(context, dso, values);
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<MetadataValue> getPublicMetadataValues(Item item) {
         if (item == null) {
@@ -181,6 +182,7 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<MetadataValue> getPublicMetadataValues(Item item, String schema, String element, String qualifier) {
         if (item == null) {
@@ -196,6 +198,7 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean isPublicMetadataValue(Item item, MetadataValue metadataValue) {
         if (item == null || metadataValue == null) {

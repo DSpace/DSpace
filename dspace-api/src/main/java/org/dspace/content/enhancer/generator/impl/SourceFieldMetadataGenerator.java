@@ -35,6 +35,7 @@ public class SourceFieldMetadataGenerator implements RelationshipMetadataGenerat
 
     private String sourceField;
 
+    /** {@inheritDoc} */
     @Override
     public String getSourceField() {
         return sourceField;
@@ -49,6 +50,7 @@ public class SourceFieldMetadataGenerator implements RelationshipMetadataGenerat
         this.sourceField = sourceField;
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<MetadataValueDTO> extract(MetadataSource source) {
         MetadataFieldName fieldName = new MetadataFieldName(getSourceField());

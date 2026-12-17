@@ -138,6 +138,7 @@ public class AuthorityBackedRelationshipServiceImpl implements AuthorityBackedRe
         relationshipService.delete(context, relationship);
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean removeMetadataValue(Context context, MetadataValue value,
                                        DSpaceObject metadataOwnerWithActiveIterator)
@@ -158,6 +159,7 @@ public class AuthorityBackedRelationshipServiceImpl implements AuthorityBackedRe
         return true;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void removeAdditionalRelationshipMetadata(Context context, Relationship relationship,
                                                      List<MetadataValue> values)

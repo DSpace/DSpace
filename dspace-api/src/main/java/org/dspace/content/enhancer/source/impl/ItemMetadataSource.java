@@ -38,6 +38,7 @@ public class ItemMetadataSource implements MetadataSource {
         this.itemService = itemService;
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<RawMetadataValue> getValues(String field) {
         if (field == null) {

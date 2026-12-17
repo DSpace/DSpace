@@ -231,16 +231,17 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
 
     /**
      * Validates that primary metadata fields exist in the metadata registry and filters out
-     * additional metadata fields that are not registered.
+     * metadata generators whose additional or source metadata fields are not registered.
      *
-     * Missing primary metadata fields and missing generator source fields invalidate the relationship configuration.
-     * Missing additional metadata fields are logged and excluded from the resolved configuration.
+     * Missing primary metadata fields invalidate the relationship configuration and raise an exception.
+     * Missing generator additional or source metadata fields are logged and the affected generators are excluded
+     * from the resolved configuration.
      *
      * @param context       current DSpace context
      * @param configuration relationship configuration to validate
-     * @return the original configuration if all fields are valid, or a filtered configuration
-     *         containing only registered additional metadata fields
-     * @throws RelationshipConfigurationException if a configured primary or source metadata field does not exist
+     * @return the original configuration if all generators are retained, or a filtered configuration
+     *         containing only generators with registered additional and source metadata fields
+     * @throws RelationshipConfigurationException if a configured primary metadata field does not exist
      * @throws SQLException if an error occurs while accessing the metadata registry
      */
     private RelationshipTypeConfiguration validateMetadataFields(Context context,
@@ -305,14 +306,14 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
      *
      * Missing additional metadata fields are logged as errors without invalidating the relationship configuration.
      * Because every generator backs an additional field, a generator whose source field is missing is logged and
-     * dropped as well, following the same severity rule.
+     * dropped as well, following the same severity rule. This method never throws
+     * {@link RelationshipConfigurationException}.
      *
      * @param context         current DSpace context
      * @param configurationId stable identifier of the relationship configuration
      * @param side            endpoint owning the generators
      * @param generators      additional metadata generators keyed by target metadata field
-     * @return a map containing only generators for registered metadata fields
-     * @throws RelationshipConfigurationException if a generator source metadata field does not exist
+     * @return a map containing only generators whose target and source metadata fields are registered
      * @throws SQLException if an error occurs while accessing the metadata registry
      */
     private Map<String, RelationshipMetadataGenerator> filterMetadataGenerators(
@@ -581,6 +582,7 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
         return isPrimaryField(configuration, relationship, metadataValue);
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean isMetadataDeletable(Context context, Relationship relationship, MetadataValue metadataValue)
         throws SQLException {
@@ -643,6 +645,7 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
             : configuration.getRightAdditionalMetadataFields();
     }
 
+    /** {@inheritDoc} */
     @Override
     public Optional<RelationshipMetadataGenerator> getMetadataGenerator(Context context,
                                                                         Relationship relationship, Item endpoint,
