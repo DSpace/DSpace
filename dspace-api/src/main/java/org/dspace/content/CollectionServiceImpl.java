@@ -1257,6 +1257,7 @@ public class CollectionServiceImpl extends DSpaceObjectServiceImpl<Collection> i
         InProgressSubmission<Integer> inProgressSubmission = findInProgressSubmission(context, item);
         return inProgressSubmission != null ? inProgressSubmission.getCollection() : null;
     }
+
     private InProgressSubmission<Integer> findInProgressSubmission(Context context, Item item) throws SQLException {
         WorkspaceItem workspaceItem = workspaceItemService.findByItem(context, item);
         return workspaceItem != null ? workspaceItem : workflowItemService.findByItem(context, item);
