@@ -1734,7 +1734,8 @@ public class DynamicLayoutTabRestRepositoryIT extends AbstractControllerIntegrat
         org.dspace.content.Bitstream bitstream1 = BitstreamBuilder
             .createBitstream(context, original, InputStream.nullInputStream()).withType("other").build();
         org.dspace.content.Bitstream bitstream2 = BitstreamBuilder
-            .createBitstream(context, original, InputStream.nullInputStream()).withType("Logo").build();
+            .createBitstream(context, original, InputStream.nullInputStream())
+            .withType("Logo").withMimeType("image/png").build();
 
         original.setPrimaryBitstreamID(bitstream0);
 
@@ -1786,7 +1787,8 @@ public class DynamicLayoutTabRestRepositoryIT extends AbstractControllerIntegrat
         Bundle original = BundleBuilder.createBundle(context, item).withName("ORIGINAL").build();
         BitstreamBuilder.createBitstream(context, original, InputStream.nullInputStream()).withType("other").build();
         org.dspace.content.Bitstream logo = BitstreamBuilder
-            .createBitstream(context, original, InputStream.nullInputStream()).withType("Logo").build();
+            .createBitstream(context, original, InputStream.nullInputStream())
+            .withType("Logo").withMimeType("image/png").build();
 
         context.restoreAuthSystemState();
 

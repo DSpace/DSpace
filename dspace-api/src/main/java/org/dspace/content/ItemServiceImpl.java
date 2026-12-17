@@ -250,6 +250,9 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
                     primaryBitstream = bitstreamService.getFirstBitstream(item, "ORIGINAL");
                 }
                 thumbBitstream = bitstreamService.getFirstBitstream(item, "THUMBNAIL");
+                if (!bitstreamService.isValidThumbnail(context, thumbBitstream)) {
+                    thumbBitstream = null;
+                }
             }
             if (primaryBitstream != null) {
                 thumbBitstream = bitstreamService.getThumbnail(context, primaryBitstream);
@@ -345,13 +348,14 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
                 return null;
             }
             Bitstream thumbBitstream = bitstreamService.getThumbnail(context, primaryBitstream.get());
-            // If the thumbnail is not available return the non thumbnail bitstream
-            // retrieved in the previous steps
             if (thumbBitstream != null) {
                 return new Thumbnail(thumbBitstream, primaryBitstream.get());
-            } else {
+            }
+            // No generated thumbnail: use the bitstream itself, but only if it can be shown as an image
+            if (bitstreamService.isValidThumbnail(context, primaryBitstream.get())) {
                 return new Thumbnail(primaryBitstream.get(), primaryBitstream.get());
             }
+            return null;
         }
         return null;
     }
