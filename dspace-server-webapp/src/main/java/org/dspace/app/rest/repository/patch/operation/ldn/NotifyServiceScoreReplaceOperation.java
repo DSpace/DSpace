@@ -58,8 +58,8 @@ public class NotifyServiceScoreReplaceOperation extends PatchOperation<NotifySer
         } catch (Exception e) {
             throw new DSpaceBadRequestException(format("Score out of range [0, 1] %s", score));
         }
-        if (scoreBigDecimal.compareTo(java.math.BigDecimal.ZERO) == -1 ||
-            scoreBigDecimal.compareTo(java.math.BigDecimal.ONE) == 1) {
+        if (scoreBigDecimal.compareTo(java.math.BigDecimal.ZERO) < 0 ||
+            scoreBigDecimal.compareTo(java.math.BigDecimal.ONE) > 0) {
             throw new UnprocessableEntityException(format("Score out of range [0, 1] %s", score));
         }
 

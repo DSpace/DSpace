@@ -434,9 +434,8 @@ public class LegacyPluginServiceImpl implements PluginService {
     // true if classname is valid and loadable.
     private boolean checkClassname(String iname, String msg) {
         try {
-            if (Class.forName(iname, true, loader) != null) {
-                return true;
-            }
+            Class.forName(iname, true, loader);
+            return true;
         } catch (ClassNotFoundException ce) {
             log.error("No class definition found for " + msg + ": \"" + iname + "\"");
         }
