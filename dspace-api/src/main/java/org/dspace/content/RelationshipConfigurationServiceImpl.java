@@ -363,6 +363,21 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
     @Override
     public RelationshipTypeConfiguration findForMetadataValue(Context context, MetadataValue value)
         throws SQLException {
+        return findForMetadataValue(context, value, true);
+    }
+
+    @Override
+    public RelationshipTypeConfiguration findForMetadataValueForCreation(Context context, MetadataValue value)
+        throws SQLException {
+        return findForMetadataValue(context, value, false);
+    }
+
+    /**
+     * Resolves the configuration applicable to a metadata value, optionally validating
+     * its fields against the metadata registry.
+     */
+    private RelationshipTypeConfiguration findForMetadataValue(Context context, MetadataValue value, boolean validate)
+        throws SQLException {
 
         String field = fieldName(value);
         String ownerEntityType = itemService.getEntityTypeLabel((Item) value.getDSpaceObject());
@@ -385,13 +400,8 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
         // Relationships must also consider their endpoint types (see resolveConfiguration below).
         RelationshipTypeConfiguration configuration = match != null ? match : fromLinkedEntityAuthority(field);
 
-        // Validate metadata fields against the registry before returning an explicit or authority-derived
-        // configuration.
-        if (configuration != null) {
-            configuration = validateMetadataFields(context, configuration);
-        }
-
-        return configuration;
+        // Defer metadata registry validation for relationship creation workflows.
+        return validate && configuration != null ? validateMetadataFields(context, configuration) : configuration;
     }
 
     /**
@@ -418,7 +428,7 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
             throw new IllegalArgumentException("Unknown relationship configuration " + key);
         }
 
-        // Only normal resolution validates against the registry; classification does not.
+        // Primary/additional classification and pre-creation lookups do not require metadata registry validation.
         return validate ? validateMetadataFields(context, match) : match;
     }
 
@@ -485,6 +495,19 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
         throws SQLException {
         return resolveConfiguration(context, relationship.getRelationshipConfigKey(),
                                     relationship.getLeftItem(), relationship.getRightItem(), true);
+    }
+
+    @Override
+    public ResolvedRelationshipConfiguration resolveRelationshipConfiguration(
+        Context context, Relationship relationship) throws SQLException {
+        return new ResolvedRelationshipConfigurationImpl(relationship, getRelationshipConfig(context, relationship));
+    }
+
+    @Override
+    public RelationshipTypeConfiguration getRelationshipConfigForCreation(Context context, Relationship relationship)
+        throws SQLException {
+        return resolveConfiguration(context, relationship.getRelationshipConfigKey(),
+                                    relationship.getLeftItem(), relationship.getRightItem(), false);
     }
 
     /**
@@ -619,6 +642,22 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
         return primaryField.filter(fieldName(metadataValue)::equals).isPresent();
     }
 
+    /**
+     * Returns the metadata generators configured for the supplied endpoint.
+     *
+     * @param configuration the resolved relationship configuration
+     * @param relationship  the relationship containing the endpoint
+     * @param endpoint      the relationship endpoint
+     * @return the configured metadata generators
+     */
+    private Map<String, RelationshipMetadataGenerator> getMetadataGenerators(
+        RelationshipTypeConfiguration configuration, Relationship relationship, Item endpoint) {
+
+        return isLeftEndpoint(relationship, endpoint)
+            ? configuration.getLeftMetadataGenerators()
+            : configuration.getRightMetadataGenerators();
+    }
+
     @Override
     public boolean isAdditionalMetadata(Context context, Relationship relationship, MetadataValue metadataValue)
         throws SQLException {
@@ -653,13 +692,8 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
         throws SQLException {
 
         RelationshipTypeConfiguration configuration = getRelationshipConfig(context, relationship);
-
-        Map<String, RelationshipMetadataGenerator> generators =
-            isLeftEndpoint(relationship, endpoint)
-                ? configuration.getLeftMetadataGenerators()
-                : configuration.getRightMetadataGenerators();
-
-        return Optional.ofNullable(generators.get(metadataField));
+        return Optional.ofNullable(
+            getMetadataGenerators(configuration, relationship, endpoint).get(metadataField));
     }
 
     /**
@@ -693,5 +727,40 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
     public static String fieldName(MetadataValue value) {
         return value.getSchema() + "." + value.getElement()
             + (value.getQualifier() == null ? "" : "." + value.getQualifier());
+    }
+
+    /**
+     * Associates a validated configuration with the relationship for which
+     * it was resolved.
+     */
+    private final class ResolvedRelationshipConfigurationImpl
+        implements ResolvedRelationshipConfiguration {
+
+        private final Relationship relationship;
+        private final RelationshipTypeConfiguration configuration;
+
+        private ResolvedRelationshipConfigurationImpl(
+            Relationship relationship, RelationshipTypeConfiguration configuration) {
+
+            this.relationship = relationship;
+            this.configuration = configuration;
+        }
+
+        @Override
+        public boolean isPrimaryMetadata(MetadataValue metadataValue) {
+            if (metadataValue == null || metadataValue.getRelationship() == null
+                || !Objects.equals(relationship.getID(), metadataValue.getRelationship().getID())) {
+                throw new IllegalArgumentException(
+                    "Metadata value does not belong to relationship " + relationship.getID());
+            }
+
+            return isPrimaryField(configuration, relationship, metadataValue);
+        }
+
+        @Override
+        public Map<String, RelationshipMetadataGenerator> getMetadataGenerators(Item endpoint) {
+            return RelationshipConfigurationServiceImpl.this.getMetadataGenerators(
+                configuration, relationship, endpoint);
+        }
     }
 }
