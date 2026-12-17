@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
+
 import org.dspace.app.rest.matcher.PageMatcher;
 import org.dspace.app.rest.matcher.StatisticsCategoryMatcher;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
@@ -167,6 +169,20 @@ public class StatisticsCategoryRestRepositoryIT extends AbstractControllerIntegr
                 .andExpect(status().isNotFound());
         getClient().perform(get("/api/statistics/categories/3"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    public void searchObjectNonExistentUUID_Exception() throws Exception {
+        getClient().perform(get("/api/statistics/categories/search/object")
+                .param("uri", "http://localhost:8080/server/api/items/" + UUID.randomUUID()))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    public void searchObjectMalformedURI_Exception() throws Exception {
+        getClient().perform(get("/api/statistics/categories/search/object")
+                .param("uri", "BadUri"))
+            .andExpect(status().isBadRequest());
     }
 
 }

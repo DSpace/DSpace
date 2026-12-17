@@ -28,6 +28,7 @@ import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
@@ -69,7 +70,7 @@ public class StatisticsCategoryRestRepository extends DSpaceRestRepository<Usage
      * @param uri      the URI of the DSpace object, whose UUID is its last path segment
      * @param pageable the pagination information
      * @return a page of usage report categories for the resolved DSpace object
-     * @throws IllegalArgumentException if no DSpace object is found for the URI's UUID
+     * @throws ResourceNotFoundException if no DSpace object is found for the URI's UUID
      */
     @PreAuthorize("permitAll()")
     @SearchRestMethod(name = "object")
@@ -81,7 +82,7 @@ public class StatisticsCategoryRestRepository extends DSpaceRestRepository<Usage
             Context context = obtainContext();
             DSpaceObject dso = dspaceObjectUtil.findDSpaceObject(context, uuid);
             if (dso == null) {
-                throw new IllegalArgumentException("No DSO found with uuid: " + uuid);
+                throw new ResourceNotFoundException("No DSO found with uuid: " + uuid);
             }
             usageReportsCategoriesOfItem = usageReportUtils.getUsageReportsCategoriesOfDSO(context, dso);
         } catch (SQLException | ParseException | SolrServerException | IOException e) {
