@@ -8,8 +8,6 @@
 package org.dspace.content.crosswalk;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.xml.transform.Source;
@@ -105,6 +103,13 @@ public abstract class XSLTCrosswalk extends SelfNamedPlugin {
     private static final String CONFIG_STYLESHEET = ".stylesheet";
 
     /**
+     * Directory (relative to <code>${dspace.dir}/config</code>) whose files, including those in
+     * subdirectories, may be referenced from a crosswalk stylesheet via <code>xsl:include</code>,
+     * <code>xsl:import</code> or <code>document()</code>.
+     */
+    private static final String TRUSTED_STYLESHEET_DIR = "crosswalks";
+
+    /**
      * Derive list of plugin name from DSpace configuration entries
      * for crosswalks.
      *
@@ -173,17 +178,31 @@ public abstract class XSLTCrosswalk extends SelfNamedPlugin {
                             : "Reloading {} XSLT stylesheet from {}"),
                     getPluginInstanceName(), transformFile.toString());
 
-                Source transformSource
-                    = new StreamSource(new FileInputStream(transformFile));
+                // Creating the StreamSource from the File sets its system ID, so that relative
+                // references (e.g. <xsl:include href="datacite/common.xsl"/>) can be resolved.
+                Source transformSource = new StreamSource(transformFile);
+                // Stylesheets are trusted configuration files. Allow them to include/import other
+                // stylesheets, but only from ${dspace.dir}/config/crosswalks (and its subdirectories).
                 TransformerFactory transformerFactory
-                    = XMLUtils.getTransformerFactory();
+                    = XMLUtils.getTrustedTransformerFactory(new String[] {getTrustedStylesheetDir()});
                 transformer = transformerFactory.newTransformer(transformSource);
                 transformLastModified = transformFile.lastModified();
-            } catch (TransformerConfigurationException | FileNotFoundException e) {
+            } catch (TransformerConfigurationException e) {
                 LOG.error("Failed to initialize XSLTCrosswalk({}):  {}",
                           getPluginInstanceName(), e.toString());
             }
         }
         return transformer;
+    }
+
+    /**
+     * @return absolute path of the directory from which crosswalk stylesheets may include or import
+     *         other stylesheets: <code>${dspace.dir}/config/crosswalks</code> and its subdirectories.
+     */
+    protected static String getTrustedStylesheetDir() {
+        ConfigurationService configurationService
+                = DSpaceServicesFactory.getInstance().getConfigurationService();
+        return new File(configurationService.getProperty("dspace.dir") + File.separator + "config",
+                        TRUSTED_STYLESHEET_DIR).getAbsolutePath();
     }
 }
