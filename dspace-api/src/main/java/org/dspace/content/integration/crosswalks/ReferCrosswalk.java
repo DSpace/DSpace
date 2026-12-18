@@ -548,42 +548,72 @@ public class ReferCrosswalk implements ItemExportCrosswalk {
         }
     }
 
+    /**
+     * Sets the converter applied to the generated values.
+     */
     public void setConverter(Converter<String, String> converter) {
         this.converter = converter;
     }
 
+    /**
+     * Sets the processor applied to the generated lines before they are written.
+     */
     public void setLinesPostProcessor(Consumer<List<String>> linesPostProcessor) {
         this.linesPostProcessor = linesPostProcessor;
     }
 
+    /**
+     * Sets the name of the template file used when several items are exported.
+     */
     public void setMultipleItemsTemplateFileName(String multipleItemsTemplateFileName) {
         this.multipleItemsTemplateFileName = multipleItemsTemplateFileName;
     }
 
+    /**
+     * Returns the name of the template file used when several items are exported.
+     */
     public String getMultipleItemsTemplateFileName() {
         return multipleItemsTemplateFileName;
     }
 
+    /**
+     * Returns the name of the template file used to build the output.
+     */
     public String getTemplateFileName() {
         return templateFileName;
     }
 
+    /**
+     * Sets the name of the template file used to build the output.
+     */
     public void setTemplateFileName(String templateFileName) {
         this.templateFileName = templateFileName;
     }
 
+    /**
+     * Returns the MIME type of the generated file.
+     */
     public String getMimeType() {
         return mimeType;
     }
 
+    /**
+     * Sets the MIME type of the generated file.
+     */
     public void setMimeType(String mimeType) {
         this.mimeType = mimeType;
     }
 
+    /**
+     * Sets the name of the generated file.
+     */
     public void setFileName(String fileName) {
         this.fileName = fileName;
     }
 
+    /**
+     * Sets the entity type of the items supported by this crosswalk.
+     */
     public void setEntityType(String entityType) {
         this.entityType = entityType;
     }
@@ -611,18 +641,30 @@ public class ReferCrosswalk implements ItemExportCrosswalk {
         this.publiclyReadable = isPubliclyReadable;
     }
 
+    /**
+     * Returns the names of the groups allowed to use this crosswalk.
+     */
     public List<String> getAllowedGroups() {
         return allowedGroups;
     }
 
+    /**
+     * Sets the names of the groups allowed to use this crosswalk.
+     */
     public void setAllowedGroups(List<String> allowedGroups) {
         this.allowedGroups = allowedGroups;
     }
 
+    /**
+     * Returns the mapper used to resolve virtual fields.
+     */
     public VirtualFieldMapper getVirtualFieldMapper() {
         return virtualFieldMapper;
     }
 
+    /**
+     * Sets the mapper used to resolve virtual fields.
+     */
     public void setVirtualFieldMapper(
         VirtualFieldMapper virtualFieldMapper) {
         this.virtualFieldMapper = virtualFieldMapper;

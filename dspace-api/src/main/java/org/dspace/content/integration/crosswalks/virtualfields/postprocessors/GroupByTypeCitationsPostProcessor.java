@@ -180,42 +180,72 @@ public class GroupByTypeCitationsPostProcessor implements VirtualFieldCitationsP
         return StringUtils.isNotBlank(type) ? type : defaultType;
     }
 
+    /**
+     * Returns the item service.
+     */
     public ItemService getItemService() {
         return itemService;
     }
 
+    /**
+     * Sets the item service.
+     */
     public void setItemService(ItemService itemService) {
         this.itemService = itemService;
     }
 
+    /**
+     * Returns the type used for the items without a type.
+     */
     public String getDefaultType() {
         return defaultType;
     }
 
+    /**
+     * Sets the type used for the items without a type.
+     */
     public void setDefaultType(String defaultType) {
         this.defaultType = defaultType;
     }
 
+    /**
+     * Returns the types that must come first, in order.
+     */
     public List<String> getFixedTypesOrder() {
         return fixedTypesOrder;
     }
 
+    /**
+     * Sets the types that must come first, in order.
+     */
     public void setFixedTypesOrder(List<String> fixedTypesOrder) {
         this.fixedTypesOrder = fixedTypesOrder;
     }
 
+    /**
+     * Returns the converter used to translate the types.
+     */
     public SimpleMapConverter getTypeConverter() {
         return typeConverter;
     }
 
+    /**
+     * Sets the converter used to translate the types.
+     */
     public void setTypeConverter(SimpleMapConverter typeConverter) {
         this.typeConverter = typeConverter;
     }
 
+    /**
+     * Checks whether a header is added before each group of types.
+     */
     public boolean isTypeHeaderAdditionEnabled() {
         return typeHeaderAdditionEnabled;
     }
 
+    /**
+     * Sets whether a header is added before each group of types.
+     */
     public void setTypeHeaderAdditionEnabled(boolean addTypeHeader) {
         this.typeHeaderAdditionEnabled = addTypeHeader;
     }

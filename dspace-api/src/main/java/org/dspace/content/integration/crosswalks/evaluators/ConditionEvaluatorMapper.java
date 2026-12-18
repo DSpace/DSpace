@@ -20,18 +20,30 @@ public class ConditionEvaluatorMapper {
 
     private final Map<String, ConditionEvaluator> conditionEvaluators;
 
+    /**
+     * Creates a new instance of ConditionEvaluatorMapper.
+     */
     public ConditionEvaluatorMapper(Map<String, ConditionEvaluator> conditionEvaluators) {
         this.conditionEvaluators = conditionEvaluators;
     }
 
+    /**
+     * Returns the names of the registered condition evaluators.
+     */
     public Set<String> getConditionEvaluatorNames() {
         return conditionEvaluators.keySet();
     }
 
+    /**
+     * Returns the condition evaluator registered with the given name.
+     */
     public ConditionEvaluator getConditionEvaluator(String name) {
         return conditionEvaluators.get(name);
     }
 
+    /**
+     * Checks whether a condition evaluator is registered with the given name.
+     */
     public boolean contains(String name) {
         return conditionEvaluators.containsKey(name);
     }

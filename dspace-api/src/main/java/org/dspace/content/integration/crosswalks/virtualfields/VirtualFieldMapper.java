@@ -20,23 +20,38 @@ public class VirtualFieldMapper {
 
     private final Map<String, VirtualField> virtualFields;
 
+    /**
+     * Creates a new instance of VirtualFieldMapper.
+     */
     public VirtualFieldMapper(Map<String, VirtualField> virtualFields) {
         super();
         this.virtualFields = virtualFields;
     }
 
+    /**
+     * Returns the names of the registered virtual fields.
+     */
     public Set<String> getVirtualFieldNames() {
         return virtualFields.keySet();
     }
 
+    /**
+     * Returns the virtual field registered with the given name.
+     */
     public VirtualField getVirtualField(String name) {
         return virtualFields.get(name);
     }
 
+    /**
+     * Registers a virtual field with the given name.
+     */
     public void setVirtualField(String name, VirtualField virtualField) {
         virtualFields.put(name, virtualField);
     }
 
+    /**
+     * Checks whether a virtual field is registered with the given name.
+     */
     public boolean contains(String name) {
         return virtualFields.containsKey(name);
     }

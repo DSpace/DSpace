@@ -15,6 +15,10 @@ import org.dspace.content.service.ItemService;
 import org.dspace.handle.service.HandleService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Rule that builds a URL for an item from the first configured field with a value
+ * ({@code [[handle]]} resolves to the item handle).
+ */
 public class ComplexUrlRule {
     @Autowired
     private ItemService itemService;
@@ -22,14 +26,23 @@ public class ComplexUrlRule {
     private HandleService handleService;
     private List<String> fields;
 
+    /**
+     * Returns the metadata fields evaluated by this rule.
+     */
     public List<String> getFields() {
         return fields;
     }
 
+    /**
+     * Sets the metadata fields evaluated by this rule.
+     */
     public void setFields(List<String> fields) {
         this.fields = fields;
     }
 
+    /**
+     * Returns the URL computed by this rule for the given item.
+     */
     public String getUrl(Item item) {
         String value;
         for (String field : fields) {
@@ -66,10 +79,16 @@ public class ComplexUrlRule {
         return null;
     }
 
+    /**
+     * Sets the item service.
+     */
     public void setItemService(ItemService itemService) {
         this.itemService = itemService;
     }
 
+    /**
+     * Sets the handle service.
+     */
     public void setHandleService(HandleService handleService) {
         this.handleService = handleService;
     }

@@ -14,5 +14,8 @@ package org.dspace.content.integration.crosswalks;
  */
 public interface FileNameDisseminator {
 
+    /**
+     * Returns the name of the file to generate.
+     */
     public String getFileName();
 }

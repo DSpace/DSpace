@@ -21,8 +21,17 @@ public class ItemExportFormatRest extends BaseObjectRest<String> {
 
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Category of the REST resource.
+     */
     public static final String CATEGORY = RestModel.INTEGRATION;
+    /**
+     * Name of the REST resource.
+     */
     public static final String NAME = "itemexportformat";
+    /**
+     * Plural name of the REST resource.
+     */
     public static final String PLURAL_NAME = "itemexportformats";
 
     @Size(max = 256)
@@ -52,26 +61,44 @@ public class ItemExportFormatRest extends BaseObjectRest<String> {
         return RestResourceController.class;
     }
 
+    /**
+     * Returns the MIME type of the export format.
+     */
     public String getMimeType() {
         return mimeType;
     }
 
+    /**
+     * Sets the MIME type of the export format.
+     */
     public void setMimeType(String mimeType) {
         this.mimeType = mimeType;
     }
 
+    /**
+     * Returns the entity type supported by the export format.
+     */
     public String getEntityType() {
         return entityType;
     }
 
+    /**
+     * Sets the entity type supported by the export format.
+     */
     public void setEntityType(String entityTypeId) {
         this.entityType = entityTypeId;
     }
 
+    /**
+     * Returns the multiplicity (single, multiple or both) of the export format.
+     */
     public String getMolteplicity() {
         return molteplicity;
     }
 
+    /**
+     * Sets the multiplicity (single, multiple or both) of the export format.
+     */
     public void setMolteplicity(String molteplicity) {
         this.molteplicity = molteplicity;
     }

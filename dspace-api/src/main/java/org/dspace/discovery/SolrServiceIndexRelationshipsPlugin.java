@@ -40,6 +40,9 @@ public class SolrServiceIndexRelationshipsPlugin implements SolrServiceIndexPlug
     private final RelationshipService relationshipService;
     private final ConfigurationService configurationService;
 
+    /**
+     * Creates a new instance of SolrServiceIndexRelationshipsPlugin.
+     */
     @Autowired
     public SolrServiceIndexRelationshipsPlugin(RelationshipService relationshipService,
                                                final ConfigurationService configurationService) {
@@ -217,6 +220,9 @@ public class SolrServiceIndexRelationshipsPlugin implements SolrServiceIndexPlug
                                                                              .getRightwardType())));
             }
 
+            /**
+             * Returns the maximum number of places of the relationship in the current direction.
+             */
             public int maxRelationPlace(final Relationship relationship) {
                 return maxPlaces.apply(relationship);
             }

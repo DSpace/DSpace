@@ -19,6 +19,9 @@ import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 
+/**
+ * Service that extracts the primary and alternative DOIs of an item.
+ */
 public class ItemDOIService {
 
     static final String DOI_RESOLVER_REGEX = "^(?:https?://[^/]*)/(.*$)";
@@ -44,6 +47,9 @@ public class ItemDOIService {
         return doi;
     }
 
+    /**
+     * Returns the alternative DOIs of the given item.
+     */
     public String[] getAlternativeDOIFromItem(Item item) {
         List<MetadataValue> metadataValueList = itemService.getMetadataByMetadataString(item, DOI_METADATA);
         return getAlternativeDOI(metadataValueList, getPrimaryDOI(metadataValueList));
@@ -53,6 +59,9 @@ public class ItemDOIService {
                                 .map(ItemDOIService::formatDOI).toArray(String[]::new);
     }
 
+    /**
+     * Returns the primary DOI of the given item, or null if there is none.
+     */
     public String getPrimaryDOIFromItem(Item item) {
         return formatDOI(getPrimaryDOI(itemService.getMetadataByMetadataString(item, DOI_METADATA)));
     }

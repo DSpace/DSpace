@@ -303,46 +303,79 @@ public class ZipItemExportCrosswalk implements ItemExportCrosswalk {
         return getZipName();
     }
 
+    /**
+     * Returns the name of the generated zip file.
+     */
     public String getZipName() {
         return zipName;
     }
 
+    /**
+     * Sets the name of the generated zip file.
+     */
     public void setZipName(String zipName) {
         this.zipName = zipName;
     }
 
+    /**
+     * Returns the entity type of the items supported by this crosswalk, if configured.
+     */
     public Optional<String> getEntityType() {
         return Optional.ofNullable(entityType);
     }
 
+    /**
+     * Sets the entity type of the items supported by this crosswalk.
+     */
     public void setEntityType(String entityType) {
         this.entityType = entityType;
     }
 
+    /**
+     * Returns the crosswalk used to generate the metadata file.
+     */
     public StreamDisseminationCrosswalk getCrosswalk() {
         return crosswalk;
     }
 
+    /**
+     * Sets the crosswalk used to generate the metadata file.
+     */
     public void setCrosswalk(StreamDisseminationCrosswalk crosswalk) {
         this.crosswalk = crosswalk;
     }
 
+    /**
+     * Returns the name of the bundle whose bitstreams are added to the zip.
+     */
     public String getBitstreamBundle() {
         return bitstreamBundle;
     }
 
+    /**
+     * Sets the name of the bundle whose bitstreams are added to the zip.
+     */
     public void setBitstreamBundle(String bitstreamBundle) {
         this.bitstreamBundle = bitstreamBundle;
     }
 
+    /**
+     * Sets the name of the metadata file inside the zip.
+     */
     public void setMetadataFileName(String metadataFileName) {
         this.metadataFileName = metadataFileName;
     }
 
+    /**
+     * Returns the names of the groups allowed to use this crosswalk.
+     */
     public List<String> getAllowedGroups() {
         return allowedGroups;
     }
 
+    /**
+     * Sets the names of the groups allowed to use this crosswalk.
+     */
     public void setAllowedGroups(List<String> allowedGroups) {
         this.allowedGroups = allowedGroups;
     }

@@ -50,10 +50,16 @@ public class METSDisseminationCrosswalk
     // Name of the packager plugin actually used by this instance (defaults to METS).
     private final String metsPackagerPlugin;
 
+    /**
+     * Creates a new instance of METSDisseminationCrosswalk.
+     */
     public METSDisseminationCrosswalk() {
         this.metsPackagerPlugin = METS_PACKAGER_PLUGIN;
     }
 
+    /**
+     * Creates a new instance of METSDisseminationCrosswalk.
+     */
     public METSDisseminationCrosswalk(String metsPackagerPlugin) {
         this.metsPackagerPlugin = metsPackagerPlugin;
     }
@@ -91,6 +97,9 @@ public class METSDisseminationCrosswalk
      */
     private String unauthorizedBitstreamHandling;
 
+    /**
+     * Sets how bitstreams the user is not authorized to read are handled.
+     */
     public void setUnauthorizedBitstreamHandling(String unauthorizedBitstreamHandling) {
         this.unauthorizedBitstreamHandling = unauthorizedBitstreamHandling;
     }

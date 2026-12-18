@@ -13,6 +13,9 @@ import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
 
 
+/**
+ * Virtual field that returns the alternative DOIs of an item.
+ */
 public class VirtualFieldAlternativeDOI implements VirtualField {
 
     @Autowired

@@ -140,26 +140,44 @@ public class CSLItemDataCrosswalk implements ItemExportCrosswalk {
         return "Publication".equals(itemService.getEntityType(item));
     }
 
+    /**
+     * Sets the MIME type of the generated file.
+     */
     public void setMimeType(String mimeType) {
         this.mimeType = mimeType;
     }
 
+    /**
+     * Sets the CSL style used to format the citations.
+     */
     public void setStyle(String style) {
         this.style = style;
     }
 
+    /**
+     * Sets the output format of the formatted citations.
+     */
     public void setFormat(String format) {
         this.format = format;
     }
 
+    /**
+     * Sets the name of the generated file.
+     */
     public void setFileName(String fileName) {
         this.fileName = fileName;
     }
 
+    /**
+     * Sets the crosswalk mode (single or multiple items).
+     */
     public void setCrosswalkMode(CrosswalkMode crosswalkMode) {
         this.crosswalkMode = crosswalkMode;
     }
 
+    /**
+     * Returns the configured crosswalk mode, or the default one if none is set.
+     */
     public CrosswalkMode getCrosswalkMode() {
         return Optional.ofNullable(this.crosswalkMode).orElse(ItemExportCrosswalk.super.getCrosswalkMode());
     }

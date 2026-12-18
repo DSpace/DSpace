@@ -169,26 +169,44 @@ public class DocumentCrosswalk implements ItemExportCrosswalk {
         return Objects.equals(itemService.getEntityType(item), entityType);
     }
 
+    /**
+     * Sets the name of the generated file.
+     */
     public void setFileName(String fileName) {
         this.fileName = fileName;
     }
 
+    /**
+     * Sets the name of the template file used to build the output.
+     */
     public void setTemplateFileName(String templateFileName) {
         this.templateFileName = templateFileName;
     }
 
+    /**
+     * Sets the crosswalk used to build the document content.
+     */
     public void setReferCrosswalk(ReferCrosswalk referCrosswalk) {
         this.referCrosswalk = referCrosswalk;
     }
 
+    /**
+     * Sets the MIME type of the generated file.
+     */
     public void setMimeType(String mimeType) {
         this.mimeType = mimeType;
     }
 
+    /**
+     * Sets the entity type of the items supported by this crosswalk.
+     */
     public void setEntityType(String entityType) {
         this.entityType = entityType;
     }
 
+    /**
+     * Returns the entity type of the items supported by this crosswalk, if configured.
+     */
     public Optional<String> getEntityType() {
         return Optional.ofNullable(entityType);
     }

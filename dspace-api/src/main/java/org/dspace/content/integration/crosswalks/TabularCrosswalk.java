@@ -99,6 +99,9 @@ public abstract class TabularCrosswalk implements ItemExportCrosswalk {
     protected List<TabularTemplateLine> templateLines;
 
 
+    /**
+     * Creates the crosswalk and loads the submission form configuration.
+     */
     public TabularCrosswalk() {
 
         try {
@@ -331,26 +334,44 @@ public abstract class TabularCrosswalk implements ItemExportCrosswalk {
         return Objects.equals(itemEntityType, entityType);
     }
 
+    /**
+     * Sets the name of the template file used to build the output.
+     */
     public void setTemplateFileName(String templateFileName) {
         this.templateFileName = templateFileName;
     }
 
+    /**
+     * Sets the name of the generated file.
+     */
     public void setFileName(String fileName) {
         this.fileName = fileName;
     }
 
+    /**
+     * Sets the entity type of the items supported by this crosswalk.
+     */
     public void setEntityType(String entityType) {
         this.entityType = entityType;
     }
 
+    /**
+     * Returns the entity type of the items supported by this crosswalk, if configured.
+     */
     public Optional<String> getEntityType() {
         return Optional.ofNullable(entityType);
     }
 
+    /**
+     * Sets the crosswalk mode (single or multiple items).
+     */
     public void setCrosswalkMode(CrosswalkMode crosswalkMode) {
         this.crosswalkMode = crosswalkMode;
     }
 
+    /**
+     * Returns the configured crosswalk mode, or the default one if none is set.
+     */
     public CrosswalkMode getCrosswalkMode() {
         return Optional.ofNullable(this.crosswalkMode).orElse(ItemExportCrosswalk.super.getCrosswalkMode());
     }

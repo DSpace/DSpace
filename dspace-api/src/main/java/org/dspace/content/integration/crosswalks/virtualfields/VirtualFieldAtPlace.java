@@ -25,11 +25,17 @@ public class VirtualFieldAtPlace implements VirtualField {
 
     private final ItemService itemService;
 
+    /**
+     * Creates a new instance of VirtualFieldAtPlace.
+     */
     @Autowired
     public VirtualFieldAtPlace(ItemService itemService) {
         this.itemService = itemService;
     }
 
+    /**
+     * Returns the values of the virtual field for the given item.
+     */
     public String[] getMetadata(Context context, Item item, String fieldName) {
         String[] virtualFieldName = fieldName.split("\\.", 4);
         if (virtualFieldName.length != 4) {

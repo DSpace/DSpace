@@ -60,26 +60,44 @@ public final class TabularTemplateLine {
         return new TabularTemplateLine(lineSections[0].trim(), lineSections[1].trim());
     }
 
+    /**
+     * Returns the label of the line.
+     */
     public String getLabel() {
         return label;
     }
 
+    /**
+     * Returns the field expression of this line.
+     */
     public String getField() {
         return field;
     }
 
+    /**
+     * Checks whether the field is a virtual field.
+     */
     public boolean isVirtualField() {
         return isNotEmpty(fieldBits) && fieldBits.length > 1 && VIRTUAL_FIELD.equals(fieldBits[0]);
     }
 
+    /**
+     * Checks whether the field is a metadata group field.
+     */
     public boolean isMetadataGroupField() {
         return isNotEmpty(fieldBits) && fieldBits.length == 2 && GROUP_FIELD.equals(fieldBits[0]);
     }
 
+    /**
+     * Returns the virtual field name, or null if the field is not virtual.
+     */
     public String getVirtualFieldName() {
         return isVirtualField() ? fieldBits[1] : null;
     }
 
+    /**
+     * Returns the metadata field of the group, or null if not a metadata group field.
+     */
     public String getMetadataGroupFieldName() {
         return isMetadataGroupField() ? fieldBits[1].replaceAll("-", ".") : null;
     }

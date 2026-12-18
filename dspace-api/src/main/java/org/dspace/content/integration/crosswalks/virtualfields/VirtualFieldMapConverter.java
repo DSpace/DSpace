@@ -28,6 +28,9 @@ public class VirtualFieldMapConverter implements VirtualField {
 
     private final MapConverters mapConverters;
 
+    /**
+     * Creates a new instance of VirtualFieldMapConverter.
+     */
     public VirtualFieldMapConverter(ItemService itemService, MapConverters mapConverters) {
         this.itemService = itemService;
         this.mapConverters = mapConverters;

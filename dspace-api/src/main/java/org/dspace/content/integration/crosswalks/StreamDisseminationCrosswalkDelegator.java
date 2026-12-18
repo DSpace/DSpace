@@ -30,6 +30,9 @@ import org.dspace.utils.DSpace;
 public class StreamDisseminationCrosswalkDelegator extends SelfNamedPlugin
     implements StreamDisseminationCrosswalk, FileNameDisseminator {
 
+    /**
+     * Returns the names of the registered stream dissemination crosswalks.
+     */
     public static String[] getPluginNames() {
         return getStreamDisseminationCrosswalkMapper().getTypes().toArray(new String[] {});
     }

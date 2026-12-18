@@ -19,6 +19,9 @@ import org.dspace.content.MetadataValue;
 import org.dspace.content.service.ItemService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Rule that merges the values of the configured metadata fields into a single string.
+ */
 public class MetadataMergeRule {
     @Autowired
     private ItemService itemService;
@@ -28,14 +31,23 @@ public class MetadataMergeRule {
     private String replacementValue;
     private boolean onlyFirstValues;
 
+    /**
+     * Returns the metadata fields evaluated by this rule.
+     */
     public List<String> getFields() {
         return fields;
     }
 
+    /**
+     * Sets the metadata fields evaluated by this rule.
+     */
     public void setFields(List<String> fields) {
         this.fields = fields;
     }
 
+    /**
+     * Returns the value computed by this rule for the given item.
+     */
     public String getValue(Item item) {
         List<String> values = fields.stream()
                 .flatMap(field -> {
@@ -64,38 +76,65 @@ public class MetadataMergeRule {
     }
 
 
+    /**
+     * Sets the item service.
+     */
     public void setItemService(ItemService itemService) {
         this.itemService = itemService;
     }
 
+    /**
+     * Returns the separator used to join the values.
+     */
     public String getSeparator() {
         return separator;
     }
 
+    /**
+     * Sets the separator used to join the values.
+     */
     public void setSeparator(String separator) {
         this.separator = separator;
     }
 
+    /**
+     * Returns the regex whose matches are replaced in the merged value.
+     */
     public String getReplacementRegex() {
         return replacementRegex;
     }
 
+    /**
+     * Sets the regex whose matches are replaced in the merged value.
+     */
     public void setReplacementRegex(String replacementRegex) {
         this.replacementRegex = replacementRegex;
     }
 
+    /**
+     * Returns the value that replaces the matches of the replacement regex.
+     */
     public String getReplacementValue() {
         return replacementValue;
     }
 
+    /**
+     * Sets the value that replaces the matches of the replacement regex.
+     */
     public void setReplacementValue(String replacementValue) {
         this.replacementValue = replacementValue;
     }
 
+    /**
+     * Checks whether only the first value of each field is used.
+     */
     public boolean isOnlyFirstValues() {
         return onlyFirstValues;
     }
 
+    /**
+     * Sets whether only the first value of each field is used.
+     */
     public void setOnlyFirstValues(boolean onlyFirstValues) {
         this.onlyFirstValues = onlyFirstValues;
     }

@@ -21,6 +21,9 @@ import org.dspace.app.rest.utils.Utils;
 @RelNameDSpaceResource(ItemExportFormatRest.NAME)
 public class ItemExportFormatResource extends DSpaceResource<ItemExportFormatRest> {
 
+    /**
+     * Creates a new instance of ItemExportFormatResource.
+     */
     public ItemExportFormatResource(ItemExportFormatRest data, Utils utils) {
         super(data, utils);
     }

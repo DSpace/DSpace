@@ -37,8 +37,14 @@ import org.springframework.stereotype.Component;
 @Component(ItemExportFormatRest.CATEGORY + "." + ItemExportFormatRest.PLURAL_NAME)
 public class ItemExportFormatRestRepository extends DSpaceRestRepository<ItemExportFormatRest, String> {
 
+    /**
+     * Logger of this class.
+     */
     public static Logger log = org.apache.logging.log4j.LogManager.getLogger(ItemExportFormatRestRepository.class);
 
+    /**
+     * Service used to retrieve the export formats.
+     */
     @Autowired
     public ItemExportFormatService itemExportFormatService;
 
@@ -69,6 +75,9 @@ public class ItemExportFormatRestRepository extends DSpaceRestRepository<ItemExp
         return ItemExportFormatRest.class;
     }
 
+    /**
+     * Returns the export formats supporting the given entity type and multiplicity.
+     */
     @SearchRestMethod(name = "byEntityTypeAndMolteplicity")
     @PreAuthorize("permitAll()")
     public Page<ItemExportFormatRest> byEntityTypeAndMolteplicity(

@@ -13,6 +13,9 @@ import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
 
 
+/**
+ * Virtual field that returns the primary DOI of an item.
+ */
 public class VirtualFieldPrimaryDOI implements VirtualField {
 
     @Autowired

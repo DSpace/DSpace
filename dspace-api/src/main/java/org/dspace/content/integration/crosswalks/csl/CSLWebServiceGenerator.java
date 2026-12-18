@@ -146,6 +146,9 @@ public class CSLWebServiceGenerator implements CSLGenerator {
         return "Status " + getStatusCode(response) + " - " + getContent(response);
     }
 
+    /**
+     * Checks whether the URL of the CSL web service is configured.
+     */
     public boolean isWebServiceAvailable() {
         return StringUtils.isNotBlank(getWebServiceUrl());
     }

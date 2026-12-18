@@ -27,11 +27,17 @@ public class VirtualFieldAuthors implements VirtualField {
 
     private final ItemService itemService;
 
+    /**
+     * Creates a new instance of VirtualFieldAuthors.
+     */
     @Autowired
     public VirtualFieldAuthors(ItemService itemService) {
         this.itemService = itemService;
     }
 
+    /**
+     * Returns the values of the virtual field for the given item.
+     */
     public String[] getMetadata(Context context, Item item, String fieldName) {
 
         List<MetadataValue> authors = itemService.getMetadataByMetadataString(item, "dc.contributor.author");

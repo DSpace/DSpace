@@ -42,6 +42,9 @@ public interface ItemExportCrosswalk extends StreamDisseminationCrosswalk, FileN
         return CrosswalkMode.SINGLE;
     }
 
+    /**
+     * Checks whether the user in the given context may use this crosswalk.
+     */
     public default boolean isAuthorized(Context context) {
         return true;
     }

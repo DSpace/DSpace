@@ -31,6 +31,9 @@ public class VirtualFieldVocabulary implements VirtualField {
 
     private ItemService itemService;
 
+    /**
+     * Creates a new instance of VirtualFieldVocabulary.
+     */
     public VirtualFieldVocabulary(ItemService itemService) {
         this.itemService = itemService;
     }

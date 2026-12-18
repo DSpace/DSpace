@@ -31,18 +31,30 @@ public class CSLResult {
 
     private final String citation;
 
+    /**
+     * Creates a result from a collection of item ids and the citation of each item.
+     */
     public CSLResult(String format, Collection<String> itemIds, String[] citationEntries) {
         this(format, convertToUUIDs(itemIds), citationEntries, null);
     }
 
+    /**
+     * Creates a result from the item ids as strings and the citation of each item.
+     */
     public CSLResult(String format, String[] itemIds, String[] citationEntries) {
         this(format, convertToUUIDs(Arrays.stream(itemIds).collect(Collectors.toList())), citationEntries, null);
     }
 
+    /**
+     * Creates a result from the item ids and the citation of each item.
+     */
     public CSLResult(String format, UUID[] itemIds, String[] citationEntries) {
         this(format, itemIds, citationEntries, null);
     }
 
+    /**
+     * Creates a result from the item ids, the citation of each item and the whole citation.
+     */
     public CSLResult(String format, UUID[] itemIds, String[] citationEntries, String citation) {
 
         this.format = format;
@@ -56,19 +68,31 @@ public class CSLResult {
 
     }
 
+    /**
+     * Builds a result from the given bibliography.
+     */
     public static CSLResult fromBibliography(String format, Bibliography bibliogr, Collection<String> itemIds) {
         UUID[] entryIds = convertToUUIDs(itemIds);
         return new CSLResult(format, entryIds, bibliogr.getEntries(), bibliogr.makeString());
     }
 
+    /**
+     * Returns the ids of the formatted items.
+     */
     public UUID[] getItemIds() {
         return itemIds;
     }
 
+    /**
+     * Returns the formatted citation of each item.
+     */
     public String[] getCitationEntries() {
         return citationEntries;
     }
 
+    /**
+     * Returns the whole formatted citation.
+     */
     public String getCitation() {
         return citation;
     }
@@ -85,6 +109,9 @@ public class CSLResult {
             .toArray(String[]::new);
     }
 
+    /**
+     * Returns the output format of the citations.
+     */
     public String getFormat() {
         return format;
     }

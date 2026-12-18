@@ -49,14 +49,23 @@ public class ComposedVirtualFieldCitationsPostProcessor implements VirtualFieldC
         return name;
     }
 
+    /**
+     * Sets the name of this post processor.
+     */
     public void setName(String name) {
         this.name = name;
     }
 
+    /**
+     * Returns the post processors applied in sequence.
+     */
     public List<VirtualFieldCitationsPostProcessor> getPostProcessors() {
         return postProcessors;
     }
 
+    /**
+     * Sets the post processors applied in sequence.
+     */
     public void setPostProcessors(List<VirtualFieldCitationsPostProcessor> postProcessors) {
         this.postProcessors = postProcessors;
     }

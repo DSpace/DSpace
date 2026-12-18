@@ -19,34 +19,58 @@ public class VirtualFieldBitstreamVO {
     private String mimeType;
     private int limit;
 
+    /**
+     * Returns the name of the bundle containing the bitstreams.
+     */
     public String getBundleName() {
         return bundleName;
     }
 
+    /**
+     * Sets the name of the bundle containing the bitstreams.
+     */
     public void setBundleName(String bundleName) {
         this.bundleName = bundleName;
     }
 
+    /**
+     * Returns the bitstream type.
+     */
     public String getType() {
         return type;
     }
 
+    /**
+     * Sets the bitstream type.
+     */
     public void setType(String type) {
         this.type = type;
     }
 
+    /**
+     * Returns the MIME type of the bitstreams.
+     */
     public String getMimeType() {
         return mimeType;
     }
 
+    /**
+     * Sets the MIME type of the bitstreams.
+     */
     public void setMimeType(String mimeType) {
         this.mimeType = mimeType;
     }
 
+    /**
+     * Returns the maximum number of bitstreams to consider.
+     */
     public int getLimit() {
         return limit;
     }
 
+    /**
+     * Sets the maximum number of bitstreams to consider.
+     */
     public void setLimit(int limit) {
         this.limit = limit;
     }

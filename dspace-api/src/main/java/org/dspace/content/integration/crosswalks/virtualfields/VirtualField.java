@@ -17,11 +17,17 @@ import org.dspace.content.Item;
  */
 public interface VirtualField extends VirtualFieldDisseminator, VirtualFieldIngester {
 
+    /**
+     * Adds a value to the given virtual field of the item. By default the value is ignored and true is returned.
+     */
     public default boolean addMetadata(Item item, String fieldName, String value) {
         // NOOP - we won't add any metadata yet, we'll pick it up when we finalize the item
         return true;
     }
 
+    /**
+     * Completes the processing of the item. By default nothing is done and false is returned.
+     */
     public default boolean finalizeItem(Item item) {
         return false;
     }

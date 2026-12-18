@@ -34,6 +34,9 @@ public class METSStreamDisseminationCrosswalk implements StreamDisseminationCros
 
     private METSDisseminationCrosswalk metsDisseminationCrosswalk;
 
+    /**
+     * Initializes the crosswalk with the METS packager plugin.
+     */
     @PostConstruct
     public void setup() {
         metsDisseminationCrosswalk = new METSDisseminationCrosswalk("AIP");

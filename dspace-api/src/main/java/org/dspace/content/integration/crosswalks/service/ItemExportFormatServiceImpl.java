@@ -30,6 +30,9 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 public class ItemExportFormatServiceImpl implements ItemExportFormatService {
 
+    /**
+     * Mapper of the available stream dissemination crosswalks.
+     */
     @Autowired
     public StreamDisseminationCrosswalkMapper streamDissiminatorCrosswalkMapper;
 

@@ -26,11 +26,20 @@ public class VirtualFieldPersonName implements VirtualField {
 
     private static Logger log = LogManager.getLogger(VirtualFieldPersonName.class);
 
+    /**
+     * Name of the virtual field that returns the last name.
+     */
     public static final String LAST_NAME = "lastName";
+    /**
+     * Name of the virtual field that returns the first name.
+     */
     public static final String FIRST_NAME = "firstName";
 
     private final ItemService itemService;
 
+    /**
+     * Creates a new instance of VirtualFieldPersonName.
+     */
     @Autowired
     public VirtualFieldPersonName(ItemService itemService) {
         this.itemService = itemService;

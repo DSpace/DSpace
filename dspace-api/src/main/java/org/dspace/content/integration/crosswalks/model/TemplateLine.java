@@ -69,88 +69,148 @@ public final class TemplateLine {
         this.fieldBits = field != null ? field.split("\\.") : null;
     }
 
+    /**
+     * Returns the text placed before the field value.
+     */
     public String getBeforeField() {
         return beforeField;
     }
 
+    /**
+     * Returns the text placed after the field value.
+     */
     public String getAfterField() {
         return afterField;
     }
 
+    /**
+     * Returns the field expression of this line.
+     */
     public String getField() {
         return field;
     }
 
+    /**
+     * Returns the dot-separated parts of the field expression.
+     */
     public String[] getFieldBits() {
         return fieldBits;
     }
 
+    /**
+     * Checks whether the field is a virtual field.
+     */
     public boolean isVirtualField() {
         return isNotEmpty(fieldBits) && fieldBits.length > 1 && VIRTUAL_FIELD.equals(fieldBits[0]);
     }
 
+    /**
+     * Checks whether the field is the item template field.
+     */
     public boolean isTemplateField() {
         return ITEM_TEMPLATE_FIELD.equals(field);
     }
 
 
+    /**
+     * Checks whether the field starts a metadata group.
+     */
     public boolean isMetadataGroupStartField() {
         return isMetadataGroupField() && GROUP_START_FIELD.equals(fieldBits[2]);
     }
 
+    /**
+     * Checks whether the field ends a metadata group.
+     */
     public boolean isMetadataGroupEndField() {
         return isMetadataGroupField() && GROUP_END_FIELD.equals(fieldBits[2]);
     }
 
+    /**
+     * Checks whether the field is a metadata group field.
+     */
     public boolean isMetadataGroupField() {
         return isNotEmpty(fieldBits) && fieldBits.length == 3 && METADATA_GROUP_FIELD.equals(fieldBits[0]);
     }
 
 
+    /**
+     * Checks whether the field starts a relation group.
+     */
     public boolean isRelationGroupStartField() {
         return isRelationGroupField() && GROUP_START_FIELD.equals(fieldBits[2]);
     }
 
+    /**
+     * Checks whether the field ends the relation group with the given name.
+     */
     public boolean isRelationGroupEndField(String relationName) {
         return isRelationGroupField() && GROUP_END_FIELD.equals(fieldBits[2]) && getRelationName().equals(relationName);
     }
 
+    /**
+     * Checks whether the field is a relation group field.
+     */
     public boolean isRelationGroupField() {
         return isNotEmpty(fieldBits) && fieldBits.length == 3 && RELATION_GROUP_FIELD.equals(fieldBits[0]);
     }
 
 
+    /**
+     * Checks whether the field starts an if group.
+     */
     public boolean isIfGroupStartField() {
         return isIfGroupField() && GROUP_START_FIELD.equals(fieldBits[fieldBits.length - 1]);
     }
 
+    /**
+     * Checks whether the field ends the if group with the given condition.
+     */
     public boolean isIfGroupEndField(String ifCondition) {
         return isIfGroupField() && GROUP_END_FIELD.equals(fieldBits[fieldBits.length - 1])
             && getIfCondition().equals(ifCondition);
     }
 
+    /**
+     * Checks whether the field is an if group field.
+     */
     public boolean isIfGroupField() {
         return isNotEmpty(fieldBits) && IF_GROUP_FIELD.equals(fieldBits[0]);
     }
 
 
+    /**
+     * Returns the virtual field name, or null if the field is not virtual.
+     */
     public String getVirtualFieldName() {
         return isVirtualField() ? fieldBits[1] : null;
     }
 
+    /**
+     * Returns the metadata field of the group, or null if not a metadata group field.
+     */
     public String getMetadataGroupFieldName() {
         return isMetadataGroupField() ? fieldBits[1].replaceAll("-", ".") : null;
     }
 
+    /**
+     * Returns the relation name, or null if the field is not a relation group field.
+     */
     public String getRelationName() {
         return isRelationGroupField() ? fieldBits[1] : null;
     }
 
+    /**
+     * Returns the condition of the if group, or null if not an if group field.
+     */
     public String getIfCondition() {
         return isIfGroupField() ? join(".", Arrays.copyOfRange(fieldBits, 1, fieldBits.length - 1)) : null;
 
     }
 
+    /**
+     * Returns the name of the if condition without negation, or null if not an if group field.
+     */
     public String getIfConditionName() {
         if (!isIfGroupField()) {
             return null;

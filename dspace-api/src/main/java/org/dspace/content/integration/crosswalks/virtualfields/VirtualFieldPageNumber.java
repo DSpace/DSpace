@@ -26,11 +26,17 @@ public class VirtualFieldPageNumber implements VirtualField {
 
     private final ItemService itemService;
 
+    /**
+     * Creates a new instance of VirtualFieldPageNumber.
+     */
     @Autowired
     public VirtualFieldPageNumber(ItemService itemService) {
         this.itemService = itemService;
     }
 
+    /**
+     * Returns the values of the virtual field for the given item.
+     */
     public String[] getMetadata(Context context, Item item, String fieldName) {
         List<MetadataValue> dcvs = itemService.getMetadataByMetadataString(item, "oaire.citation.startPage");
         List<MetadataValue> dcvs2 = itemService.getMetadataByMetadataString(item, "oaire.citation.endPage");

@@ -326,6 +326,9 @@ public class ProcessServiceImpl implements ProcessService {
         return process.getBitstreams();
     }
 
+    /**
+     * Returns the total number of processes.
+     */
     public int countTotal(Context context) throws SQLException {
         return processDAO.countRows(context);
     }

@@ -20,10 +20,16 @@ public class MapConverters {
 
     private final Map<String, SimpleMapConverter> mapConverters;
 
+    /**
+     * Creates a new instance of MapConverters.
+     */
     public MapConverters(Map<String, SimpleMapConverter> mapConverters) {
         this.mapConverters = mapConverters;
     }
 
+    /**
+     * Returns the converter registered with the given name, if any.
+     */
     public Optional<SimpleMapConverter> getConverter(String name) {
         return Optional.ofNullable(this.mapConverters.get(name));
     }

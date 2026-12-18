@@ -170,6 +170,9 @@ public class XlsCollectionCrosswalk implements ItemExportCrosswalk {
             }
         }
     }
+    /**
+     * Sets the handler used to report the progress of the running process.
+     */
     public void setHandler(DSpaceRunnableHandler handler) {
         this.handler = handler;
     }

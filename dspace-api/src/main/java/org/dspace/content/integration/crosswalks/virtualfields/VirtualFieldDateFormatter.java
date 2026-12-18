@@ -35,6 +35,9 @@ public class VirtualFieldDateFormatter implements VirtualField {
 
     private final ItemService itemService;
 
+    /**
+     * Creates a new instance of VirtualFieldDateFormatter.
+     */
     public VirtualFieldDateFormatter(ItemService itemService) {
         this.itemService = itemService;
     }

@@ -23,6 +23,9 @@ public class CSLGeneratorFactory {
     @Autowired
     private CSLWebServiceGenerator webServiceGenerator;
 
+    /**
+     * Returns the CSL generator to use, the web service one if configured, the local one otherwise.
+     */
     public CSLGenerator getCSLGenerator() {
         return webServiceGenerator.isWebServiceAvailable() ? webServiceGenerator : nestedGenerator;
     }

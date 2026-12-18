@@ -27,11 +27,17 @@ public class VirtualFieldRefererType implements VirtualField {
 
     private final ConfigurationService configurationService;
 
+    /**
+     * Creates a new instance of VirtualFieldRefererType.
+     */
     @Autowired
     public VirtualFieldRefererType(ConfigurationService configurationService) {
         this.configurationService = configurationService;
     }
 
+    /**
+     * Returns the values of the virtual field for the given item.
+     */
     public String[] getMetadata(Context context, Item item, String fieldName) {
         String[] virtualFieldName = fieldName.split("\\.");
         String qualifier = virtualFieldName[2];

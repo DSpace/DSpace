@@ -134,10 +134,20 @@ public class DSpaceListItemDataProvider extends ListItemDataProvider {
 
     private SimpleMapConverter typeConverter;
 
+    /**
+     * Creates a provider that reads the CSL data from items using the given service.
+     *
+     * @param itemService the item service used to read item metadata
+     */
     public DSpaceListItemDataProvider(ItemService itemService) {
         this.itemService = itemService;
     }
 
+    /**
+     * Converts the given item to CSL item data and adds it to this provider.
+     *
+     * @param item the item to process
+     */
     public void processItem(Item item) {
         CSLItemDataBuilder itemBuilder = new CSLItemDataBuilder();
         itemBuilder.id(String.valueOf(item.getID()));
@@ -150,12 +160,20 @@ public class DSpaceListItemDataProvider extends ListItemDataProvider {
         this.items.put(cslItemData.getId(), cslItemData);
     }
 
+    /**
+     * Converts all the given items to CSL item data and adds them to this provider.
+     *
+     * @param items the items to process
+     */
     public void processItems(Iterator<Item> items) {
         while (items.hasNext()) {
             processItem(items.next());
         }
     }
 
+    /**
+     * Returns the collected CSL items serialized as a pretty-printed JSON document.
+     */
     public String toJson() {
         JsonBuilder jsonBuilder = new MapJsonBuilderFactory().createJsonBuilder();
         jsonBuilder.add("items", jsonBuilder.toJson(this.items.values()));
@@ -395,634 +413,1108 @@ public class DSpaceListItemDataProvider extends ListItemDataProvider {
         }
     }
 
+    /**
+     * Returns the metadata field used for the CSL id variable.
+     */
     public String getId() {
         return id;
     }
 
+    /**
+     * Returns the metadata field used for the CSL type variable.
+     */
     public String getType() {
         return type;
     }
 
+    /**
+     * Returns the metadata field used for the CSL categories variable.
+     */
     public String getCategories() {
         return categories;
     }
 
+    /**
+     * Returns the metadata field used for the CSL language variable.
+     */
     public String getLanguage() {
         return language;
     }
 
+    /**
+     * Returns the metadata field used for the CSL journal abbreviation variable.
+     */
     public String getJournalAbbreviation() {
         return journalAbbreviation;
     }
 
+    /**
+     * Returns the metadata field used for the CSL short title variable.
+     */
     public String getShortTitle() {
         return shortTitle;
     }
 
+    /**
+     * Returns the metadata field used for the CSL author variable.
+     */
     public String getAuthor() {
         return author;
     }
 
+    /**
+     * Returns the metadata field used for the CSL collection editor variable.
+     */
     public String getCollectionEditor() {
         return collectionEditor;
     }
 
+    /**
+     * Returns the metadata field used for the CSL composer variable.
+     */
     public String getComposer() {
         return composer;
     }
 
+    /**
+     * Returns the metadata field used for the CSL container author variable.
+     */
     public String getContainerAuthor() {
         return containerAuthor;
     }
 
+    /**
+     * Returns the metadata field used for the CSL director variable.
+     */
     public String getDirector() {
         return director;
     }
 
+    /**
+     * Returns the metadata field used for the CSL editor variable.
+     */
     public String getEditor() {
         return editor;
     }
 
+    /**
+     * Returns the metadata field used for the CSL editorial director variable.
+     */
     public String getEditorialDirector() {
         return editorialDirector;
     }
 
+    /**
+     * Returns the metadata field used for the CSL interviewer variable.
+     */
     public String getInterviewer() {
         return interviewer;
     }
 
+    /**
+     * Returns the metadata field used for the CSL illustrator variable.
+     */
     public String getIllustrator() {
         return illustrator;
     }
 
+    /**
+     * Returns the metadata field used for the CSL original author variable.
+     */
     public String getOriginalAuthor() {
         return originalAuthor;
     }
 
+    /**
+     * Returns the metadata field used for the CSL recipient variable.
+     */
     public String getRecipient() {
         return recipient;
     }
 
+    /**
+     * Returns the metadata field used for the CSL reviewed author variable.
+     */
     public String getReviewedAuthor() {
         return reviewedAuthor;
     }
 
+    /**
+     * Returns the metadata field used for the CSL translator variable.
+     */
     public String getTranslator() {
         return translator;
     }
 
+    /**
+     * Returns the metadata field used for the CSL accessed variable.
+     */
     public String getAccessed() {
         return accessed;
     }
 
+    /**
+     * Returns the metadata field used for the CSL container variable.
+     */
     public String getContainer() {
         return container;
     }
 
+    /**
+     * Returns the metadata field used for the CSL event date variable.
+     */
     public String getEventDate() {
         return eventDate;
     }
 
+    /**
+     * Returns the metadata field used for the CSL issued variable.
+     */
     public String getIssued() {
         return issued;
     }
 
+    /**
+     * Returns the metadata field used for the CSL original date variable.
+     */
     public String getOriginalDate() {
         return originalDate;
     }
 
+    /**
+     * Returns the metadata field used for the CSL submitted variable.
+     */
     public String getSubmitted() {
         return submitted;
     }
 
+    /**
+     * Returns the metadata field used for the CSL abstract variable.
+     */
     public String getAbstrct() {
         return abstrct;
     }
 
+    /**
+     * Returns the metadata field used for the CSL annote variable.
+     */
     public String getAnnote() {
         return annote;
     }
 
+    /**
+     * Returns the metadata field used for the CSL archive variable.
+     */
     public String getArchive() {
         return archive;
     }
 
+    /**
+     * Returns the metadata field used for the CSL archive location variable.
+     */
     public String getArchiveLocation() {
         return archiveLocation;
     }
 
+    /**
+     * Returns the metadata field used for the CSL archive place variable.
+     */
     public String getArchivePlace() {
         return archivePlace;
     }
 
+    /**
+     * Returns the metadata field used for the CSL authority variable.
+     */
     public String getAuthority() {
         return authority;
     }
 
+    /**
+     * Returns the metadata field used for the CSL call number variable.
+     */
     public String getCallNumber() {
         return callNumber;
     }
 
+    /**
+     * Returns the metadata field used for the CSL chapter number variable.
+     */
     public String getChapterNumber() {
         return chapterNumber;
     }
 
+    /**
+     * Returns the metadata field used for the CSL citation number variable.
+     */
     public String getCitationNumber() {
         return citationNumber;
     }
 
+    /**
+     * Returns the metadata field used for the CSL citation label variable.
+     */
     public String getCitationLabel() {
         return citationLabel;
     }
 
+    /**
+     * Returns the metadata field used for the CSL collection number variable.
+     */
     public String getCollectionNumber() {
         return collectionNumber;
     }
 
+    /**
+     * Returns the metadata field used for the CSL collection title variable.
+     */
     public String getCollectionTitle() {
         return collectionTitle;
     }
 
+    /**
+     * Returns the metadata field used for the CSL container title variable.
+     */
     public CascadeMetadataRule getContainerTitle() {
         return containerTitle;
     }
 
+    /**
+     * Returns the metadata field used for the CSL container title short variable.
+     */
     public String getContainerTitleShort() {
         return containerTitleShort;
     }
 
+    /**
+     * Returns the metadata field used for the CSL dimensions variable.
+     */
     public String getDimensions() {
         return dimensions;
     }
 
+    /**
+     * Returns the metadata field used for the CSL DOI variable.
+     */
     public String getDOI() {
         return DOI;
     }
 
+    /**
+     * Returns the metadata field used for the CSL edition variable.
+     */
     public String getEdition() {
         return edition;
     }
 
+    /**
+     * Returns the metadata field used for the CSL event variable.
+     */
     public String getEvent() {
         return event;
     }
 
+    /**
+     * Returns the metadata field used for the CSL event place variable.
+     */
     public String getEventPlace() {
         return eventPlace;
     }
 
+    /**
+     * Returns the metadata field used for the CSL first reference note number variable.
+     */
     public String getFirstReferenceNoteNumber() {
         return firstReferenceNoteNumber;
     }
 
+    /**
+     * Returns the metadata field used for the CSL genre variable.
+     */
     public String getGenre() {
         return genre;
     }
 
+    /**
+     * Returns the metadata field used for the CSL ISBN variable.
+     */
     public String getISBN() {
         return ISBN;
     }
 
+    /**
+     * Returns the metadata field used for the CSL ISSN variable.
+     */
     public String getISSN() {
         return ISSN;
     }
 
+    /**
+     * Returns the metadata field used for the CSL issue variable.
+     */
     public String getIssue() {
         return issue;
     }
 
+    /**
+     * Returns the metadata field used for the CSL jurisdiction variable.
+     */
     public String getJurisdiction() {
         return jurisdiction;
     }
 
+    /**
+     * Returns the metadata field used for the CSL keyword variable.
+     */
     public String getKeyword() {
         return keyword;
     }
 
+    /**
+     * Returns the metadata field used for the CSL locator variable.
+     */
     public String getLocator() {
         return locator;
     }
 
+    /**
+     * Returns the metadata field used for the CSL medium variable.
+     */
     public String getMedium() {
         return medium;
     }
 
+    /**
+     * Returns the metadata field used for the CSL note variable.
+     */
     public String getNote() {
         return note;
     }
 
+    /**
+     * Returns the metadata field used for the CSL number variable.
+     */
     public String getNumber() {
         return number;
     }
 
+    /**
+     * Returns the metadata field used for the CSL number of pages variable.
+     */
     public String getNumberOfPages() {
         return numberOfPages;
     }
 
+    /**
+     * Returns the metadata field used for the CSL number of volumes variable.
+     */
     public String getNumberOfVolumes() {
         return numberOfVolumes;
     }
 
+    /**
+     * Returns the metadata field used for the CSL original publisher variable.
+     */
     public String getOriginalPublisher() {
         return originalPublisher;
     }
 
+    /**
+     * Returns the metadata field used for the CSL original publisher place variable.
+     */
     public String getOriginalPublisherPlace() {
         return originalPublisherPlace;
     }
 
+    /**
+     * Returns the metadata field used for the CSL original title variable.
+     */
     public String getOriginalTitle() {
         return originalTitle;
     }
 
+    /**
+     * Returns the metadata field used for the CSL page variable.
+     */
     public String getPage() {
         return page;
     }
 
+    /**
+     * Returns the metadata field used for the CSL page first variable.
+     */
     public String getPageFirst() {
         return pageFirst;
     }
 
+    /**
+     * Returns the metadata field used for the CSL PMCID variable.
+     */
     public String getPMCID() {
         return PMCID;
     }
 
+    /**
+     * Returns the metadata field used for the CSL PMID variable.
+     */
     public String getPMID() {
         return PMID;
     }
 
+    /**
+     * Returns the metadata field used for the CSL publisher variable.
+     */
     public String getPublisher() {
         return publisher;
     }
 
+    /**
+     * Returns the metadata field used for the CSL publisher place variable.
+     */
     public String getPublisherPlace() {
         return publisherPlace;
     }
 
+    /**
+     * Returns the metadata field used for the CSL references variable.
+     */
     public String getReferences() {
         return references;
     }
 
+    /**
+     * Returns the metadata field used for the CSL reviewed title variable.
+     */
     public String getReviewedTitle() {
         return reviewedTitle;
     }
 
+    /**
+     * Returns the metadata field used for the CSL scale variable.
+     */
     public String getScale() {
         return scale;
     }
 
+    /**
+     * Returns the metadata field used for the CSL section variable.
+     */
     public String getSection() {
         return section;
     }
 
+    /**
+     * Returns the metadata field used for the CSL source variable.
+     */
     public String getSource() {
         return source;
     }
 
+    /**
+     * Returns the metadata field used for the CSL status variable.
+     */
     public String getStatus() {
         return status;
     }
 
+    /**
+     * Returns the metadata field used for the CSL title variable.
+     */
     public String getTitle() {
         return title;
     }
 
+    /**
+     * Returns the metadata field used for the CSL title short variable.
+     */
     public String getTitleShort() {
         return titleShort;
     }
 
+    /**
+     * Returns the metadata field used for the CSL URL variable.
+     */
     public String getURL() {
         return URL;
     }
 
+    /**
+     * Returns the metadata field used for the CSL version variable.
+     */
     public String getVersion() {
         return version;
     }
 
+    /**
+     * Returns the metadata field used for the CSL volume variable.
+     */
     public String getVolume() {
         return volume;
     }
 
+    /**
+     * Returns the metadata field used for the CSL year suffix variable.
+     */
     public String getYearSuffix() {
         return yearSuffix;
     }
 
+    /**
+     * Sets the metadata field used for the CSL id variable.
+     */
     public void setId(String id) {
         this.id = id;
     }
 
+    /**
+     * Sets the metadata field used for the CSL type variable.
+     */
     public void setType(String type) {
         this.type = type;
     }
 
+    /**
+     * Sets the metadata field used for the CSL categories variable.
+     */
     public void setCategories(String categories) {
         this.categories = categories;
     }
 
+    /**
+     * Sets the metadata field used for the CSL language variable.
+     */
     public void setLanguage(String language) {
         this.language = language;
     }
 
+    /**
+     * Sets the metadata field used for the CSL journal abbreviation variable.
+     */
     public void setJournalAbbreviation(String journalAbbreviation) {
         this.journalAbbreviation = journalAbbreviation;
     }
 
+    /**
+     * Sets the metadata field used for the CSL short title variable.
+     */
     public void setShortTitle(String shortTitle) {
         this.shortTitle = shortTitle;
     }
 
+    /**
+     * Sets the metadata field used for the CSL author variable.
+     */
     public void setAuthor(String author) {
         this.author = author;
     }
 
+    /**
+     * Sets the metadata field used for the CSL collection editor variable.
+     */
     public void setCollectionEditor(String collectionEditor) {
         this.collectionEditor = collectionEditor;
     }
 
+    /**
+     * Sets the metadata field used for the CSL composer variable.
+     */
     public void setComposer(String composer) {
         this.composer = composer;
     }
 
+    /**
+     * Sets the metadata field used for the CSL container author variable.
+     */
     public void setContainerAuthor(String containerAuthor) {
         this.containerAuthor = containerAuthor;
     }
 
+    /**
+     * Sets the metadata field used for the CSL director variable.
+     */
     public void setDirector(String director) {
         this.director = director;
     }
 
+    /**
+     * Sets the metadata field used for the CSL editor variable.
+     */
     public void setEditor(String editor) {
         this.editor = editor;
     }
 
+    /**
+     * Sets the metadata field used for the CSL editorial director variable.
+     */
     public void setEditorialDirector(String editorialDirector) {
         this.editorialDirector = editorialDirector;
     }
 
+    /**
+     * Sets the metadata field used for the CSL interviewer variable.
+     */
     public void setInterviewer(String interviewer) {
         this.interviewer = interviewer;
     }
 
+    /**
+     * Sets the metadata field used for the CSL illustrator variable.
+     */
     public void setIllustrator(String illustrator) {
         this.illustrator = illustrator;
     }
 
+    /**
+     * Sets the metadata field used for the CSL original author variable.
+     */
     public void setOriginalAuthor(String originalAuthor) {
         this.originalAuthor = originalAuthor;
     }
 
+    /**
+     * Sets the metadata field used for the CSL recipient variable.
+     */
     public void setRecipient(String recipient) {
         this.recipient = recipient;
     }
 
+    /**
+     * Sets the metadata field used for the CSL reviewed author variable.
+     */
     public void setReviewedAuthor(String reviewedAuthor) {
         this.reviewedAuthor = reviewedAuthor;
     }
 
+    /**
+     * Sets the metadata field used for the CSL translator variable.
+     */
     public void setTranslator(String translator) {
         this.translator = translator;
     }
 
+    /**
+     * Sets the metadata field used for the CSL accessed variable.
+     */
     public void setAccessed(String accessed) {
         this.accessed = accessed;
     }
 
+    /**
+     * Sets the metadata field used for the CSL container variable.
+     */
     public void setContainer(String container) {
         this.container = container;
     }
 
+    /**
+     * Sets the metadata field used for the CSL event date variable.
+     */
     public void setEventDate(String eventDate) {
         this.eventDate = eventDate;
     }
 
+    /**
+     * Sets the metadata field used for the CSL issued variable.
+     */
     public void setIssued(String issued) {
         this.issued = issued;
     }
 
+    /**
+     * Sets the metadata field used for the CSL original date variable.
+     */
     public void setOriginalDate(String originalDate) {
         this.originalDate = originalDate;
     }
 
+    /**
+     * Sets the metadata field used for the CSL submitted variable.
+     */
     public void setSubmitted(String submitted) {
         this.submitted = submitted;
     }
 
+    /**
+     * Sets the metadata field used for the CSL abstract variable.
+     */
     public void setAbstrct(String abstrct) {
         this.abstrct = abstrct;
     }
 
+    /**
+     * Sets the metadata field used for the CSL annote variable.
+     */
     public void setAnnote(String annote) {
         this.annote = annote;
     }
 
+    /**
+     * Sets the metadata field used for the CSL archive variable.
+     */
     public void setArchive(String archive) {
         this.archive = archive;
     }
 
+    /**
+     * Sets the metadata field used for the CSL archive location variable.
+     */
     public void setArchiveLocation(String archiveLocation) {
         this.archiveLocation = archiveLocation;
     }
 
+    /**
+     * Sets the metadata field used for the CSL archive place variable.
+     */
     public void setArchivePlace(String archivePlace) {
         this.archivePlace = archivePlace;
     }
 
+    /**
+     * Sets the metadata field used for the CSL authority variable.
+     */
     public void setAuthority(String authority) {
         this.authority = authority;
     }
 
+    /**
+     * Sets the metadata field used for the CSL call number variable.
+     */
     public void setCallNumber(String callNumber) {
         this.callNumber = callNumber;
     }
 
+    /**
+     * Sets the metadata field used for the CSL chapter number variable.
+     */
     public void setChapterNumber(String chapterNumber) {
         this.chapterNumber = chapterNumber;
     }
 
+    /**
+     * Sets the metadata field used for the CSL citation number variable.
+     */
     public void setCitationNumber(String citationNumber) {
         this.citationNumber = citationNumber;
     }
 
+    /**
+     * Sets the metadata field used for the CSL citation label variable.
+     */
     public void setCitationLabel(String citationLabel) {
         this.citationLabel = citationLabel;
     }
 
+    /**
+     * Sets the metadata field used for the CSL collection number variable.
+     */
     public void setCollectionNumber(String collectionNumber) {
         this.collectionNumber = collectionNumber;
     }
 
+    /**
+     * Sets the metadata field used for the CSL collection title variable.
+     */
     public void setCollectionTitle(String collectionTitle) {
         this.collectionTitle = collectionTitle;
     }
 
+    /**
+     * Sets the metadata field used for the CSL container title variable.
+     */
     public void setContainerTitle(CascadeMetadataRule containerTitle) {
         this.containerTitle = containerTitle;
     }
 
+    /**
+     * Sets the metadata field used for the CSL container title short variable.
+     */
     public void setContainerTitleShort(String containerTitleShort) {
         this.containerTitleShort = containerTitleShort;
     }
 
+    /**
+     * Sets the metadata field used for the CSL dimensions variable.
+     */
     public void setDimensions(String dimensions) {
         this.dimensions = dimensions;
     }
 
+    /**
+     * Sets the metadata field used for the CSL DOI variable.
+     */
     public void setDOI(String DOI) {
         this.DOI = DOI;
     }
 
+    /**
+     * Sets the metadata field used for the CSL edition variable.
+     */
     public void setEdition(String edition) {
         this.edition = edition;
     }
 
+    /**
+     * Sets the metadata field used for the CSL event variable.
+     */
     public void setEvent(String event) {
         this.event = event;
     }
 
+    /**
+     * Sets the metadata field used for the CSL event place variable.
+     */
     public void setEventPlace(String eventPlace) {
         this.eventPlace = eventPlace;
     }
 
+    /**
+     * Sets the metadata field used for the CSL first reference note number variable.
+     */
     public void setFirstReferenceNoteNumber(String firstReferenceNoteNumber) {
         this.firstReferenceNoteNumber = firstReferenceNoteNumber;
     }
 
+    /**
+     * Sets the metadata field used for the CSL genre variable.
+     */
     public void setGenre(String genre) {
         this.genre = genre;
     }
 
+    /**
+     * Sets the metadata field used for the CSL ISBN variable.
+     */
     public void setISBN(String ISBN) {
         this.ISBN = ISBN;
     }
 
+    /**
+     * Sets the metadata field used for the CSL ISSN variable.
+     */
     public void setISSN(String ISSN) {
         this.ISSN = ISSN;
     }
 
+    /**
+     * Sets the metadata field used for the CSL issue variable.
+     */
     public void setIssue(String issue) {
         this.issue = issue;
     }
 
+    /**
+     * Sets the metadata field used for the CSL jurisdiction variable.
+     */
     public void setJurisdiction(String jurisdiction) {
         this.jurisdiction = jurisdiction;
     }
 
+    /**
+     * Sets the metadata field used for the CSL keyword variable.
+     */
     public void setKeyword(String keyword) {
         this.keyword = keyword;
     }
 
+    /**
+     * Sets the metadata field used for the CSL locator variable.
+     */
     public void setLocator(String locator) {
         this.locator = locator;
     }
 
+    /**
+     * Sets the metadata field used for the CSL medium variable.
+     */
     public void setMedium(String medium) {
         this.medium = medium;
     }
 
+    /**
+     * Sets the metadata field used for the CSL note variable.
+     */
     public void setNote(String note) {
         this.note = note;
     }
 
+    /**
+     * Sets the metadata field used for the CSL number variable.
+     */
     public void setNumber(String number) {
         this.number = number;
     }
 
+    /**
+     * Sets the metadata field used for the CSL number of pages variable.
+     */
     public void setNumberOfPages(String numberOfPages) {
         this.numberOfPages = numberOfPages;
     }
 
+    /**
+     * Sets the metadata field used for the CSL number of volumes variable.
+     */
     public void setNumberOfVolumes(String numberOfVolumes) {
         this.numberOfVolumes = numberOfVolumes;
     }
 
+    /**
+     * Sets the metadata field used for the CSL original publisher variable.
+     */
     public void setOriginalPublisher(String originalPublisher) {
         this.originalPublisher = originalPublisher;
     }
 
+    /**
+     * Sets the metadata field used for the CSL original publisher place variable.
+     */
     public void setOriginalPublisherPlace(String originalPublisherPlace) {
         this.originalPublisherPlace = originalPublisherPlace;
     }
 
+    /**
+     * Sets the metadata field used for the CSL original title variable.
+     */
     public void setOriginalTitle(String originalTitle) {
         this.originalTitle = originalTitle;
     }
 
+    /**
+     * Sets the metadata field used for the CSL page variable.
+     */
     public void setPage(String page) {
         this.page = page;
     }
 
+    /**
+     * Sets the metadata field used for the CSL page first variable.
+     */
     public void setPageFirst(String pageFirst) {
         this.pageFirst = pageFirst;
     }
 
+    /**
+     * Sets the metadata field used for the CSL PMCID variable.
+     */
     public void setPMCID(String PMCID) {
         this.PMCID = PMCID;
     }
 
+    /**
+     * Sets the metadata field used for the CSL PMID variable.
+     */
     public void setPMID(String PMID) {
         this.PMID = PMID;
     }
 
+    /**
+     * Sets the metadata field used for the CSL publisher variable.
+     */
     public void setPublisher(String publisher) {
         this.publisher = publisher;
     }
 
+    /**
+     * Sets the metadata field used for the CSL publisher place variable.
+     */
     public void setPublisherPlace(String publisherPlace) {
         this.publisherPlace = publisherPlace;
     }
 
+    /**
+     * Sets the metadata field used for the CSL references variable.
+     */
     public void setReferences(String references) {
         this.references = references;
     }
 
+    /**
+     * Sets the metadata field used for the CSL reviewed title variable.
+     */
     public void setReviewedTitle(String reviewedTitle) {
         this.reviewedTitle = reviewedTitle;
     }
 
+    /**
+     * Sets the metadata field used for the CSL scale variable.
+     */
     public void setScale(String scale) {
         this.scale = scale;
     }
 
+    /**
+     * Sets the metadata field used for the CSL section variable.
+     */
     public void setSection(String section) {
         this.section = section;
     }
 
+    /**
+     * Sets the metadata field used for the CSL source variable.
+     */
     public void setSource(String source) {
         this.source = source;
     }
 
+    /**
+     * Sets the metadata field used for the CSL status variable.
+     */
     public void setStatus(String status) {
         this.status = status;
     }
 
+    /**
+     * Sets the metadata field used for the CSL title variable.
+     */
     public void setTitle(String title) {
         this.title = title;
     }
 
+    /**
+     * Sets the metadata field used for the CSL title short variable.
+     */
     public void setTitleShort(String titleShort) {
         this.titleShort = titleShort;
     }
 
+    /**
+     * Sets the metadata field used for the CSL URL variable.
+     */
     public void setURL(String URL) {
         this.URL = URL;
     }
 
+    /**
+     * Sets the metadata field used for the CSL version variable.
+     */
     public void setVersion(String version) {
         this.version = version;
     }
 
+    /**
+     * Sets the metadata field used for the CSL volume variable.
+     */
     public void setVolume(String volume) {
         this.volume = volume;
     }
 
+    /**
+     * Sets the metadata field used for the CSL year suffix variable.
+     */
     public void setYearSuffix(String yearSuffix) {
         this.yearSuffix = yearSuffix;
     }
 
+    /**
+     * Sets the converter that maps the item type values to CSL types.
+     */
     public void setTypeConverter(SimpleMapConverter typeConverter) {
         this.typeConverter = typeConverter;
     }
 
+    /**
+     * Returns the citation language as a CSL locale, defaulting to en-US.
+     */
     public String getCitationLanguage() {
         if (StringUtils.isBlank(citationLanguage)) {
             return "en-US";
@@ -1040,6 +1532,9 @@ public class DSpaceListItemDataProvider extends ListItemDataProvider {
         }
     }
 
+    /**
+     * Sets the language used to render the citations.
+     */
     public void setCitationLanguage(String citationLanguage) {
         this.citationLanguage = citationLanguage;
     }

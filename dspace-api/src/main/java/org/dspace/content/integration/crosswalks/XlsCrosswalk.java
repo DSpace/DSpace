@@ -86,6 +86,9 @@ public class XlsCrosswalk extends TabularCrosswalk {
         return value;
     }
 
+    /**
+     * Sets the name of the generated sheet.
+     */
     public void setSheetName(String sheetName) {
         this.sheetName = sheetName;
     }

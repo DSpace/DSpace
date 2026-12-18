@@ -14,19 +14,31 @@ import org.dspace.content.Item;
 import org.dspace.content.service.ItemService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * Rule that returns the first non-empty value found by looking at the configured metadata fields in order.
+ */
 public class CascadeMetadataRule {
     @Autowired
     private ItemService itemService;
     private List<String> fields;
 
+    /**
+     * Returns the metadata fields evaluated by this rule.
+     */
     public List<String> getFields() {
         return fields;
     }
 
+    /**
+     * Sets the metadata fields evaluated by this rule.
+     */
     public void setFields(List<String> fields) {
         this.fields = fields;
     }
 
+    /**
+     * Returns the value computed by this rule for the given item.
+     */
     public String getValue(Item item) {
         for (String field : fields) {
             String value = getMetadata(item, field);
@@ -43,6 +55,9 @@ public class CascadeMetadataRule {
         return value;
     }
 
+    /**
+     * Sets the item service.
+     */
     public void setItemService(ItemService itemService) {
         this.itemService = itemService;
     }

@@ -26,5 +26,8 @@ import org.dspace.core.Context;
  */
 public interface VirtualFieldDisseminator {
 
+    /**
+     * Returns the values of the virtual field for the given item.
+     */
     public String[] getMetadata(Context context, Item item, String fieldName);
 }

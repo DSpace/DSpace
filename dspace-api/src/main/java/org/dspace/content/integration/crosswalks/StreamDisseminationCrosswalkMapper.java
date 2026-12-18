@@ -24,18 +24,30 @@ public class StreamDisseminationCrosswalkMapper {
 
     private final Map<String, StreamDisseminationCrosswalk> map;
 
+    /**
+     * Creates a new instance of StreamDisseminationCrosswalkMapper.
+     */
     public StreamDisseminationCrosswalkMapper(Map<String, StreamDisseminationCrosswalk> map) {
         this.map = map;
     }
 
+    /**
+     * Returns the stream dissemination crosswalk for the given type.
+     */
     public StreamDisseminationCrosswalk getByType(String type) {
         return map.get(type);
     }
 
+    /**
+     * Returns the types of the registered crosswalks.
+     */
     public Set<String> getTypes() {
         return map.keySet();
     }
 
+    /**
+     * Returns the registered crosswalks that support item export, by type.
+     */
     public Map<String, ItemExportCrosswalk> getAllItemExportCrosswalks() {
         return map.entrySet().stream()
             .filter(entry -> isItemExportCrosswalk(entry.getValue()))

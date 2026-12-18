@@ -80,6 +80,9 @@ public class VirtualFieldBitstream implements VirtualField {
 
     private final Map<String, Set<String>> bitstreamMIMETypeMap;
 
+    /**
+     * Creates a new instance of VirtualFieldBitstream.
+     */
     public VirtualFieldBitstream(ItemService itemService, BitstreamStorageService bitstreamStorageService,
                                  BitstreamService bitstreamService, ConfigurationService configurationService,
                                  Map<String, String> bitstreamTypeMap, Map<String, Set<String>> bitstreamMIMETypeMap) {
