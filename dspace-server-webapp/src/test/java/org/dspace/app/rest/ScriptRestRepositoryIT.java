@@ -37,6 +37,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.collections4.CollectionUtils;
 import org.dspace.app.rest.converter.DSpaceRunnableParameterConverter;
 import org.dspace.app.rest.matcher.BitstreamMatcher;
+import org.dspace.app.rest.matcher.PageMatcher;
 import org.dspace.app.rest.matcher.ProcessMatcher;
 import org.dspace.app.rest.matcher.ScriptMatcher;
 import org.dspace.app.rest.model.ParameterValueRest;
@@ -156,7 +157,8 @@ public class ScriptRestRepositoryIT extends AbstractControllerIntegrationTest {
 
         getClient(token).perform(get("/api/system/scripts"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.page.totalElements", is(0)));
+                        .andExpect(jsonPath("$.page",
+                                            is(PageMatcher.pageEntryWithTotalPagesAndElements(0, 20, 1, 2))));
     }
 
     @Test
@@ -426,6 +428,17 @@ public class ScriptRestRepositoryIT extends AbstractControllerIntegrationTest {
                         .andExpect(status().isForbidden());
         getClient(itemAdmin_token).perform(multipart("/api/system/scripts/mock-script/processes"))
                         .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void postDynamicLayoutScriptsNonAdminForbidden() throws Exception {
+        String token = getAuthToken(eperson.getEmail(), password);
+        for (String name : new String[] { "dynamic-layout-tool", "export-dynamic-layout-tool" }) {
+            getClient(token).perform(multipart("/api/system/scripts/" + name + "/processes"))
+                            .andExpect(status().isForbidden());
+            getClient().perform(multipart("/api/system/scripts/" + name + "/processes"))
+                       .andExpect(status().isUnauthorized());
+        }
     }
 
     @Test

@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 
+import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.dspace.services.ConfigurationService;
 import org.springframework.util.Assert;
@@ -38,9 +39,19 @@ public class SimpleMapConverter {
     private String defaultValue = "";
 
     /**
+     * This flag would inform the caller of the converter that it expects to deal
+     * with authority values instead than text value
+     */
+    private boolean useAuthority = false;
+
+    /**
      * Parse the configured property file.
      */
     public void init() {
+
+        if (MapUtils.isNotEmpty(mapping)) {
+            return;
+        }
 
         Assert.notNull(converterNameFile, "No properties file name provided");
         Assert.notNull(configurationService, "No configuration service provided");
@@ -93,15 +104,52 @@ public class SimpleMapConverter {
 
     }
 
+    /**
+     * Sets the value returned when a key has no mapping.
+     */
     public void setDefaultValue(String defaultValue) {
         this.defaultValue = defaultValue;
     }
 
+    /**
+     * Sets the name of the properties file that contains the mapping.
+     */
     public void setConverterNameFile(String converterNameFile) {
         this.converterNameFile = converterNameFile;
     }
 
+    /**
+     * Sets the configuration service.
+     */
     public void setConfigurationService(ConfigurationService configurationService) {
         this.configurationService = configurationService;
+    }
+
+    /**
+     * Checks whether the authority is used instead of the value.
+     */
+    public boolean isUseAuthority() {
+        return useAuthority;
+    }
+
+    /**
+     * Sets whether the authority is used instead of the value.
+     */
+    public void setUseAuthority(boolean useAuthority) {
+        this.useAuthority = useAuthority;
+    }
+
+    /**
+     * Returns the key-value mapping used by the converter.
+     */
+    public Map<String, String> getMapping() {
+        return mapping;
+    }
+
+    /**
+     * Sets the key-value mapping used by the converter.
+     */
+    public void setMapping(Map<String, String> mapping) {
+        this.mapping = new HashMap<>(mapping);
     }
 }
