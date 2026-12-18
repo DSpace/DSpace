@@ -31,6 +31,7 @@ import org.apache.logging.log4j.Logger;
 import org.dspace.app.audit.MetadataEvent;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.authority.Choices;
+import org.dspace.content.authority.service.AuthorityBackedRelationshipService;
 import org.dspace.content.authority.service.ChoiceAuthorityService;
 import org.dspace.content.authority.service.MetadataAuthorityService;
 import org.dspace.content.factory.ContentServiceFactory;
@@ -46,6 +47,7 @@ import org.dspace.handle.service.HandleService;
 import org.dspace.identifier.service.IdentifierService;
 import org.dspace.utils.DSpace;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 
 /**
  * Service implementation class for the DSpaceObject.
@@ -57,6 +59,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * @author kevinvandevelde at atmire.com
  */
 public abstract class DSpaceObjectServiceImpl<T extends DSpaceObject> implements DSpaceObjectService<T> {
+
+    @Autowired
+    @Lazy
+    private AuthorityBackedRelationshipService authorityBackedRelationshipService;
 
     /**
      * log4j category
@@ -518,31 +524,89 @@ public abstract class DSpaceObjectServiceImpl<T extends DSpaceObject> implements
     @Override
     public void clearMetadata(Context context, T dso, String schema, String element, String qualifier, String lang)
         throws SQLException {
+        // Removing one relationship-backed metadata value may also remove other values from the same relationship.
+        // Track those values so they can be removed safely from the metadata collection while its iterator is active.
+        List<MetadataValue> relationshipValuesToRemove = new ArrayList<>();
         Iterator<MetadataValue> metadata = dso.getMetadata().iterator();
         while (metadata.hasNext()) {
             MetadataValue metadataValue = metadata.next();
+            // Remove from the DSO's metadata collection any values already deleted as part of an earlier
+            // relationship removal.
+            if (relationshipValuesToRemove.remove(metadataValue)) {
+                metadata.remove();
+                continue;
+            }
             // If this value matches, delete it
             if (match(schema, element, qualifier, lang, metadataValue)) {
-                dso.addMetadataEventDetails(new MetadataEvent(metadataValue, MetadataEvent.REMOVE));
-                metadata.remove();
-                metadataValueService.delete(context, metadataValue);
+                removeMatchingMetadataValue(context, dso, metadata, metadataValue, relationshipValuesToRemove);
             }
         }
+        dso.getMetadata().removeAll(relationshipValuesToRemove);
         dso.setMetadataModified();
     }
 
     @Override
     public void removeMetadataValues(Context context, T dso, List<MetadataValue> values) throws SQLException {
+        // Removing one relationship-backed metadata value may also remove other values from the same relationship.
+        // Track those values so they can be removed safely from the metadata collection while its iterator is active.
+        List<MetadataValue> relationshipValuesToRemove = new ArrayList<>();
         Iterator<MetadataValue> metadata = dso.getMetadata().iterator();
         while (metadata.hasNext()) {
             MetadataValue metadataValue = metadata.next();
-            if (values.contains(metadataValue)) {
-                dso.addMetadataEventDetails(new MetadataEvent(metadataValue, MetadataEvent.REMOVE));
+            // Remove from the DSO's metadata collection any values already deleted as part of an earlier
+            // relationship removal.
+            if (relationshipValuesToRemove.remove(metadataValue)) {
                 metadata.remove();
-                metadataValueService.delete(context, metadataValue);
+                continue;
+            }
+            if (values.contains(metadataValue)) {
+                removeMatchingMetadataValue(context, dso, metadata, metadataValue, relationshipValuesToRemove);
             }
         }
+        dso.getMetadata().removeAll(relationshipValuesToRemove);
         dso.setMetadataModified();
+    }
+
+    /**
+     * Collects metadata values that were removed as part of the same relationship removal
+     * and still need to be removed from the DSO's in-memory metadata collection.
+     */
+    private void collectRelationshipValuesPendingRemoval(T dso, MetadataValue removedValue,
+                                                   List<MetadataValue> relationshipValues,
+                                                   List<MetadataValue> relationshipValuesToRemove) {
+        relationshipValues.stream()
+            .filter(value -> value != removedValue)
+            .filter(value -> value.getRelationship() == null)
+            .filter(value -> value.getDSpaceObject().getID().equals(dso.getID()))
+            .forEach(relationshipValuesToRemove::add);
+    }
+
+    /**
+     * Remove a single metadata value from the item, delegating relationship-backed values to the relationship
+     * service. A relationship-backed value is only dropped from the in-memory metadata collection when the
+     * relationship service actually removed it; otherwise memory and database stay aligned.
+     */
+    private void removeMatchingMetadataValue(Context context, T dso, Iterator<MetadataValue> metadata,
+                                             MetadataValue metadataValue,
+                                             List<MetadataValue> relationshipValuesToRemove)
+        throws SQLException {
+        if (!metadataValue.isRelationshipBacked()) {
+            dso.addMetadataEventDetails(new MetadataEvent(metadataValue, MetadataEvent.REMOVE));
+            metadata.remove();
+            metadataValueService.delete(context, metadataValue);
+            return;
+        }
+        try {
+            List<MetadataValue> relationshipValues = metadataValueService.findByRelationship(
+                context, metadataValue.getRelationship());
+            if (authorityBackedRelationshipService.removeMetadataValue(context, metadataValue, dso)) {
+                metadata.remove();
+                collectRelationshipValuesPendingRemoval(dso, metadataValue, relationshipValues,
+                                                         relationshipValuesToRemove);
+            }
+        } catch (AuthorizeException e) {
+            throw new SQLException("Not authorized to remove relationship-bound metadata", e);
+        }
     }
 
     /**

@@ -86,7 +86,7 @@ public class Choices {
         "NOTFOUND",
         "AMBIGUOUS",
         "UNCERTAIN",
-        "ACCEPTED"
+        "ACCEPTED",
     };
 
     /** -------------- Instance fields ----------------- **/

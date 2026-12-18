@@ -126,6 +126,7 @@ public class ItemMultiAuthority implements LinkableEntityAuthority {
         customAuthorityFilters.stream()
             .flatMap(caf -> caf.getFilterQueries(this).stream())
             .forEach(solrQuery::addFilterQuery);
+        ItemAuthorityUtils.addReadPermissionFilter(solrQuery);
 
         try {
             QueryResponse queryResponse = solr.query(solrQuery);

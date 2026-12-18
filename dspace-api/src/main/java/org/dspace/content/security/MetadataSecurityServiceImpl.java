@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.dspace.app.util.DCInputSet;
 import org.dspace.app.util.DCInputsReader;
 import org.dspace.app.util.DCInputsReaderException;
@@ -111,6 +113,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 public class MetadataSecurityServiceImpl implements MetadataSecurityService {
 
+    private static final Logger log = LogManager.getLogger(MetadataSecurityServiceImpl.class);
+
     @Resource(name = "securityLevelsMap")
     private final Map<String, MetadataSecurityEvaluation> securityLevelsMap = new HashMap<>();
 
@@ -159,6 +163,122 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
         DSpaceObjectService<T> dSpaceObjectService = ContentServiceFactory.getInstance().getDSpaceObjectService(dso);
         List<MetadataValue> values = dSpaceObjectService.getMetadata(dso, Item.ANY, Item.ANY, Item.ANY, language);
         return getPermissionFilteredMetadata(context, dso, values);
+    }
+
+    @Override
+    public List<MetadataValue> getPublicMetadataValues(Item item) {
+        if (item == null) {
+            return List.of();
+        }
+        try {
+            List<MetadataValue> values = itemService.getMetadata(item, Item.ANY, Item.ANY, Item.ANY, Item.ANY);
+            return filterPublicMetadataValues(item, values);
+        } catch (RuntimeException e) {
+            log.debug("Unable to read metadata values for item {}", item.getID(), e);
+            return List.of();
+        }
+    }
+
+    @Override
+    public List<MetadataValue> getPublicMetadataValues(Item item, String schema, String element, String qualifier) {
+        if (item == null) {
+            return List.of();
+        }
+        try {
+            List<MetadataValue> values = itemService.getMetadata(item, schema, element, qualifier, Item.ANY);
+            return filterPublicMetadataValues(item, values);
+        } catch (RuntimeException e) {
+            log.debug("Unable to read metadata values for item {} and field {}", item.getID(),
+                fieldName(schema, element, qualifier), e);
+            return List.of();
+        }
+    }
+
+    @Override
+    public boolean isPublicMetadataValue(Item item, MetadataValue metadataValue) {
+        if (item == null || metadataValue == null) {
+            return false;
+        }
+
+        if (item.isWithdrawn()) {
+            log.debug("Item {} is withdrawn; no public metadata values are exposed", item.getID());
+            return false;
+        }
+
+        MetadataField metadataField = metadataValue.getMetadataField();
+        if (!isPubliclyVisibleMetadataField(metadataField)) {
+            log.debug("Metadata value for item {} is not public (field {})", item.getID(),
+                metadataField != null ? metadataField.toString('.') : null);
+            return false;
+        }
+
+        return isPublicSecurityLevelAllowed(item, metadataValue, metadataField);
+    }
+
+    private List<MetadataValue> filterPublicMetadataValues(Item item, List<MetadataValue> values) {
+        if (values == null) {
+            return List.of();
+        }
+        return values.stream()
+                     .filter(value -> isPublicMetadataValue(item, value))
+                     .collect(Collectors.toList());
+    }
+
+    /**
+     * Checks whether the field of a metadata value is publicly visible, regardless of the
+     * current user. A field is visible when it is listed in the {@code metadata.publicField}
+     * configuration or when it is not marked as hidden.
+     *
+     * @param metadataField the metadata field to evaluate
+     * @return {@code true} if the field is publicly visible, {@code false} otherwise
+     */
+    private boolean isPubliclyVisibleMetadataField(MetadataField metadataField) {
+        if (metadataField == null) {
+            return false;
+        }
+        try {
+            if (isPublicMetadataField(metadataField)) {
+                return true;
+            }
+            return !metadataExposureService.isHidden(null, metadataField.getMetadataSchema().getName(),
+                metadataField.getElement(), metadataField.getQualifier());
+        } catch (SQLException | RuntimeException e) {
+            log.debug("Unable to evaluate public visibility of field {}", metadataField.toString('.'), e);
+            return false;
+        }
+    }
+
+    /**
+     * Checks whether the security level of a metadata value allows public access. A value
+     * without a security level is public; otherwise the configured evaluator is invoked with a
+     * {@code null} context so that no user-specific elevation can apply.
+     *
+     * @param item          the item owning the metadata value
+     * @param metadataValue the metadata value to evaluate
+     * @param metadataField the field of the metadata value
+     * @return {@code true} if the value is public according to its security level
+     */
+    private boolean isPublicSecurityLevelAllowed(Item item, MetadataValue metadataValue,
+                                                 MetadataField metadataField) {
+        Integer securityLevel = metadataValue.getSecurityLevel();
+        if (securityLevel == null) {
+            return true;
+        }
+
+        MetadataSecurityEvaluation evaluator = getMetadataSecurityEvaluator(securityLevel);
+        if (evaluator == null) {
+            log.debug("No evaluator configured for security level {} of field {} on item {}", securityLevel,
+                metadataField.toString('.'), item.getID());
+            return false;
+        }
+
+        try {
+            return evaluator.allowMetadataFieldReturn(null, item, metadataField);
+        } catch (SQLException | RuntimeException e) {
+            log.debug("Unable to evaluate security level {} of field {} on item {}", securityLevel,
+                metadataField.toString('.'), item.getID(), e);
+            return false;
+        }
     }
 
     /**
@@ -344,6 +464,10 @@ public class MetadataSecurityServiceImpl implements MetadataSecurityService {
 
     private List<String> getPublicMetadataFromConfig() {
         return List.of(configurationService.getArrayProperty("metadata.publicField"));
+    }
+
+    private String fieldName(String schema, String element, String qualifier) {
+        return qualifier == null ? schema + "." + element : schema + "." + element + "." + qualifier;
     }
 
     private Optional<List<DCInputSet>> submissionDefinitionInputs() {
