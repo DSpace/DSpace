@@ -1813,11 +1813,13 @@ public class ReferCrosswalkIT extends AbstractIntegrationTestWithDatabase {
         assertThat(resultLines[0].trim(), is("<person>"));
         assertThat(resultLines[1].trim(), is("<citations>"));
         assertThat(resultLines[4].trim(), is("<citation>John Smith, &amp; Walter White. (2020). " +
-                                                 "First Publication. http://localhost:4000/handle/123456789/111111</citation>"));
+                                                 "First Publication. " +
+                                                 "http://localhost:4000/handle/123456789/111111</citation>"));
         assertThat(resultLines[2].trim(), is("<citation>John Smith. (2020). Second Publication. " +
                                                  "http://localhost:4000/handle/123456789/99999</citation>"));
         assertThat(resultLines[3].trim(), is("<citation>John Smith. (2022). " +
-                                                 "Third Publication. http://localhost:4000/handle/123456789/55555</citation>"));
+                                                 "Third Publication. " +
+                                                 "http://localhost:4000/handle/123456789/55555</citation>"));
 
         assertThat(resultLines[5].trim(), is("</citations>"));
         assertThat(resultLines[6].trim(), is("</person>"));
@@ -1837,7 +1839,8 @@ public class ReferCrosswalkIT extends AbstractIntegrationTestWithDatabase {
         assertThat(resultLines[3].trim(), is("<citation>John Smith. (2020). Second Publication. " +
                                                  "http://localhost:4000/handle/123456789/99999</citation>"));
         assertThat(resultLines[4].trim(), is("<citation>John Smith, &amp; Walter White. (2020). " +
-                                                 "First Publication. http://localhost:4000/handle/123456789/111111</citation>"));
+                                                 "First Publication. " +
+                                                 "http://localhost:4000/handle/123456789/111111</citation>"));
         assertThat(resultLines[5].trim(), is("</citations>"));
         assertThat(resultLines[6].trim(), is("</person>"));
 
@@ -1855,7 +1858,8 @@ public class ReferCrosswalkIT extends AbstractIntegrationTestWithDatabase {
         assertThat(resultLines[3].trim(), is("<citation>John Smith. (2020). Second Publication. " +
                                                  "http://localhost:4000/handle/123456789/99999</citation>"));
         assertThat(resultLines[4].trim(), is("<citation>John Smith, &amp; Walter White. (2020). " +
-                                                 "First Publication. http://localhost:4000/handle/123456789/111111</citation>"));
+                                                 "First Publication. " +
+                                                 "http://localhost:4000/handle/123456789/111111</citation>"));
         assertThat(resultLines[5].trim(), is("</citations>"));
         assertThat(resultLines[6].trim(), is("</person>"));
 
@@ -1873,7 +1877,8 @@ public class ReferCrosswalkIT extends AbstractIntegrationTestWithDatabase {
         assertThat(resultLines[3].trim(), is("<citation>John Smith. (2020). Second Publication. " +
                                                  "http://localhost:4000/handle/123456789/99999</citation>"));
         assertThat(resultLines[4].trim(), is("<citation>John Smith, &amp; Walter White. (2020). " +
-                                                 "First Publication. http://localhost:4000/handle/123456789/111111</citation>"));
+                                                 "First Publication. " +
+                                                 "http://localhost:4000/handle/123456789/111111</citation>"));
         assertThat(resultLines[5].trim(), is("</citations>"));
         assertThat(resultLines[6].trim(), is("</person>"));
 
