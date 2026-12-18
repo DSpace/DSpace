@@ -7,6 +7,8 @@
  */
 package org.dspace.app.rest.model;
 
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.dspace.app.rest.RestResourceController;
 
 /**
@@ -23,8 +25,11 @@ public class ItemExportFormatRest extends BaseObjectRest<String> {
     public static final String NAME = "itemexportformat";
     public static final String PLURAL_NAME = "itemexportformats";
 
+    @Size(max = 256)
     private String mimeType;
+    @Size(max = 32)
     private String entityType;
+    @Pattern(regexp = "SINGLE|MULTIPLE|SINGLE_AND_MULTIPLE")
     private String molteplicity;
 
     @Override
