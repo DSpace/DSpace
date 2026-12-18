@@ -5,11 +5,11 @@
     default-lazy-init="true">
 
     <bean id="DSpaceListItemDataProvider" class="org.dspace.content.integration.crosswalks.csl.DSpaceListItemDataProvider" scope="prototype">
-    	<property name="typeConverter" ref="mapConverterPublicationTypes"/>
-    	<property name="type" value="dc.type"/>
-    	<property name="language" value="dc.language.iso"/>
+        <property name="typeConverter" ref="mapConverterPublicationTypes"/>
+        <property name="type" value="dc.type"/>
+        <property name="language" value="dc.language.iso"/>
         <!-- please note the following is not a typo abstract is a reserved word in JAVA
-             so the property has been named abstrct (without the a) -->
+            so the property has been named abstrct (without the a) -->
         <property name="abstrct" value="dc.description.abstract"/>
         <property name="DOI" value="dc.identifier.doi"/>
         <property name="ISBN" value="dc.identifier.isbn"/>
@@ -31,12 +31,12 @@
         <!-- <property name="genre" ref="genreRules" /> -->
         <!-- <property name="URL" ref="urlRules" /> -->
     </bean>
-    
+
     <bean name="mapConverterPublicationTypes" class="org.dspace.util.SimpleMapConverter" init-method="init">
-		<property name="converterNameFile" value="mapConverter-publicationTypes.properties" />
-		<property name="configurationService" ref="org.dspace.services.ConfigurationService" />
-		<property name="defaultValue" value=""/>
-	</bean>
+        <property name="converterNameFile" value="mapConverter-publicationTypes.properties" />
+        <property name="configurationService" ref="org.dspace.services.ConfigurationService" />
+        <property name="defaultValue" value=""/>
+    </bean>
 
     <bean id="containerTitleRules" class="org.dspace.content.integration.crosswalks.csl.CascadeMetadataRule">
         <property name="fields">

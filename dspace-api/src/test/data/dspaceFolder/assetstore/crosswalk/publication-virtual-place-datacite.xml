@@ -11,7 +11,7 @@
         <title>Publication title</title>
     </titles>
     <publisher
-            publisherIdentifier="rorID2" publisherIdentifierScheme="ROR" schemeURI="https://ror.org/"
+        publisherIdentifier="rorID2" publisherIdentifierScheme="ROR" schemeURI="https://ror.org/"
     >Publisher</publisher>
     <publicationYear>2023</publicationYear>
     <dates>
