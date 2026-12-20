@@ -133,7 +133,7 @@ public class ScieloImportMetadataSourceServiceImpl extends AbstractImportMetadat
             URIBuilder uriBuilder = new URIBuilder(url + URLEncoder.encode(query, StandardCharsets.UTF_8));
             String resp = liveImportClient.executeHttpGetRequest(timeout, uriBuilder.toString(), params);
             Map<Integer, Map<String, List<String>>> records = getRecords(resp);
-            return Objects.nonNull(records.size()) ? records.size() : 0;
+            return records.size();
         }
     }
 
