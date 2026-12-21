@@ -165,4 +165,11 @@
         <scope_note></scope_note>
     </dc-type>
 
+    <dc-type>
+        <schema>person</schema>
+        <element>relation</element>
+        <qualifier>publication</qualifier>
+        <scope_note>Publication authored by this person.</scope_note>
+    </dc-type>
+
 </dspace-dc-types>
