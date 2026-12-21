@@ -422,6 +422,9 @@ public class ResourcePolicyServiceImpl implements ResourcePolicyService {
         boolean isMy = false;
 
         ResourcePolicy resourcePolicy = resourcePolicyDAO.findOneById(context, id);
+        if (resourcePolicy == null) {
+            return false;
+        }
         Group group = resourcePolicy.getGroup();
 
         if (resourcePolicy.getEPerson() != null && resourcePolicy.getEPerson().getID().equals(eperson.getID())) {

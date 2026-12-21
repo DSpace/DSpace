@@ -23,6 +23,7 @@ import org.dspace.eperson.service.EPersonService;
 import org.dspace.services.RequestService;
 import org.dspace.services.model.Request;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
@@ -71,6 +72,11 @@ public class ResourcePolicyRestPermissionEvaluatorPlugin extends RestObjectPermi
             // anonymous user
             if (ePerson == null) {
                 return false;
+            }
+
+            if (resourcePolicyService.find(context, dsoId) == null) {
+                throw new ResourceNotFoundException(ResourcePolicyRest.CATEGORY + "." + ResourcePolicyRest.NAME
+                        + " with id: " + dsoId + " not found");
             }
 
             if (resourcePolicyService.isMyResourcePolicy(context, ePerson, dsoId)) {
