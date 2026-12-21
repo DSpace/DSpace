@@ -429,6 +429,17 @@ public class ScriptRestRepositoryIT extends AbstractControllerIntegrationTest {
     }
 
     @Test
+    public void postDynamicLayoutScriptsNonAdminForbidden() throws Exception {
+        String token = getAuthToken(eperson.getEmail(), password);
+        for (String name : new String[] { "dynamic-layout-tool", "export-dynamic-layout-tool" }) {
+            getClient(token).perform(multipart("/api/system/scripts/" + name + "/processes"))
+                            .andExpect(status().isForbidden());
+            getClient().perform(multipart("/api/system/scripts/" + name + "/processes"))
+                       .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
     public void postProcessAnonymousAuthorizeException() throws Exception {
         getClient().perform(multipart("/api/system/scripts/mock-script/processes"))
                    .andExpect(status().isUnauthorized());
