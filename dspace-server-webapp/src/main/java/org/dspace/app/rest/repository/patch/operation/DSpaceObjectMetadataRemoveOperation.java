@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 
+import org.dspace.app.rest.converter.ItemConverter;
 import org.dspace.app.rest.exception.DSpaceBadRequestException;
 import org.dspace.app.rest.exception.UnprocessableEntityException;
 import org.dspace.app.rest.model.patch.Operation;
@@ -22,6 +23,7 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.DSpaceObjectService;
 import org.dspace.core.Context;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -43,6 +45,9 @@ public class DSpaceObjectMetadataRemoveOperation<R extends DSpaceObject> extends
 
     @Autowired
     DSpaceObjectMetadataPatchUtils metadataPatchUtils;
+
+    @Autowired
+    private ItemConverter itemConverter;
 
     @Override
     public R perform(Context context, R resource, Operation operation) throws SQLException {
@@ -67,6 +72,12 @@ public class DSpaceObjectMetadataRemoveOperation<R extends DSpaceObject> extends
                         String index) {
         metadataPatchUtils.checkMetadataFieldNotNull(metadataField);
         try {
+            if (dso instanceof Item) {
+                if (!itemConverter.checkMetadataFieldVisibility(context, (Item) dso, metadataField)) {
+                    throw new AccessDeniedException(
+                    "Current user does not have permission to execute patch operation on " + metadataField);
+                }
+            }
             if (index == null) {
                 // remove all metadata of this type
                 dsoService.clearMetadata(context, dso, metadataField.getMetadataSchema().getName(),
