@@ -709,21 +709,27 @@ public class MetadataImport extends DSpaceRunnable<MetadataImportScriptConfigura
         String[] dcvalues;
         if (fromAuthority == null) {
             List<MetadataValue> current = itemService.getMetadata(item, schema, element, qualifier, language);
-            dcvalues = new String[current.size()];
-            int i = 0;
+            List<String> currentValues = new ArrayList<>();
+            boolean isRelationMetadata = Strings.CS.equals(schema, MetadataSchemaEnum.RELATION.getName());
             for (MetadataValue dcv : current) {
-                if (dcv.getAuthority() == null || !isAuthorityControlledField(md)) {
-                    dcvalues[i] = dcv.getValue();
-                } else {
-                    dcvalues[i] = dcv.getValue() + csv.getAuthoritySeparator() + dcv.getAuthority();
-                    dcvalues[i] += csv.getAuthoritySeparator() + (dcv.getConfidence() != -1 ? dcv
-                        .getConfidence() : Choices.CF_ACCEPTED);
+                // Ignore persisted relation metadata, which may be left behind by copyToLeft/copyToRight.
+                if (isRelationMetadata && !isVirtualMetadata(dcv)) {
+                    continue;
                 }
-                i++;
+
+                if (dcv.getAuthority() == null || !isAuthorityControlledField(md)) {
+                    currentValues.add(dcv.getValue());
+                } else {
+                    String value = dcv.getValue() + csv.getAuthoritySeparator() + dcv.getAuthority();
+                    value += csv.getAuthoritySeparator() + (dcv.getConfidence() != -1 ? dcv
+                        .getConfidence() : Choices.CF_ACCEPTED);
+                    currentValues.add(value);
+                }
                 log.debug(LogHelper.getHeader(c, "metadata_import",
                                                "item_id=" + item.getID() + ",fromCSV=" + all +
                                                    ",found=" + dcv.getValue()));
             }
+            dcvalues = currentValues.toArray(new String[0]);
         } else {
             dcvalues = line.get(md).toArray(new String[line.get(md).size()]);
         }
@@ -836,6 +842,9 @@ public class MetadataImport extends DSpaceRunnable<MetadataImportScriptConfigura
                         relationshipService.update(c, relationship);
                     }
                 }
+                // Remove relation metadata copied by copyToLeft/copyToRight during relationship deletion.
+                itemService.clearMetadata(c, item, schema, element, qualifier, language);
+                itemService.update(c, item);
                 addRelationships(c, item, element, values);
             } else {
                 itemService.clearMetadata(c, item, schema, element, qualifier, language);
@@ -846,6 +855,13 @@ public class MetadataImport extends DSpaceRunnable<MetadataImportScriptConfigura
                 itemService.update(c, item);
             }
         }
+    }
+
+    /**
+     * Return true if the metadata value was generated from an active relationship.
+     */
+    private boolean isVirtualMetadata(MetadataValue metadataValue) {
+        return Strings.CS.startsWith(metadataValue.getAuthority(), Constants.VIRTUAL_AUTHORITY_PREFIX);
     }
 
     /**

@@ -31,12 +31,14 @@ import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.EntityTypeBuilder;
 import org.dspace.builder.ItemBuilder;
+import org.dspace.builder.RelationshipBuilder;
 import org.dspace.builder.RelationshipTypeBuilder;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.EntityType;
 import org.dspace.content.Item;
 import org.dspace.content.Relationship;
+import org.dspace.content.RelationshipType;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.RelationshipService;
@@ -242,6 +244,80 @@ public class MetadataImportIT extends AbstractIntegrationTestWithDatabase {
 
         assertEquals(1, relationshipService.findByItem(context, importedItem).size());
 
+    }
+
+    @Test
+    public void relationshipMetadataImportRemoveAndReaddCopiedToLeftTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item publicationItem = ItemBuilder.createItem(context, publicationCollection)
+                                          .withTitle("Publication1").build();
+        Item personItem = ItemBuilder.createItem(context, personCollection)
+                                     .withTitle("Person1").build();
+
+        EntityType publication = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
+        EntityType person = EntityTypeBuilder.createEntityTypeBuilder(context, "Person").build();
+        RelationshipType relationshipType = RelationshipTypeBuilder
+            .createRelationshipTypeBuilder(context, publication, person, "isAuthorOfPublication",
+                                           "isPublicationOfAuthor", 0, 10, 0, 10)
+            .withCopyToLeft(true)
+            .build();
+        RelationshipBuilder.createRelationshipBuilder(context, publicationItem, personItem, relationshipType).build();
+        context.restoreAuthSystemState();
+
+        assertEquals(1, relationshipService.findByItem(context, publicationItem).size());
+
+        String[] removeCsv = {"id,collection,relation.isAuthorOfPublication",
+            publicationItem.getID() + "," + publicationCollection.getHandle() + ","};
+        performImportScript(removeCsv);
+
+        publicationItem = context.reloadEntity(publicationItem);
+        assertEquals(0, relationshipService.findByItem(context, publicationItem).size());
+        assertEquals(0, itemService.getMetadata(publicationItem, "relation", "isAuthorOfPublication",
+                                                null, null, false).size());
+
+        String[] readdCsv = {"id,collection,relation.isAuthorOfPublication",
+            publicationItem.getID() + "," + publicationCollection.getHandle() + "," + personItem.getID()};
+        performImportScript(readdCsv);
+
+        publicationItem = context.reloadEntity(publicationItem);
+        assertEquals(1, relationshipService.findByItem(context, publicationItem).size());
+        assertEquals(0, itemService.getMetadata(publicationItem, "relation", "isAuthorOfPublication",
+                                                null, null, false).size());
+    }
+
+    @Test
+    public void relationshipMetadataImportReaddAfterCopiedMetadataLeftByDeleteTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item publicationItem = ItemBuilder.createItem(context, publicationCollection)
+                                          .withTitle("Publication1").build();
+        Item personItem = ItemBuilder.createItem(context, personCollection)
+                                     .withTitle("Person1").build();
+
+        EntityType publication = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
+        EntityType person = EntityTypeBuilder.createEntityTypeBuilder(context, "Person").build();
+        RelationshipType relationshipType = RelationshipTypeBuilder
+            .createRelationshipTypeBuilder(context, publication, person, "isAuthorOfPublication",
+                                           "isPublicationOfAuthor", 0, 10, 0, 10)
+            .withCopyToLeft(true)
+            .build();
+        Relationship relationship = RelationshipBuilder
+            .createRelationshipBuilder(context, publicationItem, personItem, relationshipType).build();
+        relationshipService.delete(context, relationship);
+        context.restoreAuthSystemState();
+
+        publicationItem = context.reloadEntity(publicationItem);
+        assertEquals(0, relationshipService.findByItem(context, publicationItem).size());
+        assertEquals(1, itemService.getMetadata(publicationItem, "relation", "isAuthorOfPublication",
+                                                null, null, false).size());
+
+        String[] readdCsv = {"id,collection,relation.isAuthorOfPublication",
+            publicationItem.getID() + "," + publicationCollection.getHandle() + "," + personItem.getID()};
+        performImportScript(readdCsv);
+
+        publicationItem = context.reloadEntity(publicationItem);
+        assertEquals(1, relationshipService.findByItem(context, publicationItem).size());
+        assertEquals(0, itemService.getMetadata(publicationItem, "relation", "isAuthorOfPublication",
+                                                null, null, false).size());
     }
 
     @Test
