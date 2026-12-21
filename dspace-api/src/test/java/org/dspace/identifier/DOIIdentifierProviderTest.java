@@ -44,7 +44,9 @@ import org.dspace.content.service.CollectionService;
 import org.dspace.content.service.CommunityService;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.WorkspaceItemService;
+import org.dspace.event.Event;
 import org.dspace.identifier.doi.DOIConnector;
+import org.dspace.identifier.doi.DOIConsumer;
 import org.dspace.identifier.doi.DOIIdentifierException;
 import org.dspace.identifier.doi.DOIIdentifierNotApplicableException;
 import org.dspace.identifier.factory.IdentifierServiceFactory;
@@ -53,6 +55,7 @@ import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.workflow.WorkflowException;
 import org.dspace.workflow.WorkflowItem;
+import org.dspace.workflow.WorkflowItemService;
 import org.dspace.workflow.factory.WorkflowServiceFactory;
 import org.junit.After;
 import org.junit.Before;
@@ -923,6 +926,98 @@ public class DOIIdentifierProviderTest
         assertEquals("DOI is not of 'minted' status",
                 DOIIdentifierProvider.MINTED, secondFind.getStatus());
 
+    }
+
+    /**
+     * Create a fresh Item that is neither a workspace nor a workflow item anymore,
+     * so that the {@link DOIConsumer} handles it like an archived item.
+     */
+    @SuppressWarnings("unchecked")
+    private Item newArchivedItem()
+        throws SQLException, AuthorizeException, IOException, IllegalAccessException, IdentifierException,
+        WorkflowException {
+        Item item = newItem();
+        context.turnOffAuthorisationSystem();
+        // without workflow steps configured for the collection, the item is already archived by newItem()
+        WorkflowItemService workflowItemService = WorkflowServiceFactory.getInstance().getWorkflowItemService();
+        WorkflowItem workflowItem = workflowItemService.findByItem(context, item);
+        if (workflowItem != null) {
+            workflowItemService.deleteWrapper(context, workflowItem);
+        }
+        assertNull("Item must not be a workspace item anymore", workspaceItemService.findByItem(context, item));
+        item.setArchived(true);
+        itemService.update(context, item);
+        context.restoreAuthSystemState();
+        return item;
+    }
+
+    /**
+     * Apply the metadata changes, update the item and pass the resulting
+     * MODIFY_METADATA event to a {@link DOIConsumer}.
+     */
+    private void changeMetadataAndConsume(Item item, MetadataChange change) throws Exception {
+        context.turnOffAuthorisationSystem();
+        change.apply();
+        itemService.update(context, item);
+        Event event = context.getEvents().stream()
+            .filter(e -> e.getEventType() == Event.MODIFY_METADATA && item.getID().equals(e.getSubjectID()))
+            .reduce((first, second) -> second)
+            .orElseThrow(() -> new AssertionError("No MODIFY_METADATA event for the item."));
+        DOIConsumer consumer = new DOIConsumer();
+        consumer.initialize();
+        consumer.consume(context, event);
+        context.restoreAuthSystemState();
+    }
+
+    @FunctionalInterface
+    private interface MetadataChange {
+        void apply() throws Exception;
+    }
+
+    private void addDOIMetadata(Item item, String value) throws SQLException {
+        itemService.addMetadata(context, item, provider.doiMetadataFieldName.schema,
+                                provider.doiMetadataFieldName.element, provider.doiMetadataFieldName.qualifier,
+                                null, value);
+    }
+
+    @Test
+    public void testConsumerSkipsUpdateIfOnlyOwnDOIWasAdded() throws Exception {
+        Item item = newArchivedItem();
+        String doi = createDOI(item, DOIIdentifierProvider.IS_REGISTERED, false);
+
+        // this is what DOIIdentifierProvider#registerOnline does after registering the DOI
+        changeMetadataAndConsume(item, () -> addDOIMetadata(item, doiService.DOIToExternalForm(doi)));
+
+        DOI doiRow = doiService.findDOIByDSpaceObject(context, item);
+        assertEquals("Adding the item's own DOI to its metadata must not trigger a metadata update",
+                     DOIIdentifierProvider.IS_REGISTERED, doiRow.getStatus());
+    }
+
+    @Test
+    public void testConsumerUpdatesIfOtherMetadataChangedAsWell() throws Exception {
+        Item item = newArchivedItem();
+        String doi = createDOI(item, DOIIdentifierProvider.IS_REGISTERED, false);
+
+        changeMetadataAndConsume(item, () -> {
+            addDOIMetadata(item, doiService.DOIToExternalForm(doi));
+            itemService.addMetadata(context, item, "dc", "description", null, null, "A changed description");
+        });
+
+        DOI doiRow = doiService.findDOIByDSpaceObject(context, item);
+        assertEquals("Changing other metadata must trigger a metadata update",
+                     DOIIdentifierProvider.UPDATE_REGISTERED, doiRow.getStatus());
+    }
+
+    @Test
+    public void testConsumerUpdatesIfForeignDOIWasAdded() throws Exception {
+        Item item = newArchivedItem();
+        createDOI(item, DOIIdentifierProvider.IS_REGISTERED, true);
+
+        changeMetadataAndConsume(item, () -> addDOIMetadata(item, doiService.DOIToExternalForm("10.1234/foreign")));
+
+        DOI doiRow = doiService.findDOIByDSpaceObject(context, item);
+        assertEquals("Adding another DOI to the DOI metadata field must trigger a metadata update",
+                     DOIIdentifierProvider.UPDATE_REGISTERED, doiRow.getStatus());
     }
 
     // test the following methods using the MockDOIConnector.
