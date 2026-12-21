@@ -94,6 +94,38 @@ public interface DOIService {
         throws SQLException;
 
     /**
+     * Find the DOI string (without scheme) of the DOI assigned to a DSpace Object, using the same
+     * criteria as {@link #findDOIByDSpaceObject(Context, DSpaceObject, List)}.
+     * <P>
+     * Unlike {@link #findDOIByDSpaceObject(Context, DSpaceObject, List)}, this does not load a
+     * {@link DOI} entity into the Hibernate session. Such an entity keeps a reference to the DSpace
+     * Object, so the object could not be released by {@link Context#uncacheEntity} any more.
+     * It reads the database, so changes to DOIs which were not flushed yet are not seen (e.g. in a
+     * READ_ONLY context, whose session is not flushed automatically).
+     * <P>
+     * The default implementation loads the DOI entity; override it to avoid that.
+     *
+     * @param context current DSpace context.
+     * @param dso the DSpace Object.
+     * @param statusToExclude statuses passed to the status filter.
+     * @return the DOI string or null if no DOI was found.
+     * @throws SQLException passed through.
+     * @throws IllegalStateException if the DOI found has no DOI string.
+     */
+    public default String findDOIStringByDSpaceObject(Context context, DSpaceObject dso,
+                                                      List<Integer> statusToExclude)
+        throws SQLException {
+        DOI doi = findDOIByDSpaceObject(context, dso, statusToExclude);
+        if (doi == null) {
+            return null;
+        }
+        if (doi.getDoi() == null) {
+            throw new IllegalStateException("DOI " + doi.getID() + " has an empty doi column.");
+        }
+        return doi.getDoi();
+    }
+
+    /**
      * This method helps to convert a DOI into a URL. It takes DOIs in one of
      * the following formats  and returns it as URL (f.e.
      * http://dx.doi.org/10.123/456). Allowed formats are:
