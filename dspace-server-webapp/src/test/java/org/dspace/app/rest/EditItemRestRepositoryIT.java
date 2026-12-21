@@ -1889,6 +1889,60 @@ public class EditItemRestRepositoryIT extends AbstractControllerIntegrationTest 
     }
 
     @Test
+    public void testItemResourcePoliciesRestoreDefaultItemReadOfCollection() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+            .withName("Parent Community").build();
+
+        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+            .withEntityType("Publication")
+            .withName("Collection 1")
+            .build();
+
+        // Public items, but files readable only by the staff group
+        Group staffGroup = GroupBuilder.createGroup(context).withName("Staff").build();
+        authorizeService.removePoliciesActionFilter(context, collection, Constants.DEFAULT_BITSTREAM_READ);
+        authorizeService.addPolicy(context, collection, Constants.DEFAULT_BITSTREAM_READ, staffGroup);
+
+        Item itemA = ItemBuilder.createItem(context, collection)
+            .withTitle("Test item")
+            .withIssueDate("2015-06-25")
+            .grantLicense()
+            .build();
+
+        Group anonymousGroup = groupService.findByName(context, Group.ANONYMOUS);
+
+        context.restoreAuthSystemState();
+
+        assertThat(authorizeService.getPolicies(context, itemA),
+            contains(matches(Constants.READ, anonymousGroup, ResourcePolicy.TYPE_INHERITED)));
+
+        String tokenAdmin = getAuthToken(admin.getEmail(), password);
+
+        Map<String, String> accessCondition = Map.of("name", "administrator");
+        Operation addOperation = new AddOperation("/sections/defaultAC/accessConditions", List.of(accessCondition));
+
+        getClient(tokenAdmin).perform(patch("/api/core/edititems/" + itemA.getID() + ":MODE1")
+            .content(getPatchContent(List.of(addOperation)))
+            .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isOk());
+
+        Operation removeOperation = new RemoveOperation("/sections/defaultAC/accessConditions/0");
+
+        getClient(tokenAdmin).perform(patch("/api/core/edititems/" + itemA.getID() + ":MODE1")
+            .content(getPatchContent(List.of(removeOperation)))
+            .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isOk());
+
+        // The item gets back the DEFAULT_ITEM_READ of the collection, not its DEFAULT_BITSTREAM_READ
+        assertThat(authorizeService.getPolicies(context, itemA),
+            contains(matches(Constants.READ, anonymousGroup, ResourcePolicy.TYPE_INHERITED)));
+
+    }
+
+    @Test
     public void testItemResourcePoliciesUpdateWithAppendMode() throws Exception {
 
         configurationService.setProperty("core.authorization.installitem.inheritance-read.append-mode", "true");
