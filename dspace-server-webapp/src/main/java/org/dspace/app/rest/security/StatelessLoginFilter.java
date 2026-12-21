@@ -14,10 +14,13 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.rest.utils.ContextUtil;
 import org.dspace.core.Context;
+import org.dspace.services.ConfigurationService;
+import org.dspace.services.factory.DSpaceServicesFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
@@ -36,6 +39,18 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  */
 public class StatelessLoginFilter extends AbstractAuthenticationProcessingFilter {
     private static final Logger log = LogManager.getLogger();
+
+    /**
+     * Request parameter which a client may send to /api/authn/login to ask for the auth token to also be sent back
+     * in the temporary authentication cookie (see {@link #isAuthCookieRequested(HttpServletRequest)}).
+     */
+    public static final String SET_COOKIE_PARAMETER = "setCookie";
+
+    /**
+     * Configuration property which allows clients to use the {@value #SET_COOKIE_PARAMETER} parameter.
+     * Disabled by default.
+     */
+    public static final String ALLOW_AUTH_COOKIE_PROPERTY = "rest.authn.login.allow-auth-cookie";
 
     protected AuthenticationManager authenticationManager;
 
@@ -113,7 +128,35 @@ public class StatelessLoginFilter extends AbstractAuthenticationProcessingFilter
 
         DSpaceAuthentication dSpaceAuthentication = (DSpaceAuthentication) auth;
         log.debug("Authentication successful for EPerson {}", dSpaceAuthentication::getName);
-        restAuthenticationService.addAuthenticationDataForUser(req, res, dSpaceAuthentication, false);
+        restAuthenticationService.addAuthenticationDataForUser(req, res, dSpaceAuthentication,
+                                                               isAuthCookieRequested(req));
+    }
+
+    /**
+     * Determine whether the auth token (JWT) should also be sent back in the temporary authentication cookie
+     * (in addition to the Authorization header). This only happens when the client explicitly asks for it via
+     * the {@value #SET_COOKIE_PARAMETER} request parameter <em>and</em> the
+     * {@value #ALLOW_AUTH_COOKIE_PROPERTY} configuration is enabled (it is disabled by default).
+     * <P>
+     * This allows a client which performs the login (e.g. a custom login page on another host) to hand the
+     * authenticated session over to another client (e.g. the Angular UI), in the same way as after an external
+     * login (e.g. Shibboleth). The other client then calls /api/authn/login with the cookie, which exchanges the
+     * cookie for an Authorization header and destroys the cookie.
+     *
+     * @param req current request
+     * @return true if the auth token should also be sent in the temporary authentication cookie, false otherwise
+     */
+    protected boolean isAuthCookieRequested(HttpServletRequest req) {
+        if (!BooleanUtils.toBoolean(req.getParameter(SET_COOKIE_PARAMETER))) {
+            return false;
+        }
+        ConfigurationService configurationService = DSpaceServicesFactory.getInstance().getConfigurationService();
+        if (!configurationService.getBooleanProperty(ALLOW_AUTH_COOKIE_PROPERTY, false)) {
+            log.debug("Ignoring '{}' parameter, as '{}' is disabled", SET_COOKIE_PARAMETER,
+                      ALLOW_AUTH_COOKIE_PROPERTY);
+            return false;
+        }
+        return true;
     }
 
     /**
