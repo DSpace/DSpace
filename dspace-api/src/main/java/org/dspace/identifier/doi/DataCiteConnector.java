@@ -80,8 +80,6 @@ public class DataCiteConnector
         = "crosswalk.dissemination.DataCite.dataManager";
     static final String CFG_HOSTINGINSTITUTION
         = "crosswalk.dissemination.DataCite.hostingInstitution";
-    static final String CFG_NAMESPACE
-        = "crosswalk.dissemination.DataCite.namespace";
 
     /**
      * Stores the scheme used to connect to the DataCite server. It will be set
@@ -424,8 +422,8 @@ public class DataCiteConnector
 
         String metadataDOI = extractDOI(root);
         if (StringUtils.isBlank(metadataDOI)) {
-            // The DOI will be saved as metadata of dso after successful
-            // registration. To register a doi it has to be part of the metadata
+            // The DOI will be saved as metadata of DSO after successful
+            // registration. To register a DOI, it has to be part of the metadata
             // sent to DataCite. So we add it to the XML we'll send to DataCite
             // and we'll add it to the DSO after successful registration.
             root = addDOI(doi, root);
@@ -866,16 +864,24 @@ public class DataCiteConnector
         return (null == doi) ? null : doi.getTextTrim();
     }
 
+    /**
+     * Put the DOI into the identifier element (not repeatable) of the DataCite XML. This is needed during the initial
+     * registration, when the DOI is not yet part of the DSO's metadata.
+     *
+     * @param doi  the DOI, including the scheme (doi:)
+     * @param root the root element of the DataCite XML
+     * @return the root element
+     */
     protected Element addDOI(String doi, Element root) {
-        if (null != extractDOI(root)) {
-            return root;
+        Element identifier = root.getChild("identifier", root.getNamespace());
+        // make sure that identifier element is not repeated
+        if (identifier == null) {
+            identifier = new Element("identifier", root.getNamespace());
+            root.addContent(0, identifier);
         }
-        Element identifier = new Element("identifier",
-                                         configurationService.getProperty(CFG_NAMESPACE,
-                                                                          "http://datacite.org/schema/kernel-3"));
         identifier.setAttribute("identifierType", "DOI");
-        identifier.addContent(doi.substring(DOI.SCHEME.length()));
-        return root.addContent(0, identifier);
+        identifier.setText(doi.substring(DOI.SCHEME.length()));
+        return root;
     }
 
     protected class DataCiteResponse {

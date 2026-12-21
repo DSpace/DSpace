@@ -8,10 +8,14 @@
 package org.dspace.identifier.doi;
 
 import java.sql.SQLException;
+import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Logger;
+import org.dspace.app.audit.MetadataEvent;
 import org.dspace.content.DSpaceObject;
 import org.dspace.content.Item;
+import org.dspace.content.MetadataFieldName;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.logic.Filter;
 import org.dspace.content.logic.FilterUtils;
@@ -130,6 +134,10 @@ public class DOIConsumer implements Consumer {
                     }
                 }
                 doiService.update(ctx, doi);
+            } else if (isOwnDOIAddedOnly(event, doi, doiService)) {
+                // only the DOI was written to the item's metadata directly after DOI registration:
+                // the metadata sent to the registration agency does not change, so no update is needed here
+                log.debug("DOIConsumer skips event: only the item's own DOI changed in its metadata: {}", event);
             } else {
                 try {
                     provider.updateMetadata(ctx, dso, doi.getDoi());
@@ -142,6 +150,43 @@ public class DOIConsumer implements Consumer {
                 }
             }
         }
+    }
+
+    /**
+     * Check whether the metadata changes reported by the event concern only the item's own DOI in the
+     * DOI metadata field (see {@link DOIIdentifierProvider#CFG_DOI_METADATA}). Such a change does not alter
+     * the metadata sent to the registration agency: if the DOI is missing from the item's metadata, the
+     * connector adds it to the XML it sends.
+     *
+     * @param event      the MODIFY_METADATA event
+     * @param doi        the item's DOI
+     * @param doiService the DOI service
+     * @return true if only the item's own DOI was added to the DOI metadata field; false if
+     *         anything else changed or the event carries no metadata details
+     */
+    protected boolean isOwnDOIAddedOnly(Event event, DOI doi, DOIService doiService) {
+        List<MetadataEvent> changes = event.getDetailList().stream()
+                .flatMap(detail -> detail.extractMetadataDetail().stream())
+                .toList();
+        if (changes.isEmpty()) {
+            return false;
+        }
+
+        MetadataFieldName doiField = new MetadataFieldName(
+                configurationService.getProperty(DOIIdentifierProvider.CFG_DOI_METADATA, "dc.identifier.doi"));
+        String doiFieldName = doiField.schema + "_" + doiField.element
+                + (StringUtils.isBlank(doiField.qualifier) ? "" : "_" + doiField.qualifier);
+        String externalDOI;
+        try {
+            externalDOI = doiService.DOIToExternalForm(doi.getDoi());
+        } catch (IdentifierException | IllegalArgumentException ex) {
+            log.warn("DOIConsumer cannot format DOI {}", doi.getDoi(), ex);
+            return false;
+        }
+
+        return changes.stream().allMatch(change -> MetadataEvent.ADD.equals(change.getAction())
+                && doiFieldName.equals(change.getMetadataField())
+                && externalDOI.equalsIgnoreCase(change.getValue()));
     }
 
     @Override
