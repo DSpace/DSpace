@@ -918,6 +918,8 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             qaEventsDao.delete(context, qaEvent);
         }
 
+        clearLDNMessageReferences(context, item);
+
         //Only clear collections after we have removed everything else from the item
         item.clearCollections();
         item.setOwningCollection(null);

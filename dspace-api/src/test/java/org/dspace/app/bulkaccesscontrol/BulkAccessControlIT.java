@@ -549,6 +549,44 @@ public class BulkAccessControlIT extends AbstractIntegrationTestWithDatabase {
     }
 
     @Test
+    public void performBulkAccessWithUnknownPropertyTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        Community community = CommunityBuilder.createCommunity(context)
+                                              .withName("community")
+                                              .build();
+
+        Collection collection = CollectionBuilder.createCollection(context, community)
+                                                 .withName("collection")
+                                                 .build();
+
+        Item item = ItemBuilder.createItem(context, collection).withTitle("title").build();
+
+        context.restoreAuthSystemState();
+
+        // "items" is not a property of the control file ("item" is)
+        String json = "{ \"items\": {\n" +
+            "      \"mode\": \"replace\"\n" +
+            "   }\n" +
+            "}\n";
+
+        buildJsonFile(json);
+
+        String[] args = new String[] {"bulk-access-control", "-u", item.getID().toString(), "-f", tempFilePath,
+            "-e", admin.getEmail()};
+
+        TestDSpaceRunnableHandler testDSpaceRunnableHandler = new TestDSpaceRunnableHandler();
+        ScriptLauncher.handleScript(args, ScriptLauncher.getConfig(kernelImpl), testDSpaceRunnableHandler, kernelImpl);
+
+        assertThat(testDSpaceRunnableHandler.getErrorMessages(), hasSize(1));
+        assertThat(testDSpaceRunnableHandler.getWarningMessages(), empty());
+
+        assertThat(testDSpaceRunnableHandler.getErrorMessages(), hasItem(
+            containsString("Error parsing json file")
+        ));
+    }
+
+    @Test
     public void performBulkAccessWithWrongModeOfItemValueTest() throws Exception {
         context.turnOffAuthorisationSystem();
 

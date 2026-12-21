@@ -76,5 +76,7 @@ public class CollectionRoleDAOImpl extends AbstractHibernateDAO<CollectionRole> 
         Query query = createQuery(context, hql);
         query.setParameter("collection", collection);
         query.executeUpdate();
+        detachBulkDeleted(context, CollectionRole.class, role -> role.getCollection() != null
+            && collection.getID().equals(role.getCollection().getID()));
     }
 }
