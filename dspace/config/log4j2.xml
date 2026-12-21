@@ -78,6 +78,27 @@
             <AppenderRef ref='AUDIT'/>
         </Logger>
 
+        <!-- Content changes (creation, update, deletion of DSpace objects) are
+             written by LogHelper.logContentChange() on a dedicated logger
+             hierarchy, so they can be tuned without touching the logger of the
+             service that emits them:
+
+                org.dspace.content.change                     all services
+                org.dspace.content.change.<ServiceClassName>  a single service
+
+             The entries are written at INFO, so DEBUG does NOT hide them: use WARN
+             or OFF. Examples:
+                <Logger name='org.dspace.content.change' level='WARN'/>
+                     hides the content changes of every service
+                <Logger name='org.dspace.content.change.ItemServiceImpl' level='WARN'/>
+                     hides the content changes of ItemServiceImpl only
+                <Logger name='org.dspace.content.change.GroupServiceImpl' level='INFO'/>
+                     forces them back on for a single service
+
+             Services involved: Item, Collection, Community, Bundle, Bitstream,
+             BitstreamFormat, WorkspaceItem, MetadataSchema, MetadataField,
+             MetadataValue, EPerson, Group, Subscribe and XmlWorkflowItem. -->
+
         <!-- Block services logging except on exceptions -->
         <Logger name='org.dspace.kernel'
                 level='ERROR'/>

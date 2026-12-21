@@ -114,8 +114,8 @@ public class GroupServiceImpl extends DSpaceObjectServiceImpl<Group> implements 
         // Create a table row
         Group g = groupDAO.create(context, new Group());
 
-        log.info(LogHelper.getHeader(context, "create_group", "group_id="
-            + g.getID()));
+        LogHelper.logContentChange(log, context, "create_group",
+                                   () -> "group_id=" + g.getID());
 
         context.addEvent(new Event(Event.CREATE, Constants.GROUP, g.getID(), null, getIdentifiers(context, g)));
         update(context, g);
@@ -145,8 +145,8 @@ public class GroupServiceImpl extends DSpaceObjectServiceImpl<Group> implements 
             new Event(Event.ADD, Constants.GROUP, group.getID(), Constants.EPERSON, e.getID(),
                 e.getEmail(), DetailType.EPERSON_EMAIL,
                 getIdentifiers(context, group)));
-        log.info(LogHelper.getHeader(context, "add_group_eperson",
-            "group_id=" + group.getID() + ", eperson_id=" + e.getID()));
+        LogHelper.logContentChange(log, context, "add_group_eperson",
+                                   () -> "group_id=" + group.getID() + ", eperson_id=" + e.getID());
     }
 
     @Override
@@ -162,8 +162,8 @@ public class GroupServiceImpl extends DSpaceObjectServiceImpl<Group> implements 
 
         context.addEvent(new Event(Event.ADD, Constants.GROUP, groupParent.getID(), Constants.GROUP, groupChild.getID(),
             groupChild.getName(), DetailType.DSO_NAME, getIdentifiers(context, groupParent)));
-        log.info(LogHelper.getHeader(context, "add_group_subgroup",
-                "group_id=" + groupParent.getID() + ", subgroup_id=" + groupChild.getID()));
+        LogHelper.logContentChange(log, context, "add_group_subgroup",
+                                   () -> "group_id=" + groupParent.getID() + ", subgroup_id=" + groupChild.getID());
 
     }
 
@@ -222,8 +222,8 @@ public class GroupServiceImpl extends DSpaceObjectServiceImpl<Group> implements 
         if (group.remove(ePerson)) {
             context.addEvent(new Event(Event.REMOVE, Constants.GROUP, group.getID(), Constants.EPERSON, ePerson.getID(),
                 ePerson.getEmail(), DetailType.EPERSON_EMAIL, getIdentifiers(context, group)));
-            log.info(LogHelper.getHeader(context, "remove_group_eperson",
-                    "group_id=" + group.getID() + ", eperson_id=" + ePerson.getID()));
+            LogHelper.logContentChange(log, context, "remove_group_eperson",
+                                       () -> "group_id=" + group.getID() + ", eperson_id=" + ePerson.getID());
         }
     }
 
@@ -252,8 +252,8 @@ public class GroupServiceImpl extends DSpaceObjectServiceImpl<Group> implements 
             context.addEvent(
                 new Event(Event.REMOVE, Constants.GROUP, groupParent.getID(), Constants.GROUP, childGroup.getID(),
                     childGroup.getName(), DetailType.DSO_NAME, getIdentifiers(context, groupParent)));
-            log.info(LogHelper.getHeader(context, "remove_group_subgroup",
-                    "group_id=" + groupParent.getID() + ", subgroup_id=" + childGroup.getID()));
+            LogHelper.logContentChange(log, context, "remove_group_subgroup",
+                                       () -> "group_id=" + groupParent.getID() + ", subgroup_id=" + childGroup.getID());
         }
     }
 
@@ -581,8 +581,8 @@ public class GroupServiceImpl extends DSpaceObjectServiceImpl<Group> implements 
         groupDAO.delete(context, group);
         rethinkGroupCache(context, false);
 
-        log.info(LogHelper.getHeader(context, "delete_group", "group_id="
-            + group.getID()));
+        LogHelper.logContentChange(log, context, "delete_group",
+                                   () -> "group_id=" + group.getID());
     }
 
     @Override
@@ -675,8 +675,8 @@ public class GroupServiceImpl extends DSpaceObjectServiceImpl<Group> implements 
             group.clearGroupsChanged();
         }
 
-        log.info(LogHelper.getHeader(context, "update_group", "group_id="
-            + group.getID()));
+        LogHelper.logContentChange(log, context, "update_group",
+                                   () -> "group_id=" + group.getID());
     }
 
 

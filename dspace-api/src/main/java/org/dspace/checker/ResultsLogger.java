@@ -68,33 +68,39 @@ public class ResultsLogger implements ChecksumResultsCollector {
     @Override
     public void collect(Context context, MostRecentChecksum info) throws SQLException {
         Bitstream bitstream = info.getBitstream();
-        LOG.info("******************************************************");
-        LOG.info(msg("bitstream-id") + ": " + bitstream.getID());
-        LOG.info(msg("bitstream-info-found") + ": " + info.isInfoFound());
-        LOG.info(msg("bitstream-marked-deleted") + ": " + bitstream.isDeleted());
-        LOG.info(msg("bitstream-found") + ": " + info.isBitstreamFound());
-        LOG.info(msg("to-be-processed") + ": " + info.isToBeProcessed());
-        LOG.info(msg("internal-id") + ": " + bitstream.getInternalId());
-        LOG.info(msg("name") + ": " + bitstream.getName());
-        LOG.info(msg("store-number") + ": " + bitstream.getStoreNumber());
-        LOG.info(msg("size") + ": " + bitstream.getSizeBytes());
-        LOG.info(msg("bitstream-format") + ": " + (bitstream.getFormat(context) != null ? bitstream.getFormat(context)
-                                                                                                   .getID() : "-1"));
-        LOG.info(msg("user-format-description") + ": "
-                     + bitstream.getUserFormatDescription());
-        LOG.info(msg("source") + ": " + bitstream.getSource());
-        LOG
-            .info(msg("checksum-algorithm") + ": "
-                      + info.getChecksumAlgorithm());
-        LOG.info(msg("previous-checksum") + ": " + info.getExpectedChecksum());
-        LOG.info(msg("previous-checksum-date")
-                     + ": "
-                     + ((info.getProcessEndDate() != null) ? DateTimeFormatter.ISO_INSTANT.format(info
-                                                                                          .getProcessEndDate()) :
-            "unknown"));
-        LOG.info(msg("new-checksum") + ": " + info.getCurrentChecksum());
-        LOG.info(msg("checksum-comparison-result") + ": "
-                     + info.getChecksumResult().getResultCode());
-        LOG.info("\n\n");
+
+        // A single line per bitstream at INFO level. A full checksum sweep covers
+        // every bitstream of the repository (millions on a large one): the detailed
+        // block below used to emit 19 INFO lines for each of them, i.e. tens of
+        // millions of lines per run, each one paying its own i18n lookup.
+        // The detail is still available by setting this logger to DEBUG.
+        if (LOG.isInfoEnabled()) {
+            LOG.info("{}: {}, {}: {}",
+                     msg("bitstream-id"), bitstream.getID(),
+                     msg("checksum-comparison-result"), info.getChecksumResult().getResultCode());
+        }
+
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("******************************************************");
+            LOG.debug("{}: {}", msg("bitstream-id"), bitstream.getID());
+            LOG.debug("{}: {}", msg("bitstream-info-found"), info.isInfoFound());
+            LOG.debug("{}: {}", msg("bitstream-marked-deleted"), bitstream.isDeleted());
+            LOG.debug("{}: {}", msg("bitstream-found"), info.isBitstreamFound());
+            LOG.debug("{}: {}", msg("to-be-processed"), info.isToBeProcessed());
+            LOG.debug("{}: {}", msg("internal-id"), bitstream.getInternalId());
+            LOG.debug("{}: {}", msg("name"), bitstream.getName());
+            LOG.debug("{}: {}", msg("store-number"), bitstream.getStoreNumber());
+            LOG.debug("{}: {}", msg("size"), bitstream.getSizeBytes());
+            LOG.debug("{}: {}", msg("bitstream-format"), bitstream.getFormat(context) != null
+                ? bitstream.getFormat(context).getID() : "-1");
+            LOG.debug("{}: {}", msg("user-format-description"), bitstream.getUserFormatDescription());
+            LOG.debug("{}: {}", msg("source"), bitstream.getSource());
+            LOG.debug("{}: {}", msg("checksum-algorithm"), info.getChecksumAlgorithm());
+            LOG.debug("{}: {}", msg("previous-checksum"), info.getExpectedChecksum());
+            LOG.debug("{}: {}", msg("previous-checksum-date"), info.getProcessEndDate() != null
+                ? DateTimeFormatter.ISO_INSTANT.format(info.getProcessEndDate()) : "unknown");
+            LOG.debug("{}: {}", msg("new-checksum"), info.getCurrentChecksum());
+            LOG.debug("{}: {}", msg("checksum-comparison-result"), info.getChecksumResult().getResultCode());
+        }
     }
 }

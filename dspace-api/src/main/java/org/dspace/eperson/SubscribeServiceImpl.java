@@ -94,9 +94,9 @@ public class SubscribeServiceImpl implements SubscribeService {
             } else {
                 subscriptionDAO.deleteByDSOAndEPerson(context, dSpaceObject, eperson);
 
-                log.info(LogHelper.getHeader(context, "unsubscribe",
-                                              "eperson_id=" + eperson.getID() + ",collection_id="
-                                                  + dSpaceObject.getID()));
+                LogHelper.logContentChange(log, context, "unsubscribe",
+                                           () -> "eperson_id=" + eperson.getID() + ",collection_id="
+                                               + dSpaceObject.getID());
             }
         } else {
             throw new AuthorizeException("Only admin or e-person themselves can unsubscribe");

@@ -129,9 +129,8 @@ public class BitstreamFormatServiceImpl implements BitstreamFormatService {
         BitstreamFormat bitstreamFormat = bitstreamFormatDAO.create(context, new BitstreamFormat());
 
 
-        log.info(LogHelper.getHeader(context, "create_bitstream_format",
-                                      "bitstream_format_id="
-                                          + bitstreamFormat.getID()));
+        LogHelper.logContentChange(log, context, "create_bitstream_format",
+                                   () -> "bitstream_format_id=" + bitstreamFormat.getID());
 
         return bitstreamFormat;
     }
@@ -189,8 +188,8 @@ public class BitstreamFormatServiceImpl implements BitstreamFormatService {
             }
 
             for (BitstreamFormat bitstreamFormat : bitstreamFormats) {
-                log.info(LogHelper.getHeader(context, "update_bitstream_format",
-                                              "bitstream_format_id=" + bitstreamFormat.getID()));
+                LogHelper.logContentChange(log, context, "update_bitstream_format",
+                                           () -> "bitstream_format_id=" + bitstreamFormat.getID());
 
                 bitstreamFormatDAO.save(context, bitstreamFormat);
             }
@@ -218,9 +217,9 @@ public class BitstreamFormatServiceImpl implements BitstreamFormatService {
         // Delete this format from database
         bitstreamFormatDAO.delete(context, bitstreamFormat);
 
-        log.info(LogHelper.getHeader(context, "delete_bitstream_format",
-                                      "bitstream_format_id=" + bitstreamFormat.getID() + ",bitstreams_changed="
-                                          + numberChanged));
+        LogHelper.logContentChange(log, context, "delete_bitstream_format",
+                                   () -> "bitstream_format_id=" + bitstreamFormat.getID() + ",bitstreams_changed="
+                                       + numberChanged);
     }
 
     @Override

@@ -7,6 +7,10 @@
  */
 package org.dspace.core;
 
+import java.util.function.Supplier;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.dspace.eperson.EPerson;
 
 /**
@@ -56,6 +60,50 @@ public class LogHelper {
         result.append(escapeLogField(email)).append(":").append(contextExtraInfo).append(":")
               .append(escapeLogField(action)).append(":").append(escapeLogField(extrainfo));
         return result.toString();
+    }
+
+    /**
+     * Root of the logger hierarchy used for content changes. Each service logs on
+     * its own child (see {@link #logContentChange}), so a single log4j2 logger
+     * entry can enable or disable all of them at once:
+     * <pre>
+     *   &lt;Logger name='org.dspace.content.change' level='DEBUG'/&gt;
+     * </pre>
+     * and another one can act on a single service:
+     * <pre>
+     *   &lt;Logger name='org.dspace.content.change.ItemServiceImpl' level='DEBUG'/&gt;
+     * </pre>
+     */
+    public static final String CONTENT_CHANGE_LOGGER = "org.dspace.content.change";
+
+    /**
+     * Log a content change, i.e. the creation, update or deletion of a DSpace object.
+     *
+     * The entry is written on a dedicated logger named after the logger of the calling
+     * class, e.g. {@code org.dspace.content.change.ItemServiceImpl}: this keeps the
+     * entry out of the caller logger (so it can be enabled or disabled on its own) while
+     * staying under the same package prefix for existing filters.
+     *
+     * The extra information is supplied lazily, so it is built only when the entry is
+     * actually written: neither the supplier nor the header is evaluated when the
+     * logger is above INFO.
+     *
+     * @param log       the logger of the calling class
+     * @param context   the current Context - safe to pass in <code>null</code>
+     * @param action    string describing the action
+     * @param extraInfo supplier of the extra information, like parameters
+     */
+    public static void logContentChange(Logger log, Context context, String action, Supplier<String> extraInfo) {
+        Logger contentChangeLog = LogManager.getLogger(contentChangeLoggerName(log));
+        if (contentChangeLog.isInfoEnabled()) {
+            contentChangeLog.info(getHeader(context, action, extraInfo.get()));
+        }
+    }
+
+    private static String contentChangeLoggerName(Logger log) {
+        String name = log.getName();
+        int lastDot = name.lastIndexOf('.');
+        return CONTENT_CHANGE_LOGGER + "." + (lastDot < 0 ? name : name.substring(lastDot + 1));
     }
 
 
