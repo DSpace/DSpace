@@ -4095,5 +4095,4 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
             )))
             .andExpect(jsonPath("$.page.totalElements", is(1)));
     }
-
 }
