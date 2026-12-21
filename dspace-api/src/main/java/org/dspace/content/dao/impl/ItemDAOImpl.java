@@ -367,6 +367,19 @@ public class ItemDAOImpl extends AbstractHibernateDSODAO<Item> implements ItemDA
         return new UUIDIterator<Item>(context, uuids, Item.class, this);
     }
 
+    /**
+     * Restricts an item query to the items associated with the given collection through the
+     * collection2item table (its owned and mapped items).
+     * <p>
+     * An explicit join rather than {@code isMember(collection, item.collections)}: Hibernate
+     * renders the latter as a correlated {@code IN} subquery evaluated for each candidate item
+     * row. collection2item has a primary key on (collection_id, item_id), so the join yields at
+     * most one row per item.
+     */
+    private Predicate inCollection(CriteriaBuilder criteriaBuilder, Root<Item> itemRoot, Collection collection) {
+        return criteriaBuilder.equal(itemRoot.join(Item_.collections), collection);
+    }
+
     @Override
     public Iterator<Item> findArchivedByCollection(Context context, Collection collection, Integer limit,
                                                    Integer offset) throws SQLException {
@@ -377,7 +390,7 @@ public class ItemDAOImpl extends AbstractHibernateDSODAO<Item> implements ItemDA
         criteriaQuery.select(itemRoot.get(Item_.id));
         criteriaQuery.where(criteriaBuilder.and(
             criteriaBuilder.isTrue((itemRoot.get(Item_.inArchive))),
-            criteriaBuilder.isMember(collection, itemRoot.get(Item_.collections))));
+            inCollection(criteriaBuilder, itemRoot, collection)));
         criteriaQuery.orderBy(criteriaBuilder.asc(itemRoot.get((Item_.id))));
 
         // Transform into a query object to execute
@@ -402,7 +415,7 @@ public class ItemDAOImpl extends AbstractHibernateDSODAO<Item> implements ItemDA
         criteriaQuery.select(itemRoot);
         criteriaQuery.where(criteriaBuilder.and(
                 criteriaBuilder.notEqual(itemRoot.get(Item_.owningCollection), collection),
-                criteriaBuilder.isMember(collection, itemRoot.get(Item_.collections)),
+                inCollection(criteriaBuilder, itemRoot, collection),
                 criteriaBuilder.isTrue(itemRoot.get(Item_.inArchive))));
         criteriaQuery.orderBy(criteriaBuilder.asc(itemRoot.get(DSpaceObject_.id)));
         return list(context, criteriaQuery, false, Item.class, limit, offset).iterator();
@@ -416,7 +429,7 @@ public class ItemDAOImpl extends AbstractHibernateDSODAO<Item> implements ItemDA
         criteriaQuery.select(criteriaBuilder.count(itemRoot));
         criteriaQuery.where(criteriaBuilder.and(
                 criteriaBuilder.notEqual(itemRoot.get(Item_.owningCollection), collection),
-                criteriaBuilder.isMember(collection, itemRoot.get(Item_.collections)),
+                inCollection(criteriaBuilder, itemRoot, collection),
                 criteriaBuilder.isTrue(itemRoot.get(Item_.inArchive))));
         return count(context, criteriaQuery, criteriaBuilder, itemRoot);
     }
@@ -428,7 +441,7 @@ public class ItemDAOImpl extends AbstractHibernateDSODAO<Item> implements ItemDA
         CriteriaQuery<UUID> criteriaQuery = criteriaBuilder.createQuery(UUID.class);
         Root<Item> itemRoot = criteriaQuery.from(Item.class);
         criteriaQuery.select(itemRoot.get(Item_.id));
-        criteriaQuery.where(criteriaBuilder.isMember(collection, itemRoot.get(Item_.collections)));
+        criteriaQuery.where(inCollection(criteriaBuilder, itemRoot, collection));
         criteriaQuery.orderBy(criteriaBuilder.asc(itemRoot.get((Item_.id))));
 
         // Transform into a query object to execute
@@ -446,7 +459,7 @@ public class ItemDAOImpl extends AbstractHibernateDSODAO<Item> implements ItemDA
         CriteriaQuery<UUID> criteriaQuery = criteriaBuilder.createQuery(UUID.class);
         Root<Item> itemRoot = criteriaQuery.from(Item.class);
         criteriaQuery.select(itemRoot.get(Item_.id));
-        criteriaQuery.where(criteriaBuilder.isMember(collection, itemRoot.get(Item_.collections)));
+        criteriaQuery.where(inCollection(criteriaBuilder, itemRoot, collection));
         criteriaQuery.orderBy(criteriaBuilder.asc(itemRoot.get((Item_.id))));
 
         // Transform into a query object to execute
@@ -476,7 +489,7 @@ public class ItemDAOImpl extends AbstractHibernateDSODAO<Item> implements ItemDA
             criteriaBuilder.equal(itemRoot.get(Item_.inArchive), includeArchived),
             criteriaBuilder.equal(itemRoot.get(Item_.withdrawn), includeWithdrawn),
             criteriaBuilder.equal(itemRoot.get(Item_.discoverable), discoverable),
-            criteriaBuilder.isMember(collection, itemRoot.get(Item_.collections))));
+            inCollection(criteriaBuilder, itemRoot, collection)));
         // Execute and return count
         return count(context, criteriaQuery, criteriaBuilder, itemRoot);
     }
