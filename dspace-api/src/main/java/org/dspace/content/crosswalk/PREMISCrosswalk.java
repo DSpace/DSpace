@@ -109,7 +109,7 @@ public class PREMISCrosswalk
                     String ssize = oc.getChildTextTrim("size", PREMIS_NS);
                     if (ssize != null) {
                         try {
-                            int size = Integer.parseInt(ssize);
+                            long size = Long.parseLong(ssize);
                             if (bitstream.getSizeBytes() != size) {
                                 throw new MetadataValidationException(
                                     "Bitstream size (" + String.valueOf(bitstream.getSizeBytes()) +
