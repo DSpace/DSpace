@@ -14,8 +14,6 @@ import org.dspace.xoai.services.api.EarliestDateResolver;
 import org.dspace.xoai.services.api.FieldResolver;
 import org.dspace.xoai.services.api.HandleResolver;
 import org.dspace.xoai.services.api.cache.XOAICacheService;
-import org.dspace.xoai.services.api.cache.XOAIItemCacheService;
-import org.dspace.xoai.services.api.cache.XOAILastCompilationCacheService;
 import org.dspace.xoai.services.api.config.ConfigurationService;
 import org.dspace.xoai.services.api.config.XOAIManagerResolver;
 import org.dspace.xoai.services.api.config.XOAIManagerResolverException;
@@ -32,8 +30,6 @@ import org.dspace.xoai.services.impl.DSpaceFieldResolver;
 import org.dspace.xoai.services.impl.DSpaceHandleResolver;
 import org.dspace.xoai.services.impl.cache.DSpaceEmptyCacheService;
 import org.dspace.xoai.services.impl.cache.DSpaceXOAICacheService;
-import org.dspace.xoai.services.impl.cache.DSpaceXOAIItemCacheService;
-import org.dspace.xoai.services.impl.cache.DSpaceXOAILastCompilationCacheService;
 import org.dspace.xoai.services.impl.config.DSpaceConfigurationService;
 import org.dspace.xoai.services.impl.context.DSpaceContextService;
 import org.dspace.xoai.services.impl.context.DSpaceXOAIManagerResolver;
@@ -85,16 +81,6 @@ public class BasicConfiguration {
         } else {
             return new DSpaceEmptyCacheService();
         }
-    }
-
-    @Bean
-    public XOAILastCompilationCacheService xoaiLastCompilationCacheService() {
-        return new DSpaceXOAILastCompilationCacheService();
-    }
-
-    @Bean
-    public XOAIItemCacheService xoaiItemCacheService() {
-        return new DSpaceXOAIItemCacheService();
     }
 
 
