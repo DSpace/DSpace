@@ -35,6 +35,11 @@ public class DSpaceSetSpecFilter extends DSpaceFilter {
 
     @Override
     public boolean isShown(DSpaceItem item) {
+        if (setSpec.startsWith("ddc:")) {
+            var ddcList = item.getMetadata("dc.subject.ddc");
+            var givenDdc = setSpec.replace("ddc:", "");
+            return ddcList.stream().anyMatch(ddc -> ddc.contains(givenDdc));
+        }
         for (ReferenceSet s : item.getSets()) {
             if (s.getSetSpec().equals(setSpec)) {
                 return true;
@@ -56,6 +61,14 @@ public class DSpaceSetSpecFilter extends DSpaceFilter {
             try {
                 return new SolrFilterResult("item.communities:"
                                                 + ClientUtils.escapeQueryChars(setSpec));
+            } catch (Exception e) {
+                log.error(e.getMessage(), e);
+            }
+        } else if (setSpec.startsWith("ddc:")) {
+            try {
+                var ddc = setSpec.replace("ddc:", "");
+                return new SolrFilterResult("item.ddc:"
+                                                + ClientUtils.escapeQueryChars(ddc));
             } catch (Exception e) {
                 log.error(e.getMessage(), e);
             }

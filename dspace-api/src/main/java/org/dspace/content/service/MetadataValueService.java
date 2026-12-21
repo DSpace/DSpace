@@ -64,6 +64,16 @@ public interface MetadataValueService {
         throws IOException, SQLException;
 
     /**
+     * Retrieves distinct metadata values for a given field from the database.
+     *
+     * @param context       dspace context
+     * @param metadataField metadata field whose values to look for
+     * @return a distinct collection of metadata values
+     * @throws SQLException if database error
+     */
+    public List<MetadataValue> findDistinctValuesByField(Context context, MetadataField metadataField)
+        throws SQLException;
+    /**
      * Retrieves matching MetadataValues for a given field and value.
      *
      * @param context dspace context
