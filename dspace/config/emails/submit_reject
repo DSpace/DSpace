@@ -1,22 +1,23 @@
-## Rejection email message
-##
-## {0}  Title of submission
-## {1}  Name of collection
-## {2}  Name of the rejector
-## {3}  Reason for the rejection
-## {4}  Link to 'My DSpace' page
-##
-#set($subject = "${config.get('dspace.name')}: Submission Rejected")
+/*[-
+  Rejection email message
 
-You submitted: ${params[0]}
+  {0}  Title of submission
+  {1}  Name of collection
+  {2}  Name of the rejector
+  {3}  Reason for the rejection
+  {4}  Link to 'My DSpace' page
+-]*/
+[# mail:subject="|${config.get('dspace.name')}: Submission Rejected|" /]
 
-To collection: ${params[1]}
+You submitted: [(${params[0]})]
 
-Your submission has been rejected by ${params[2]}
+To collection: [(${params[1]})]
+
+Your submission has been rejected by [(${params[2]})]
 with the following explanation:
 
-${params[3]}
+[(${params[3]})]
 
-Your submission has not been deleted. You can access it from your "My${config.get('dspace.shortname')}" page: ${params[4]}
+Your submission has not been deleted. You can access it from your "My[(${config.get('dspace.shortname')})]" page: [(${params[4]})]
 
-The ${config.get('dspace.name')} Team
+The [(${config.get('dspace.name')})] Team

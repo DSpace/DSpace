@@ -1,21 +1,22 @@
-## Item Archived email message
-##
-## {0}  Title of submission
-## {1}  Name of collection
-## {2}  handle
-##
-#set($subject = "${config.get('dspace.name')}: Submission Approved and Archived")
+/*[-
+  Item Archived email message
 
-You submitted: ${params[0]}
+  {0}  Title of submission
+  {1}  Name of collection
+  {2}  handle
+-]*/
+[# mail:subject="|${config.get('dspace.name')}: Submission Approved and Archived|" /]
 
-To collection: ${params[1]}
+You submitted: [(${params[0]})]
 
-Your submission has been accepted and archived in ${config.get('dspace.name')},
+To collection: [(${params[1]})]
+
+Your submission has been accepted and archived in [(${config.get('dspace.name')})],
 and it has been assigned the following identifier:
-${params[2]}
+[(${params[2]})]
 
 Please use this identifier when citing your submission.
 
 Many thanks!
 
-The ${config.get('dspace.name')} Team
+The [(${config.get('dspace.name')})] Team

@@ -15,7 +15,6 @@ import static org.junit.Assert.assertTrue;
 import java.util.List;
 import java.util.Optional;
 
-import org.apache.velocity.exception.ResourceNotFoundException;
 import org.dspace.AbstractDSpaceTest;
 import org.dspace.content.dto.MetadataValueDTO;
 import org.dspace.external.factory.ExternalServiceFactory;
@@ -84,7 +83,7 @@ public class OpenPolicyFinderDataProviderTest extends AbstractDSpaceTest {
         Optional<ExternalDataObject> externalDataObject = opfJournalIssnProvider.getExternalDataObject(validIssn);
         // If data object isn't here, throw a resource not found exception
         ExternalDataObject dataObject = externalDataObject.orElseThrow(
-            () -> new ResourceNotFoundException("Couldn't find a data object for ISSN " + validIssn));
+            () -> new AssertionError("Couldn't find a data object for ISSN " + validIssn));
 
         // Instantiate some Strings that we'll set if we find the expected metadata
         String title = null;
@@ -168,7 +167,7 @@ public class OpenPolicyFinderDataProviderTest extends AbstractDSpaceTest {
         Optional<ExternalDataObject> externalDataObject = opfJournalProvider.getExternalDataObject(validName);
         // If data object isn't here, throw a resource not found exception
         ExternalDataObject dataObject = externalDataObject.orElseThrow(
-            () -> new ResourceNotFoundException("Couldn't find a data object for publication name " + validName));
+            () -> new AssertionError("Couldn't find a data object for publication name " + validName));
 
         // Instantiate some Strings that we'll set if we find the expected metadata
         String title = null;
@@ -257,7 +256,7 @@ public class OpenPolicyFinderDataProviderTest extends AbstractDSpaceTest {
         Optional<ExternalDataObject> externalDataObject = opfPublisherProvider.getExternalDataObject(validName);
         // If data object isn't here, throw a resource not found exception
         ExternalDataObject dataObject = externalDataObject.orElseThrow(
-            () -> new ResourceNotFoundException("Couldn't find a data object for publication name " + validName));
+            () -> new AssertionError("Couldn't find a data object for publication name " + validName));
 
         // Instantiate some Strings that we'll set if we find the expected metadata
         String title = null;

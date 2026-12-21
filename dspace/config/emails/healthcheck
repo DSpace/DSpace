@@ -1,9 +1,10 @@
-## E-mail sent by the healthcheck command to whomever is mentioned as -e parameter.
-##
-## Parameters: {0} is the output of healthcheck command
-## See org.dspace.core.Email for information on the format of this file.
-##
-#set($subject = "${config.get('dspace.name')}: Repository healthcheck")
+/*[-
+  E-mail sent by the healthcheck command to whomever is mentioned as -e parameter.
+
+  Parameters: {0} is the output of healthcheck command
+  See org.dspace.core.Email for information on the format of this file.
+-]*/
+[# mail:subject="|${config.get('dspace.name')}: Repository healthcheck|" /]
 The healthcheck finished with the following output:
 
-${params[0]}
+[(${params[0]})]

@@ -35,7 +35,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Properties;
 import java.util.Random;
 import java.util.StringTokenizer;
 import java.util.regex.Matcher;
@@ -47,8 +46,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringSubstitutor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.apache.velocity.app.Velocity;
-import org.apache.velocity.runtime.resource.loader.StringResourceLoader;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 
@@ -107,7 +104,7 @@ public final class Utils {
     // output canonical format
     private static final DateTimeFormatter outFmt = DateTimeFormatter.ISO_INSTANT;
 
-    // Allowed configuration properties to pass to Velocity templates (Email, LDN)
+    // Allowed configuration properties to pass to message templates (Email, LDN)
     private static final String[] DEFAULT_ALLOWED_TEMPLATE_CONFIGS = {
         "dspace.name", "dspace.shortname", "dspace.ui.url",
         "mail.helpdesk", "mail.message.helpdesk.telephone", "mail.admin", "mail.admin.name"};
@@ -515,7 +512,7 @@ public final class Utils {
     }
 
     /**
-     * Get a list of allowed DSpace configuration property keys that will be exposed to Velocity templates
+     * Get a list of allowed DSpace configuration property keys that will be exposed to message templates
      * (used in Email and LDN messages) as a simple Map of strings.
      * @return Map of strings representing resolved configuration properties
      */
@@ -536,41 +533,6 @@ public final class Utils {
                         Map.Entry::getKey,
                         Map.Entry::getValue
                         ));
-    }
-
-    /**
-     * Create and return a set of default, secure Velocity configuration properties.
-     * @see {@link LDN}, {@link Email}
-     *
-     * @param resourceRepositoryName the templating context e.g. "LDN", "Email"
-     * @returns secure Velocity configuration for use with templating
-     */
-    public static Properties getSecureVelocityProperties(String resourceRepositoryName) {
-        Properties secureVelocityProperties = new Properties();
-        // Basic Velocity configuration
-        secureVelocityProperties.setProperty(Velocity.RESOURCE_LOADERS, "string");
-        secureVelocityProperties.setProperty("resource.loader.string.description",
-                "Velocity StringResource loader");
-        secureVelocityProperties.setProperty("resource.loader.string.class",
-                StringResourceLoader.class.getName());
-        secureVelocityProperties.setProperty("resource.loader.string.repository.name",
-                resourceRepositoryName);
-        secureVelocityProperties.setProperty("resource.loader.string.repository.static",
-                "false");
-        // Set secure default introspection and class restriction handling in Velocity
-        secureVelocityProperties.setProperty("introspector.uberspect.class",
-                "org.apache.velocity.util.introspection.SecureUberspector");
-        secureVelocityProperties.setProperty("introspector.restrict.classes",
-                "java.lang.Class,java.lang.Runtime,java.lang.System");
-        secureVelocityProperties.setProperty( "introspector.restrict.packages",
-                "java.lang.reflect,java.io,java.nio");
-        // Set strict mode if configured (default: false, as we've always treated null values as blanks)
-        if (DSpaceServicesFactory.getInstance().getConfigurationService()
-                .getBooleanProperty("message.templates.strict_mode", false)) {
-            secureVelocityProperties.setProperty("runtime.strict_mode.enable", "true");
-        }
-
-        return secureVelocityProperties;
     }
 
 }
