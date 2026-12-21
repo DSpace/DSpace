@@ -58,19 +58,26 @@ public class SendLDNMessageAction implements LDNAction {
         // NOTE: Github believes there is a "Potential server-side request forgery due to a user-provided value"
         // This is a false positive because the LDN Service URL is configured by the user from DSpace.
         // See the frontend configuration at [dspace.ui.url]/admin/ldn/services
-        if (client == null) {
-            client = DSpaceHttpClientFactory.getInstance().buildWithoutAutomaticRetries(5);
-        }
-        try (CloseableHttpResponse response = client.execute(httpPost)) {
-            if (isSuccessful(response.getStatusLine().getStatusCode())) {
+        // This action is reused for every outgoing message, so a shared client must not be closed after a send.
+        // Build a client per call (unless one was injected, e.g. in tests) and close it when done.
+        CloseableHttpClient httpClient = client != null ? client
+            : DSpaceHttpClientFactory.getInstance().buildWithoutAutomaticRetries(5);
+        try (CloseableHttpResponse response = httpClient.execute(httpPost)) {
+            int status = response.getStatusLine().getStatusCode();
+            if (isSuccessful(status)) {
                 result = LDNActionStatus.CONTINUE;
-            } else if (isRedirect(response.getStatusLine().getStatusCode())) {
-                result = handleRedirect(response, httpPost);
+            } else if (isRedirect(status)) {
+                result = handleRedirect(httpClient, response, httpPost);
+            } else {
+                log.error("LDN message " + notification.getId() + " to " + url + " rejected with HTTP " + status);
             }
         } catch (Exception e) {
-            log.error(e);
+            log.error("Error sending LDN message " + notification.getId() + " to " + url, e);
+        } finally {
+            if (client == null) {
+                httpClient.close();
+            }
         }
-        client.close();
         return result;
     }
 
@@ -85,7 +92,7 @@ public class SendLDNMessageAction implements LDNAction {
             statusCode == HttpStatus.SC_TEMPORARY_REDIRECT;
     }
 
-    private LDNActionStatus handleRedirect(CloseableHttpResponse oldResponse,
+    private LDNActionStatus handleRedirect(CloseableHttpClient httpClient, CloseableHttpResponse oldResponse,
                                         HttpPost request) throws HttpException {
         Header[] urls = oldResponse.getHeaders(HttpHeaders.LOCATION);
         String url = urls.length > 0 && urls[0] != null ? urls[0].getValue() : null;
@@ -96,7 +103,7 @@ public class SendLDNMessageAction implements LDNAction {
         LDNActionStatus result = LDNActionStatus.ABORT;
         try {
             request.setURI(new URI(url));
-            try (CloseableHttpResponse response = client.execute(request)) {
+            try (CloseableHttpResponse response = httpClient.execute(request)) {
                 if (isSuccessful(response.getStatusLine().getStatusCode())) {
                     result = LDNActionStatus.CONTINUE;
                 }
