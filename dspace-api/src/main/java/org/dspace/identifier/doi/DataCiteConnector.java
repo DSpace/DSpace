@@ -9,12 +9,10 @@ package org.dspace.identifier.doi;
 
 import static org.dspace.identifier.DOIIdentifierProvider.CFG_DOI_METADATA;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.sql.SQLException;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
@@ -38,7 +36,6 @@ import org.apache.http.util.EntityUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.client.DSpaceHttpClientFactory;
-import org.dspace.app.util.XMLUtils;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.DSpaceObject;
 import org.dspace.content.MetadataFieldName;
@@ -54,9 +51,6 @@ import org.dspace.identifier.DOI;
 import org.dspace.services.ConfigurationService;
 import org.jdom2.Document;
 import org.jdom2.Element;
-import org.jdom2.JDOMException;
-import org.jdom2.filter.ElementFilter;
-import org.jdom2.input.SAXBuilder;
 import org.jdom2.output.Format;
 import org.jdom2.output.XMLOutputter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -823,42 +817,6 @@ public class DataCiteConnector
                 log.warn("Can't release HTTP-Entity: {}", e::getMessage);
             }
         }
-    }
-
-    // returns null or handle
-    protected String extractAlternateIdentifier(Context context, String content)
-        throws SQLException, DOIIdentifierException {
-        if (content == null) {
-            return null;
-        }
-
-        // parse the XML
-        SAXBuilder saxBuilder = XMLUtils.getSAXBuilder();
-        Document doc = null;
-        try {
-            doc = saxBuilder.build(new ByteArrayInputStream(content.getBytes("UTF-8")));
-        } catch (IOException ioe) {
-            throw new RuntimeException("Got an IOException while reading from a string?!", ioe);
-        } catch (JDOMException jde) {
-            throw new DOIIdentifierException("Got a JDOMException while parsing "
-                                                 + "a response from the DataCite API.", jde,
-                                             DOIIdentifierException.BAD_ANSWER);
-        }
-
-        String handle = null;
-
-        Iterator<Element> it = doc.getDescendants(new ElementFilter("alternateIdentifier"));
-        while (handle == null && it.hasNext()) {
-            Element alternateIdentifier = it.next();
-            try {
-                handle = handleService.resolveUrlToHandle(context,
-                                                          alternateIdentifier.getText());
-            } catch (SQLException e) {
-                throw e;
-            }
-        }
-
-        return handle;
     }
 
     protected String extractDOI(Element root) {
