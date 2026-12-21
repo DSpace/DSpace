@@ -547,7 +547,9 @@ public class XMLUtils {
             }
 
             try {
-                return new StreamSource(new FileInputStream(file));
+                // Set the system ID so that relative references inside the resolved stylesheet
+                // (e.g. a nested xsl:include) are resolved against this file's location.
+                return new StreamSource(new FileInputStream(file), resolvedPath.toUri().toString());
             } catch (FileNotFoundException e) {
                 throw new TransformerException("Unable to stream file at: " + resolvedPath);
             }
