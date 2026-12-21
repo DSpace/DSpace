@@ -10,6 +10,7 @@ package org.dspace.license;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,27 @@ public class CCLicenseConnectorServiceImpl implements CCLicenseConnectorService 
     private static final String FIELD_DERIVATIVES = "derivatives";
     private static final String FIELD_JURISDICTION = "jurisdiction";
     private static final String FIELD_SAMPLING = "sampling";
+    private static final String FIELD_LICENSE = "license";
+
+    /**
+     * ID of the license picker: a single list of all licenses that can be selected without answering questions.
+     * The same value excludes the picker in {@code cc.license.classfilter}.
+     */
+    public static final String PICKER_ID = "picker";
+
+    // The CC license units offered in the license picker, from least to most restrictive.
+    // These are the same units the questions of the CC_GROUP licenses resolve to (see resolveUnit).
+    private static final List<String> CC_UNITS = List.of("by", "by-sa", "by-nc", "by-nc-sa", "by-nd", "by-nc-nd");
+
+    /**
+     * An option of the license picker.
+     *
+     * @param label the label of the option
+     * @param description the description of the option (an i18n key, or empty)
+     * @param url the canonical URL of the license
+     */
+    private record PickerOption(String label, String description, String url) {
+    }
 
     // Sampling (recombo) answers mapped to their CC unit. The answers don't contain a '+' as it would be
     // decoded to a space in the query parameters of the REST API.
@@ -70,6 +92,11 @@ public class CCLicenseConnectorServiceImpl implements CCLicenseConnectorService 
      *
      * <p>CC_GROUP entries share a common license structure but differ in version and optional jurisdiction support.</p>
      *
+     * <p>CC_GROUP entries are returned first, newest version first, so the first of them is a sensible default.</p>
+     *
+     * <p>Before these, a license picker (ID {@value #PICKER_ID}) lists every available CC_GROUP and DIRECT license
+     * as a single option, for users who already know which license they need.</p>
+     *
      * @param language the current language in the ui
      *
      * @return A map of licenseId's to CCLicense
@@ -79,11 +106,21 @@ public class CCLicenseConnectorServiceImpl implements CCLicenseConnectorService 
         List<String> excluded = Arrays.asList(configurationService.getArrayProperty("cc.license.classfilter"));
         Map<String, CCLicense> licenses = new LinkedHashMap<>();
 
-        for (CCLicenseCSVRow row : csvRepo.getEntryPoints()) {
+        if (!excluded.contains(PICKER_ID)) {
+            List<CCLicenseFieldEnum> options = new ArrayList<>();
+            buildPickerOptions(excluded).forEach((id, option) ->
+                    options.add(new CCLicenseFieldEnum(id, option.label(), option.description())));
+            if (!options.isEmpty()) {
+                licenses.put(PICKER_ID, new CCLicense(PICKER_ID, "Select a license", List.of(
+                        new CCLicenseField(FIELD_LICENSE, "cc-license.picker.label", "cc-license.picker.hint",
+                                options))));
+            }
+        }
+
+        for (CCLicenseCSVRow row : getEntryPointsNewestCCFirst()) {
 
             if ("CC_GROUP".equals(row.getEntryPoint())) {
-                // "standard" excludes every CC version, "CC<version>" (e.g. CC3.0) excludes a single one
-                if (excluded.contains("standard") || excluded.contains("CC" + row.getVersion())) {
+                if (isExcludedCCGroup(row, excluded)) {
                     continue;
                 }
                 boolean includeJurisdiction = "3.0".equals(row.getVersion());
@@ -104,8 +141,7 @@ public class CCLicenseConnectorServiceImpl implements CCLicenseConnectorService 
                 licenses.put(row.getId(), buildSamplingLicense(row.getId(),
                         "Creative Commons Sampling License (" + row.getVersion() + ")"));
             } else if ("DIRECT".equals(row.getEntryPoint())) {
-                // Direct licenses are excluded individually by their unit (e.g. zero, mark, certification)
-                if (excluded.contains(row.getUnit())) {
+                if (isExcludedDirect(row, excluded)) {
                     continue;
                 }
                 licenses.put(
@@ -120,6 +156,94 @@ public class CCLicenseConnectorServiceImpl implements CCLicenseConnectorService 
         }
 
         return licenses;
+    }
+
+    /**
+     * Returns the CSV entry points with the CC_GROUP entries first, newest version first, so clients can offer the
+     * first license as a sensible default. The other entry points keep their CSV order.
+     *
+     * @return the ordered entry points
+     */
+    private List<CCLicenseCSVRow> getEntryPointsNewestCCFirst() {
+        List<CCLicenseCSVRow> entryPoints = new ArrayList<>(csvRepo.getEntryPoints());
+        entryPoints.sort(Comparator.comparing((CCLicenseCSVRow row) -> !"CC_GROUP".equals(row.getEntryPoint()))
+                .thenComparing(row -> "CC_GROUP".equals(row.getEntryPoint()) ? row.getVersion() : "",
+                        Comparator.reverseOrder()));
+        return entryPoints;
+    }
+
+    /**
+     * Whether a CC_GROUP license is excluded: "standard" excludes every CC version, "CC&lt;version&gt;"
+     * (e.g. CC3.0) excludes a single one.
+     */
+    private boolean isExcludedCCGroup(CCLicenseCSVRow row, List<String> excluded) {
+        return excluded.contains("standard") || excluded.contains("CC" + row.getVersion());
+    }
+
+    /**
+     * Whether a DIRECT license is excluded, by its unit (e.g. zero, mark, certification).
+     */
+    private boolean isExcludedDirect(CCLicenseCSVRow row, List<String> excluded) {
+        return excluded.contains(row.getUnit());
+    }
+
+    /**
+     * Builds the options of the license picker, keyed by option ID ({@code <unit>-<version>[-<jurisdiction>]},
+     * e.g. {@code by-nc-4.0}), in display order: the CC licenses of every available version (newest first, from
+     * least to most restrictive), followed by the available DIRECT licenses (e.g. CC0).
+     *
+     * <p>For CC 3.0 the configured {@code cc.license.jurisdiction} is used. When it is not set or set to
+     * {@code none}, the generic (unported) licenses are offered: choosing another jurisdiction is only possible
+     * through the questions of the CC 3.0 license.</p>
+     *
+     * @param excluded the values of {@code cc.license.classfilter}
+     * @return the picker options by ID
+     */
+    private Map<String, PickerOption> buildPickerOptions(List<String> excluded) {
+        Map<String, PickerOption> options = new LinkedHashMap<>();
+        List<CCLicenseCSVRow> entryPoints = getEntryPointsNewestCCFirst();
+
+        List<CCLicenseCSVRow> ccGroups = entryPoints.stream()
+                .filter(row -> "CC_GROUP".equals(row.getEntryPoint()) && !isExcludedCCGroup(row, excluded))
+                .toList();
+        for (CCLicenseCSVRow group : ccGroups) {
+            String version = group.getVersion();
+            String jurisdiction = "3.0".equals(version) ? getPickerJurisdiction() : "";
+            for (String unit : CC_UNITS) {
+                String url = csvRepo.findUri(version, unit, jurisdiction);
+                CCLicenseCSVRow row = url == null ? null : csvRepo.getByURI(url);
+                if (row == null) {
+                    continue;
+                }
+                String code = "CC " + unit.toUpperCase() + " " + version
+                        + (jurisdiction.isEmpty() ? "" : " " + jurisdiction.toUpperCase());
+                options.put(pickerOptionId(unit, version, jurisdiction),
+                        new PickerOption(code + " (" + row.getTitle() + ")",
+                                "cc-license.picker.option." + unit + ".hint", url));
+            }
+        }
+
+        for (CCLicenseCSVRow row : entryPoints) {
+            if ("DIRECT".equals(row.getEntryPoint()) && !isExcludedDirect(row, excluded)) {
+                options.put(pickerOptionId(row.getUnit(), row.getVersion(), row.getJurisdiction()),
+                        new PickerOption(row.getTitle(), "cc-license.picker.option." + row.getUnit() + ".hint",
+                                row.getUrl()));
+            }
+        }
+        return options;
+    }
+
+    /**
+     * Returns the jurisdiction of the CC 3.0 licenses in the license picker: the configured
+     * {@code cc.license.jurisdiction}, or an empty string (unported) when it is not set or set to {@code none}.
+     */
+    private String getPickerJurisdiction() {
+        String configured = StringUtils.trimToEmpty(configurationService.getProperty("cc.license.jurisdiction"));
+        return "none".equals(configured) ? "" : configured;
+    }
+
+    private String pickerOptionId(String unit, String version, String jurisdiction) {
+        return unit + "-" + version + (StringUtils.isBlank(jurisdiction) ? "" : "-" + jurisdiction);
     }
 
     /**
@@ -241,6 +365,8 @@ public class CCLicenseConnectorServiceImpl implements CCLicenseConnectorService 
      * answers are mapped to a CC unit string (e.g. {@code by-nc-sa}), then the
      * CSV is searched for a row matching version + unit + jurisdiction.
      *
+     * For the license picker, the {@code license} answer is the ID of one of its options.
+     *
      * @param licenseId The id of the given license
      * @param language The current language
      * @param answerMap The current answers
@@ -250,6 +376,12 @@ public class CCLicenseConnectorServiceImpl implements CCLicenseConnectorService 
     @Override
     public String retrieveRightsByQuestion(String licenseId, String language,
                                            Map<String, String> answerMap) {
+
+        if (PICKER_ID.equals(licenseId)) {
+            List<String> excluded = Arrays.asList(configurationService.getArrayProperty("cc.license.classfilter"));
+            PickerOption option = buildPickerOptions(excluded).get(answerMap.get(FIELD_LICENSE));
+            return option == null ? null : option.url();
+        }
 
         CCLicenseCSVRow entry = csvRepo.getByIdentifier(licenseId);
 
