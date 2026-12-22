@@ -15,7 +15,6 @@ services:
       # Below syntax may look odd, but it is how to override dspace.cfg settings via env variables.
       # See https://github.com/DSpace/DSpace/blob/main/dspace/config/config-definition.xml
       # __P__ => "." (e.g. dspace__P__dir => dspace.dir)
-      # __D__ => "-" (e.g. google__D__metadata => google-metadata)
       # Uncomment to set a non-default value for dspace.dir, dspace.server.url or dspace.ui.url
       # dspace__P__dir: /dspace
       # dspace__P__server__P__url: http://localhost:8080/server
