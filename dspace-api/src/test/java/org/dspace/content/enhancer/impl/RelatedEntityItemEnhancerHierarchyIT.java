@@ -11,7 +11,9 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.dspace.AbstractIntegrationTestWithDatabase;
@@ -35,6 +37,7 @@ import org.dspace.content.service.MetadataValueService;
 import org.dspace.core.Constants;
 import org.dspace.services.ConfigurationService;
 import org.dspace.utils.DSpace;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -47,8 +50,7 @@ import org.junit.Test;
  * it was copied across, while its {@code authority} must point at the real ancestor item, because that
  * authority is what lets a parent find all its descendants.</p>
  *
- * <p>The relationship configuration used here lives in {@code relationship-configuration-for-test.xml}.
- * Some of these tests are expected to fail with the current enhancer: they document what is missing.</p>
+ * <p>The relationship configuration used here lives in {@code relationship-configuration-for-test.xml}.</p>
  */
 public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTestWithDatabase {
 
@@ -67,6 +69,7 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
     private ItemEnhancerService itemEnhancerService;
     private AuthorityBackedRelationshipService authorityBackedRelationshipService;
     private ConfigurationService configurationService;
+    private final Map<String, Object> originalProperties = new HashMap<>();
 
     private Collection collection;
 
@@ -146,25 +149,9 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
     }
 
     /**
-     * Additional fields that are not authority controlled would silently lose the authority needed to build the
-     * hierarchy: the configuration must be rejected at boot.
-     */
-    @Test
-    public void testNonAuthorityControlledAdditionalFieldIsRejectedAtBoot() throws Exception {
-        configureAuthorityControl(false);
-
-        org.dspace.content.RelationshipConfigurationServiceImpl service =
-            new DSpace().getServiceManager().getServicesByType(
-                org.dspace.content.RelationshipConfigurationServiceImpl.class).get(0);
-        IllegalArgumentException e = org.junit.Assert.assertThrows(IllegalArgumentException.class,
-            service::validateConfigurations);
-        assertThat(e.getMessage().contains("authority controlled"), equalTo(true));
-    }
-
-    /**
      * A change high in the tree must reach the descendants hop by hop. Here the Volume primary changes and
-     * only the Publication is re-enhanced: the Publication must not keep a stale value, and the Issue must
-     * have been refreshed by something other than a manual enhancement.
+     * only the Publication is re-enhanced: enhancing an item first refreshes its ancestors, so the Issue is
+     * refreshed too and the Publication does not keep a stale value.
      */
     @Test
     public void testAncestorChangeCascadesToDescendants() throws Exception {
@@ -181,7 +168,7 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
         context.restoreAuthSystemState();
         context.commit();
 
-        // Only the leaf is re-enhanced: no automatic cascade from Volume to Issue to Publication
+        // Only the leaf is re-enhanced: enhancement refreshes the ancestors (Issue) before the item itself
         h.issue = context.reloadEntity(h.issue);
         h.publication = context.reloadEntity(h.publication);
         context.turnOffAuthorisationSystem();
@@ -320,7 +307,7 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
 
     /**
      * Deep-enhancing the root Journal must cascade through every intermediate level (including the
-     * Volume, which declares no additions of its own) so that the rename reaches the Issued and
+     * Volume, which declares no additions of its own) so that the rename reaches the Issue and
      * Publication descendants.
      */
     @Test
@@ -576,14 +563,31 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
         h.publication = context.reloadEntity(h.publication);
     }
 
+    /**
+     * Restores the authority configuration changed by the tests and drops the authority cache.
+     */
+    @After
+    public void restoreAuthorityControl() {
+        originalProperties.forEach((key, value) -> {
+            configurationService.setProperty(key, value);
+        });
+        originalProperties.clear();
+        ContentAuthorityServiceFactory.getInstance().getMetadataAuthorityService().clearCache();
+    }
+
+    private void setTestProperty(String key, String value) {
+        originalProperties.putIfAbsent(key, configurationService.getPropertyValue(key));
+        configurationService.setProperty(key, value);
+    }
+
     private void configureAuthorityControl(boolean additionalsControlled) {
         String controlled = Boolean.toString(additionalsControlled);
         // primaries must always be authority controlled to be promoted to a relationship
-        configurationService.setProperty("authority.controlled." + PRIMARY_JOURNAL, "true");
-        configurationService.setProperty("authority.controlled." + PRIMARY_VOLUME, "true");
-        configurationService.setProperty("authority.controlled." + PRIMARY_ISSUE, "true");
-        configurationService.setProperty("authority.controlled." + ADDITIONAL_JOURNAL_TITLE, controlled);
-        configurationService.setProperty("authority.controlled." + ADDITIONAL_VOLUME_TITLE, controlled);
+        setTestProperty("authority.controlled." + PRIMARY_JOURNAL, "true");
+        setTestProperty("authority.controlled." + PRIMARY_VOLUME, "true");
+        setTestProperty("authority.controlled." + PRIMARY_ISSUE, "true");
+        setTestProperty("authority.controlled." + ADDITIONAL_JOURNAL_TITLE, controlled);
+        setTestProperty("authority.controlled." + ADDITIONAL_VOLUME_TITLE, controlled);
         ContentAuthorityServiceFactory.getInstance().getMetadataAuthorityService().clearCache();
     }
 

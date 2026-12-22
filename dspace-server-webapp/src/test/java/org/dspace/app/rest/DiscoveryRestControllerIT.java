@@ -36,6 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.time.Period;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -115,6 +117,12 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
      */
     boolean escapeHTML;
 
+    /**
+     * Original values of the properties changed by {@link #enableJournalHierarchyAuthorityControl()}, restored
+     * after each test ({@code null} meaning the property was not set).
+     */
+    private final Map<String, Object> originalAuthorityProperties = new HashMap<>();
+
     @Override
     public void setUp() throws Exception {
         super.setUp();
@@ -128,6 +136,14 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
     public void destroy() throws Exception {
         context.turnOffAuthorisationSystem();
         configurationService.setProperty("discovery.highlights.escape-html", escapeHTML);
+        originalAuthorityProperties.forEach((key, value) -> {
+            configurationService.setProperty(key, value);
+        });
+        if (!originalAuthorityProperties.isEmpty()) {
+            originalAuthorityProperties.clear();
+            metadataAuthorityService.clearCache();
+            choiceAuthorityService.clearCache();
+        }
         context.restoreAuthSystemState();
         super.destroy();
     }
@@ -7044,13 +7060,19 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
     }
 
     private void enableJournalHierarchyAuthorityControl() throws Exception {
-        configurationService.setProperty("authority.controlled.dc.relation.journal", "true");
-        configurationService.setProperty("authority.controlled.dc.relation.volume", "true");
-        configurationService.setProperty("authority.controlled.dc.relation.issue", "true");
-        configurationService.setProperty("authority.controlled.additional.journal.title", "true");
-        configurationService.setProperty("authority.controlled.additional.volume.title", "true");
+        setAuthorityControlled("dc.relation.journal");
+        setAuthorityControlled("dc.relation.volume");
+        setAuthorityControlled("dc.relation.issue");
+        setAuthorityControlled("additional.journal.title");
+        setAuthorityControlled("additional.volume.title");
         metadataAuthorityService.clearCache();
         choiceAuthorityService.clearCache();
+    }
+
+    private void setAuthorityControlled(String field) {
+        String key = "authority.controlled." + field;
+        originalAuthorityProperties.putIfAbsent(key, configurationService.getPropertyValue(key));
+        configurationService.setProperty(key, "true");
     }
 
     private JournalHierarchy buildJournalHierarchy(Collection collection, String suffix) throws Exception {

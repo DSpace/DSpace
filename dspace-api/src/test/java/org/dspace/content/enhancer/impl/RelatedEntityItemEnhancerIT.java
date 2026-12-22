@@ -64,6 +64,7 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
     private static final String ADDITIONAL_AFFILIATION_FIELD = "additional.affiliation.name";
     private static final String ORCID = "0000-0002-1825-0097";
     private static final String AFFILIATION = "University of Milan";
+    private static final String ORCID_AUTHORITY_CONTROL_KEY = "authority.controlled.person.identifier.orcid";
     private static final int ADMIN_AND_OWNER_SECURITY_LEVEL = 2;
 
     private ItemService itemService;
@@ -195,8 +196,9 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
         assertThat(inherited.getAuthority(), equalTo(person.getID().toString()));
 
         // (b) source field authority controlled: authority of the direct parent is not inherited
+        Object originalOrcidControl = configurationService.getPropertyValue(ORCID_AUTHORITY_CONTROL_KEY);
         try {
-            configurationService.setProperty("authority.controlled.person.identifier.orcid", "true");
+            configurationService.setProperty(ORCID_AUTHORITY_CONTROL_KEY, "true");
             metadataAuthorityService.clearCache();
 
             context.turnOffAuthorisationSystem();
@@ -216,7 +218,7 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
             assertThat(notInherited.getValue(), equalTo(ORCID));
             assertThat(notInherited.getAuthority(), nullValue());
         } finally {
-            configurationService.setProperty("authority.controlled.person.identifier.orcid", "false");
+            configurationService.setProperty(ORCID_AUTHORITY_CONTROL_KEY, originalOrcidControl);
             metadataAuthorityService.clearCache();
         }
     }

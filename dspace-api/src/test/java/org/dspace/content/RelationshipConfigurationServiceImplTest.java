@@ -16,6 +16,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -356,6 +357,52 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
 
         assertTrue(exception.getMessage().contains("authority controlled"));
         assertTrue(exception.getMessage().contains("dc.description"));
+    }
+
+    /**
+     * Verifies that an additional field with no authority.controlled property is accepted at startup.
+     */
+    @Test
+    public void testAdditionalFieldWithoutAuthorityControlPropertyAcceptedAtStartup() {
+        RelationshipMetadataGenerator generator = mock(RelationshipMetadataGenerator.class);
+        when(generator.getSourceField()).thenReturn("dc.title");
+        configuration.setLeftMetadataGenerators(Map.of("dc.description", generator));
+        when(configurationService.getProperty("authority.controlled.dc.description")).thenReturn(null);
+
+        service.validateConfigurations();
+    }
+
+    /**
+     * Verifies that an additional field explicitly authority controlled is accepted at startup.
+     */
+    @Test
+    public void testAuthorityControlledAdditionalFieldAcceptedAtStartup() {
+        RelationshipMetadataGenerator generator = mock(RelationshipMetadataGenerator.class);
+        when(generator.getSourceField()).thenReturn("dc.title");
+        configuration.setLeftMetadataGenerators(Map.of("dc.description", generator));
+        when(configurationService.getProperty("authority.controlled.dc.description")).thenReturn("true");
+
+        service.validateConfigurations();
+    }
+
+    /**
+     * Verifies that, when only some additional fields are authority controlled, the one that is not is rejected.
+     */
+    @Test
+    public void testMixedAuthorityControlRejectsOnlyTheNonControlledAdditionalField() {
+        RelationshipMetadataGenerator controlled = mock(RelationshipMetadataGenerator.class);
+        RelationshipMetadataGenerator notControlled = mock(RelationshipMetadataGenerator.class);
+        lenient().when(controlled.getSourceField()).thenReturn("dc.title");
+        lenient().when(notControlled.getSourceField()).thenReturn("dc.title");
+        configuration.setLeftMetadataGenerators(Map.of("dc.description", controlled, "dc.subject", notControlled));
+        lenient().when(configurationService.getProperty("authority.controlled.dc.description")).thenReturn("true");
+        lenient().when(configurationService.getProperty("authority.controlled.dc.subject")).thenReturn("false");
+
+        IllegalArgumentException exception =
+            assertThrows(IllegalArgumentException.class, () -> service.validateConfigurations());
+
+        assertTrue(exception.getMessage().contains("dc.subject"));
+        assertFalse(exception.getMessage().contains("Additional metadata field dc.description"));
     }
 
     /**
