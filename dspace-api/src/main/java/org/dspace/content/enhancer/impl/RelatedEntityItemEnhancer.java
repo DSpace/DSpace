@@ -24,6 +24,7 @@ import org.dspace.content.Item;
 import org.dspace.content.MetadataFieldName;
 import org.dspace.content.MetadataValue;
 import org.dspace.content.Relationship;
+import org.dspace.content.authority.Choices;
 import org.dspace.content.authority.service.AuthorityBackedRelationshipService;
 import org.dspace.content.authority.service.MetadataAuthorityService;
 import org.dspace.content.dto.MetadataValueDTO;
@@ -362,8 +363,8 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
         String authority = derivedAuthority(item, target, extractedValue.getAuthority(), primaryAuthority,
                                             sourceField, relatedItem);
         return new MetadataValueDTO(target.schema, target.element, target.qualifier,
-                                    extractedValue.getLanguage(), extractedValue.getValue(), authority,
-                                    extractedValue.getConfidence());
+                extractedValue.getLanguage(), extractedValue.getValue(), authority,
+                isAuthorityAllowed(item, target) ? extractedValue.getConfidence() : Choices.CF_UNSET);
     }
 
     /**
@@ -394,10 +395,21 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
         if (StringUtils.isBlank(authority)) {
             return null;
         }
+        return isAuthorityAllowed(item, field) ? authority : null;
+    }
+
+    /**
+     * Whether the target field is authority controlled on the owning item. When it is not, the item service
+     * ignores the authority and the confidence on insert, so the desired value must not carry them either
+     * or the reconcile would never see the persisted value as equal.
+     *
+     * @param item  the item owning the derived value
+     * @param field the parsed target field on the owning item
+     * @return true when authority and confidence are persisted for the field
+     */
+    private boolean isAuthorityAllowed(Item item, MetadataFieldName field) {
         String fieldKey = metadataAuthorityService.makeFieldKey(field.schema, field.element, field.qualifier);
-        return metadataAuthorityService.isAuthorityAllowed(fieldKey, item.getType(), item.getOwningCollection())
-            ? authority
-            : null;
+        return metadataAuthorityService.isAuthorityAllowed(fieldKey, item.getType(), item.getOwningCollection());
     }
 
     /**
