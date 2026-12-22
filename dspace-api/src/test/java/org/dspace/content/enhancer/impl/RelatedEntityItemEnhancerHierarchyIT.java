@@ -516,6 +516,91 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
             matches, equalTo(1L));
     }
 
+    /** A non-discoverable ancestor (the Volume feeds the Issue's journal title) must not be used as a source of derived values. */
+    @Test
+    public void testNonDiscoverableAncestorIsNotACopySource() throws Exception {
+        configureAuthorityControl(true);
+        Hierarchy h = buildHierarchy();
+        setState(h.volume, false, true, false);
+
+        enhanceDownTheChain(h);
+
+        assertThat(itemService.getMetadataByMetadataString(h.issue, ADDITIONAL_JOURNAL_TITLE), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(h.publication, ADDITIONAL_JOURNAL_TITLE), hasSize(0));
+        // the Volume title comes from the Issue primary, and the Issue is still public
+        assertThat(single(h.publication, ADDITIONAL_VOLUME_TITLE).getValue(), equalTo(VOLUME_TITLE));
+    }
+
+    /** A withdrawn ancestor must not be used as a source of derived values. */
+    @Test
+    public void testWithdrawnAncestorIsNotACopySource() throws Exception {
+        configureAuthorityControl(true);
+        Hierarchy h = buildHierarchy();
+        setState(h.volume, true, false, true);
+
+        enhanceDownTheChain(h);
+
+        assertThat(itemService.getMetadataByMetadataString(h.issue, ADDITIONAL_JOURNAL_TITLE), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(h.publication, ADDITIONAL_JOURNAL_TITLE), hasSize(0));
+    }
+
+    /** A not archived ancestor must not be used as a source of derived values. */
+    @Test
+    public void testNotArchivedAncestorIsNotACopySource() throws Exception {
+        configureAuthorityControl(true);
+        Hierarchy h = buildHierarchy();
+        setState(h.volume, true, false, false);
+
+        enhanceDownTheChain(h);
+
+        assertThat(itemService.getMetadataByMetadataString(h.issue, ADDITIONAL_JOURNAL_TITLE), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(h.publication, ADDITIONAL_JOURNAL_TITLE), hasSize(0));
+    }
+
+    /** A hidden intermediate item must not leak its metadata (or what it copied) to its descendants. */
+    @Test
+    public void testNonDiscoverableIntermediateItemDoesNotFeedDescendants() throws Exception {
+        configureAuthorityControl(true);
+        Hierarchy h = buildHierarchy();
+        setState(h.issue, false, true, false);
+
+        enhanceDownTheChain(h);
+
+        // the hidden item still derives from its own public ancestors
+        assertThat(single(h.issue, ADDITIONAL_JOURNAL_TITLE).getValue(), equalTo(JOURNAL_TITLE));
+        // its descendant gets nothing through it
+        assertThat(itemService.getMetadataByMetadataString(h.publication, ADDITIONAL_JOURNAL_TITLE), hasSize(0));
+        assertThat(itemService.getMetadataByMetadataString(h.publication, ADDITIONAL_VOLUME_TITLE), hasSize(0));
+    }
+
+    /** Hiding a descendant does not stop it from receiving values from its public ancestors. */
+    @Test
+    public void testNonDiscoverableDescendantStillReceivesPublicAncestorValues() throws Exception {
+        configureAuthorityControl(true);
+        Hierarchy h = buildHierarchy();
+        setState(h.publication, false, true, false);
+
+        enhanceDownTheChain(h);
+
+        assertThat(single(h.publication, ADDITIONAL_VOLUME_TITLE).getValue(), equalTo(VOLUME_TITLE));
+        assertThat(single(h.publication, ADDITIONAL_JOURNAL_TITLE).getValue(), equalTo(JOURNAL_TITLE));
+    }
+
+    private void setState(Item item, boolean discoverable, boolean archived, boolean withdrawn)
+        throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item reloaded = context.reloadEntity(item);
+        reloaded.setDiscoverable(discoverable);
+        reloaded.setArchived(archived);
+        if (withdrawn) {
+            context.setCurrentUser(admin);
+            itemService.withdraw(context, reloaded);
+        }
+        itemService.update(context, reloaded);
+        context.restoreAuthSystemState();
+        context.commit();
+    }
+
     private Hierarchy buildHierarchy() throws Exception {
         context.turnOffAuthorisationSystem();
         Hierarchy h = new Hierarchy();

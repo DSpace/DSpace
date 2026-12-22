@@ -19,9 +19,9 @@ import org.dspace.eperson.Group;
 import org.dspace.eperson.factory.EPersonServiceFactory;
 
 /**
- * Tells whether an item can be read by anonymous users. The answer depends only on the
- * item READ policies, never on the current user or on the authorization state of the
- * context, which is used only as a database session.
+ * Tells whether an item is publicly visible: archived, not withdrawn, discoverable and readable by
+ * anonymous users. The answer depends only on the item state and READ policies, never on the current
+ * user or on the authorization state of the context, which is used only as a database session.
  */
 public final class PublicReadAccess {
 
@@ -31,14 +31,18 @@ public final class PublicReadAccess {
     }
 
     /**
-     * Check whether the item has an active READ policy for the Anonymous group.
+     * Check whether the item is archived, not withdrawn, discoverable and has an active READ policy
+     * for the Anonymous group.
      * Any failure is treated as not public.
      *
      * @param context the DSpace context, used only as a database session
      * @param item    the item to check
-     * @return true when the item is readable by anonymous users
+     * @return true when the item is publicly visible and readable by anonymous users
      */
     public static boolean isPubliclyReadable(Context context, Item item) {
+        if (!item.isArchived() || item.isWithdrawn() || !item.isDiscoverable()) {
+            return false;
+        }
         try {
             Group anonymous = EPersonServiceFactory.getInstance().getGroupService()
                 .findByName(context, Group.ANONYMOUS);
