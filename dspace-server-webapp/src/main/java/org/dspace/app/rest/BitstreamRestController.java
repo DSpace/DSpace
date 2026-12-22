@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.sql.SQLException;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.UUID;
 
@@ -259,8 +260,30 @@ public class BitstreamRestController {
                     && !skipAuth
                     && !Boolean.TRUE.equals(citationEnabledForBitstream)
                     && StringUtils.isNotBlank(rangeHeader)
-                    && request.getHeader(HttpHeaders.IF_RANGE) == null
                     && bitstreamService.supportsRange(bit)) {
+
+                    // Evaluate before parsing Range: a failed If-Range also suppresses a possible 416.
+                    String ifRange = request.getHeader(HttpHeaders.IF_RANGE);
+                    if (ifRange != null) {
+                        Enumeration<String> validators = request.getHeaders(HttpHeaders.IF_RANGE);
+                        boolean single = validators != null && validators.hasMoreElements()
+                            && ifRange.equals(validators.nextElement()) && !validators.hasMoreElements();
+                        if (!single || !matchesIfRange(ifRange, httpHeaders.getFirst(HttpHeaders.ETAG))) {
+                            context.complete();
+                            log.debug("If-Range mismatch or unusable validator: full response for {}", uuid);
+                            // A Resource response would let Spring MVC apply the original Range again.
+                            try (InputStream input = bitstreamResource.getInputStream()) {
+                                copyDownloadHeaders(httpHeaders, response);
+                                response.setStatus(HttpServletResponse.SC_OK);
+                                response.setContentLengthLong(filesize);
+                                OutputStream output = response.getOutputStream();
+                                input.transferTo(output);
+                                output.flush();
+                            }
+                            return null;
+                        }
+                        log.debug("If-Range strong ETag matched for {}", uuid);
+                    }
 
                     List<HttpRange> ranges;
                     try {
@@ -343,16 +366,7 @@ public class BitstreamRestController {
         }
 
         try (InputStream input = rangeStream) {
-            headers.forEach((name, values) -> {
-                if (HttpHeaders.ETAG.equalsIgnoreCase(name)) {
-                    // Written without Spring, so quote the ETag ourselves
-                    values.forEach(value -> response.addHeader(name, quoteETag(value)));
-                } else if (!HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name) &&
-                    !HttpHeaders.CONTENT_RANGE.equalsIgnoreCase(name)) {
-                    values.forEach(value -> response.addHeader(name, value));
-                }
-            });
-
+            copyDownloadHeaders(headers, response);
             response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
             response.setHeader(HttpHeaders.CONTENT_RANGE, "bytes " + offset + "-" + end + "/" + totalSize);
             response.setContentLengthLong(length);
@@ -372,6 +386,39 @@ public class BitstreamRestController {
             }
             output.flush();
         }
+    }
+
+    /**
+     * RFC 9110 section 13.1.5 requires strong comparison. A timestamp alone cannot establish
+     * that this asset was never modified twice in one second, so fail closed for HTTP dates.
+     * Compare against exactly the quoted ETag used when writing the response.
+     */
+    private static boolean matchesIfRange(String validator, String etag) {
+        if (StringUtils.isBlank(etag)) {
+            return false;
+        }
+        String tag = validator.trim();
+        if (tag.length() < 2 || tag.charAt(0) != '"' || tag.charAt(tag.length() - 1) != '"') {
+            return false;
+        }
+        return tag.equals(quoteETag(etag));
+    }
+
+    /**
+     * Copy all headers from the given {@link HttpHeaders} to the given {@link HttpServletResponse}
+     * @param headers
+     * @param response
+     */
+    private static void copyDownloadHeaders(HttpHeaders headers, HttpServletResponse response) {
+        headers.forEach((name, values) -> {
+            if (HttpHeaders.ETAG.equalsIgnoreCase(name)) {
+                // Written without Spring, so quote the ETag ourselves
+                values.forEach(value -> response.addHeader(name, quoteETag(value)));
+            } else if (!HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name) &&
+                !HttpHeaders.CONTENT_RANGE.equalsIgnoreCase(name)) {
+                values.forEach(value -> response.addHeader(name, value));
+            }
+        });
     }
 
     /**
