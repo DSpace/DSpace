@@ -404,7 +404,7 @@
                 <field>
                     <dc-schema>dc</dc-schema>
                     <dc-element>relation</dc-element>
-                    <dc-qualifier>issue</dc-qualifier>
+                    <dc-qualifier>journalissue</dc-qualifier>
                     <repeatable>false</repeatable>
                     <label>Journal Issue</label>
                     <input-type>onebox</input-type>
@@ -852,7 +852,7 @@
                 <field>
                     <dc-schema>dc</dc-schema>
                     <dc-element>relation</dc-element>
-                    <dc-qualifier>volume</dc-qualifier>
+                    <dc-qualifier>journalvolume</dc-qualifier>
                     <label>Journal Volume</label>
                     <input-type>onebox</input-type>
                     <hint>Select the journal volume related to this issue.</hint>

@@ -42,8 +42,8 @@ import org.junit.Test;
 public class JournalHierarchyAuthorityIT extends AbstractIntegrationTestWithDatabase {
 
     private static final String JOURNAL_FIELD = "dc.relation.journal";
-    private static final String VOLUME_FIELD = "dc.relation.volume";
-    private static final String ISSUE_FIELD = "dc.relation.issue";
+    private static final String VOLUME_FIELD = "dc.relation.journalvolume";
+    private static final String ISSUE_FIELD = "dc.relation.journalissue";
     private static final String ADDITIONAL_JOURNAL_TITLE_FIELD = "additional.journal.title";
     private static final String ADDITIONAL_VOLUME_TITLE_FIELD = "additional.volume.title";
 
@@ -101,16 +101,16 @@ public class JournalHierarchyAuthorityIT extends AbstractIntegrationTestWithData
         assertThat(choiceAuthorityService.getLinkedEntityTypes("dc_relation_journal"),
             arrayContainingInAnyOrder("Journal"));
 
-        assertThat(choiceAuthorityService.getChoiceAuthorityName("dc", "relation", "volume",
+        assertThat(choiceAuthorityService.getChoiceAuthorityName("dc", "relation", "journalvolume",
             Constants.ITEM, collection), equalTo("JournalVolumeAuthority"));
-        assertThat(choiceAuthorityService.getPresentation("dc_relation_volume"), equalTo("suggest"));
-        assertThat(choiceAuthorityService.getLinkedEntityTypes("dc_relation_volume"),
+        assertThat(choiceAuthorityService.getPresentation("dc_relation_journalvolume"), equalTo("suggest"));
+        assertThat(choiceAuthorityService.getLinkedEntityTypes("dc_relation_journalvolume"),
             arrayContainingInAnyOrder("JournalVolume"));
 
-        assertThat(choiceAuthorityService.getChoiceAuthorityName("dc", "relation", "issue",
+        assertThat(choiceAuthorityService.getChoiceAuthorityName("dc", "relation", "journalissue",
             Constants.ITEM, collection), equalTo("JournalIssueAuthority"));
-        assertThat(choiceAuthorityService.getPresentation("dc_relation_issue"), equalTo("suggest"));
-        assertThat(choiceAuthorityService.getLinkedEntityTypes("dc_relation_issue"),
+        assertThat(choiceAuthorityService.getPresentation("dc_relation_journalissue"), equalTo("suggest"));
+        assertThat(choiceAuthorityService.getLinkedEntityTypes("dc_relation_journalissue"),
             arrayContainingInAnyOrder("JournalIssue"));
     }
 
@@ -170,13 +170,13 @@ public class JournalHierarchyAuthorityIT extends AbstractIntegrationTestWithData
             .withEntityType("JournalIssue")
             .build();
 
-        MetadataValue value = itemService.addMetadata(context, issue, "dc", "relation", "volume", null,
+        MetadataValue value = itemService.addMetadata(context, issue, "dc", "relation", "journalvolume", null,
             "Volume 1", volume.getID().toString(), Choices.CF_ACCEPTED);
         Relationship relationship = authorityBackedRelationshipService
             .promoteResolvedAuthority(context, issue, value, volume);
 
         assertThat(relationship, notNullValue());
-        assertThat(relationship.getRelationshipConfigKey(), equalTo("authority:dc.relation.volume"));
+        assertThat(relationship.getRelationshipConfigKey(), equalTo("authority:dc.relation.journalvolume"));
         assertThat(relationship.getLeftItem(), equalTo(issue));
         assertThat(relationship.getRightItem(), equalTo(volume));
         assertThat(value.getRelationship().getID(), equalTo(relationship.getID()));
@@ -204,13 +204,13 @@ public class JournalHierarchyAuthorityIT extends AbstractIntegrationTestWithData
             .withEntityType("Publication")
             .build();
 
-        MetadataValue value = itemService.addMetadata(context, publication, "dc", "relation", "issue", null,
+        MetadataValue value = itemService.addMetadata(context, publication, "dc", "relation", "journalissue", null,
             "Issue 1", issue.getID().toString(), Choices.CF_ACCEPTED);
         Relationship relationship = authorityBackedRelationshipService
             .promoteResolvedAuthority(context, publication, value, issue);
 
         assertThat(relationship, notNullValue());
-        assertThat(relationship.getRelationshipConfigKey(), equalTo("authority:dc.relation.issue"));
+        assertThat(relationship.getRelationshipConfigKey(), equalTo("authority:dc.relation.journalissue"));
         assertThat(relationship.getLeftItem(), equalTo(publication));
         assertThat(relationship.getRightItem(), equalTo(issue));
         assertThat(value.getRelationship().getID(), equalTo(relationship.getID()));

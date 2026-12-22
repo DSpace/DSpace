@@ -83,7 +83,7 @@
 
     <bean id="issueVolumeTitleMetadataGenerator"
           class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
-        <property name="sourceField" value="dc.relation.volume" />
+        <property name="sourceField" value="dc.relation.journalvolume" />
     </bean>
 
     <bean id="issueJournalTitleMetadataGenerator"
@@ -99,10 +99,10 @@
     </bean>
 
     <bean id="issueVolumeRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
-        <property name="id" value="authority:dc.relation.volume" />
+        <property name="id" value="authority:dc.relation.journalvolume" />
         <property name="leftEntityTypes"><set><value>JournalIssue</value></set></property>
         <property name="rightEntityTypes"><set><value>JournalVolume</value></set></property>
-        <property name="leftPrimaryMetadataField" value="dc.relation.volume" />
+        <property name="leftPrimaryMetadataField" value="dc.relation.journalvolume" />
         <property name="leftMetadataGenerators">
             <map>
                 <entry key="additional.journal.title" value-ref="volumeJournalTitleMetadataGenerator" />
@@ -111,10 +111,10 @@
     </bean>
 
     <bean id="publicationIssueRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
-        <property name="id" value="authority:dc.relation.issue" />
+        <property name="id" value="authority:dc.relation.journalissue" />
         <property name="leftEntityTypes"><set><value>Publication</value></set></property>
         <property name="rightEntityTypes"><set><value>JournalIssue</value></set></property>
-        <property name="leftPrimaryMetadataField" value="dc.relation.issue" />
+        <property name="leftPrimaryMetadataField" value="dc.relation.journalissue" />
         <property name="leftMetadataGenerators">
             <map>
                 <entry key="additional.volume.title" value-ref="issueVolumeTitleMetadataGenerator" />

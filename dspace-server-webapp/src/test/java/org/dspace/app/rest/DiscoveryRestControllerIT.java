@@ -6982,7 +6982,7 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                                                .withTitle("Withdrawn Article")
                                                .withIssueDate("2020-03-02")
                                                .withEntityType("Publication")
-                                               .withMetadata("dc", "relation", "issue", null,
+                                               .withMetadata("dc", "relation", "journalissue", null,
                                                              "Issue Alpha 1", alpha.issue.getID().toString(),
                                                              Choices.CF_ACCEPTED)
                                                .withMetadata("additional", "journal", "title", null,
@@ -6998,7 +6998,7 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                                                      .withTitle("Undiscoverable Article")
                                                      .withIssueDate("2020-03-03")
                                                      .withEntityType("Publication")
-                                                     .withMetadata("dc", "relation", "issue", null,
+                                                     .withMetadata("dc", "relation", "journalissue", null,
                                                                    "Issue Alpha 1",
                                                                    alpha.issue.getID().toString(),
                                                                    Choices.CF_ACCEPTED)
@@ -7061,8 +7061,8 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
 
     private void enableJournalHierarchyAuthorityControl() throws Exception {
         setAuthorityControlled("dc.relation.journal");
-        setAuthorityControlled("dc.relation.volume");
-        setAuthorityControlled("dc.relation.issue");
+        setAuthorityControlled("dc.relation.journalvolume");
+        setAuthorityControlled("dc.relation.journalissue");
         setAuthorityControlled("additional.journal.title");
         setAuthorityControlled("additional.volume.title");
         metadataAuthorityService.clearCache();
@@ -7107,11 +7107,11 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                                 .withTitle(issueTitle)
                                 .withIssueDate("2020-02-01")
                                 .withEntityType("JournalIssue")
-                                .withMetadata("dc", "relation", "volume", null, volumeTitle,
+                                .withMetadata("dc", "relation", "journalvolume", null, volumeTitle,
                                               volume.getID().toString(), Choices.CF_ACCEPTED)
                                 .inArchive()
                                 .build();
-        promoteRelationship(issue, "dc.relation.volume", volume, itemService,
+        promoteRelationship(issue, "dc.relation.journalvolume", volume, itemService,
                             authorityBackedRelationshipService);
 
         Item publication = ItemBuilder.createItem(context, collection)
@@ -7120,11 +7120,11 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                                       .withEntityType("Publication")
                                       .withAuthor("Doe, Jane")
                                       .withSubject("Subject " + suffix)
-                                      .withMetadata("dc", "relation", "issue", null, issueTitle,
+                                      .withMetadata("dc", "relation", "journalissue", null, issueTitle,
                                                     issue.getID().toString(), Choices.CF_ACCEPTED)
                                       .inArchive()
                                       .build();
-        promoteRelationship(publication, "dc.relation.issue", issue, itemService,
+        promoteRelationship(publication, "dc.relation.journalissue", issue, itemService,
                             authorityBackedRelationshipService);
 
         return new JournalHierarchy(journal, volume, issue, publication);

@@ -38,15 +38,15 @@
     <dc-type>
         <schema>dc</schema>
         <element>relation</element>
-        <qualifier>volume</qualifier>
-        <scope_note>The JournalVolume this JournalIssue belongs to (authority = volume UUID)</scope_note>
+        <qualifier>journalvolume</qualifier>
+        <scope_note>Title of the journal volume that contains this journal issue. Links a JournalIssue to its parent JournalVolume</scope_note>
     </dc-type>
 
     <dc-type>
         <schema>dc</schema>
         <element>relation</element>
-        <qualifier>issue</qualifier>
-        <scope_note>The JournalIssue this Publication belongs to (authority = issue UUID)</scope_note>
+        <qualifier>journalissue</qualifier>
+        <scope_note>Title of the journal issue in which this publication appeared. Links a Publication to its parent JournalIssue</scope_note>
     </dc-type>
 
 </dspace-dc-types>

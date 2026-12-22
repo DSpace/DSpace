@@ -485,7 +485,8 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
      * @param item     the item being enhanced
      * @param current  the currently persisted derived values
      * @param desired  the desired derived values
-     * @param deepMode kept for the cascade; values are only rewritten when they differ from the desired ones
+     * @param deepMode when true and at least one value differs from the desired state, all derived values are
+     *                 rebuilt; consistent values are left untouched
      * @return true when at least one value was added or removed
      * @throws SQLException       if a value cannot be added or removed
      * @throws AuthorizeException if a value cannot be removed due to missing permissions
@@ -495,9 +496,10 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
                                                      DesiredState desired, boolean deepMode)
         throws SQLException, AuthorizeException {
         boolean changed = false;
+        boolean rebuildAll = deepMode && isAnyDifferent(current, desired);
         for (Map.Entry<AdditionalKey, List<MetadataValueDTO>> entry : desired.values().entrySet()) {
             List<MetadataValue> currentValues = current.getOrDefault(entry.getKey(), List.of());
-            if (!equivalentToDesired(currentValues, entry.getValue())) {
+            if (rebuildAll || !equivalentToDesired(currentValues, entry.getValue())) {
                 changed = deleteRelationshipAdditionals(context, currentValues) || changed;
                 Relationship relationship = desired.relationships().get(entry.getKey().relationshipId());
                 changed = addRelationshipAdditionals(context, item, relationship,
@@ -510,6 +512,14 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
             }
         }
         return changed;
+    }
+
+    private boolean isAnyDifferent(Map<AdditionalKey, List<MetadataValue>> current, DesiredState desired) {
+        if (!desired.values().keySet().equals(current.keySet())) {
+            return true;
+        }
+        return desired.values().entrySet().stream()
+            .anyMatch(e -> !equivalentToDesired(current.get(e.getKey()), e.getValue()));
     }
 
     /**
