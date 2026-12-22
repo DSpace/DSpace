@@ -2264,16 +2264,53 @@ public class BitstreamRestControllerIT extends AbstractControllerIntegrationTest
     }
 
     @Test
-    public void nativeRangeRetrievalNotUsedWithIfRangeHeaderTest() throws Exception {
+    public void nativeRangeRetrievalWithMatchingIfRangeHeaderTest() throws Exception {
         Bitstream rangeBitstream = createRangeTestBitstream();
         BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
         BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
         try {
-            // Conditional range requests are handled by the default download mechanism
+            // The strong ETag matches, so only the requested range is retrieved
             getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
                                     .header("Range", "bytes=1-3")
                                     .header("If-Range", "\"" + rangeBitstream.getChecksum() + "\""))
-                       .andExpect(status().is2xxSuccessful());
+                       .andExpect(status().is(206))
+                       .andExpect(header().longValue("Content-Length", 3))
+                       .andExpect(header().string("ETag", "\"" + rangeBitstream.getChecksum() + "\""))
+                       .andExpect(header().string("Content-Range", "bytes 1-3/10"))
+                       .andExpect(content().bytes("123".getBytes()));
+
+            Mockito.verify(spyService).retrieveRange(any(), eq(rangeBitstream), eq(1L), eq(3L));
+            Mockito.verify(spyService, never()).retrieve(any(), eq(rangeBitstream));
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalNotUsedWhenIfRangeHeaderDoesNotMatchTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        String[] validators = {
+            "\"invalid-etag\"",
+            // Weak ETags never match, because If-Range requires a strong comparison
+            "W/\"" + rangeBitstream.getChecksum() + "\"",
+            // Dates are not accepted as validator
+            "Wed, 21 Oct 2065 07:28:00 GMT"
+        };
+        try {
+            for (String validator : validators) {
+                // The Range header is ignored and the complete bitstream is returned, even for an invalid range
+                for (String range : new String[] {"bytes=1-3", "bytes=20-30"}) {
+                    getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                            .header("Range", range)
+                                            .header("If-Range", validator))
+                               .andExpect(status().isOk())
+                               .andExpect(header().longValue("Content-Length", 10))
+                               .andExpect(header().doesNotExist("Content-Range"))
+                               .andExpect(content().bytes("0123456789".getBytes()));
+                }
+            }
 
             Mockito.verify(spyService, never()).retrieveRange(any(), any(), anyLong(), anyLong());
         } finally {
