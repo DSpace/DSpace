@@ -747,6 +747,51 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
         assertThat(singleAdditional(publication, ADDITIONAL_AFFILIATION_FIELD).getID(), equalTo(firstId));
     }
 
+    @Test
+    public void testReEnhancementConvergesWhenAuthorityAllowedButDerivedAuthorityIsNull() throws Exception {
+        MetadataAuthorityService metadataAuthorityService =
+            ContentAuthorityServiceFactory.getInstance().getMetadataAuthorityService();
+        try {
+            // the target field is authority controlled (see setUp) and the source field is too, so the
+            // primary authority is not inherited and the source value carries no authority
+            configurationService.setProperty("authority.controlled.person.identifier.orcid", "true");
+            metadataAuthorityService.clearCache();
+
+            context.turnOffAuthorisationSystem();
+            Item person = createPerson(ORCID);
+            itemService.getMetadataByMetadataString(person, "person.identifier.orcid")
+                       .forEach(value -> value.setConfidence(Choices.CF_ACCEPTED));
+            itemService.update(context, person);
+            Item publication = createPublication(person);
+            promote(publication, person);
+            Item reloaded = context.reloadEntity(publication);
+            assertThat(itemEnhancerService.enhance(context, reloaded, false), equalTo(true));
+            context.restoreAuthSystemState();
+            context.commit();
+
+            publication = context.reloadEntity(publication);
+            MetadataValue first = singleAdditional(publication, ADDITIONAL_ORCID_FIELD);
+            Integer firstId = first.getID();
+            assertThat(first.getAuthority(), nullValue());
+            int storedConfidence = first.getConfidence();
+
+            context.turnOffAuthorisationSystem();
+            boolean changed = itemEnhancerService.enhance(context, publication, false);
+            context.restoreAuthSystemState();
+            context.commit();
+            assertThat(changed, equalTo(false));
+
+            publication = context.reloadEntity(publication);
+            MetadataValue second = singleAdditional(publication, ADDITIONAL_ORCID_FIELD);
+            assertThat(second.getID(), equalTo(firstId));
+            assertThat(second.getAuthority(), nullValue());
+            assertThat(second.getConfidence(), equalTo(storedConfidence));
+        } finally {
+            configurationService.setProperty("authority.controlled.person.identifier.orcid", "false");
+            metadataAuthorityService.clearCache();
+        }
+    }
+
     private Item createPerson(String orcid) {
         return ItemBuilder.createItem(context, collection)
                           .withTitle("person")
