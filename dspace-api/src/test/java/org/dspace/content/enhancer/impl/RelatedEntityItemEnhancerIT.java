@@ -715,6 +715,38 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
         assertThat(currentIds, equalTo(originalIds));
     }
 
+    @Test
+    public void testReEnhancementIsIdempotentWhenSourceValueHasNonDefaultConfidence() throws Exception {
+        context.turnOffAuthorisationSystem();
+        Item person = createPerson(ORCID);
+        addAffiliation(person, AFFILIATION);
+        itemService.getMetadataByMetadataString(person, "person.affiliation.name")
+                   .forEach(value -> value.setConfidence(Choices.CF_ACCEPTED));
+        itemService.update(context, person);
+        Item publication = createPublication(person);
+        promote(publication, person);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, publication, false);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+        Integer firstId = singleAdditional(publication, ADDITIONAL_AFFILIATION_FIELD).getID();
+
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, publication, false);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        publication = context.reloadEntity(publication);
+        assertThat(singleAdditional(publication, ADDITIONAL_AFFILIATION_FIELD).getID(), equalTo(firstId));
+    }
+
     private Item createPerson(String orcid) {
         return ItemBuilder.createItem(context, collection)
                           .withTitle("person")
