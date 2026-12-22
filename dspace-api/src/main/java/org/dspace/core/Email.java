@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import jakarta.activation.DataHandler;
 import jakarta.activation.DataSource;
@@ -52,6 +53,8 @@ import org.apache.velocity.exception.ResourceNotFoundException;
 import org.apache.velocity.runtime.resource.util.StringResourceRepository;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
+import org.jsoup.Jsoup;
+import org.jsoup.safety.Safelist;
 
 /**
  * Builder representing an e-mail message.  The {@link #send} method causes the
@@ -460,7 +463,10 @@ public class Email {
         // Pass a restricted (via configuration) list of resolved Configuration keys and values, for
         // template lookup
         vctx.put("config", Utils.getAllowedTemplateConfig());
-        vctx.put("params", Collections.unmodifiableList(arguments));
+        List<Object> sanitizedArguments = arguments.stream()
+                .map(this::sanitizeEmailArgument)
+                .collect(Collectors.toList());
+        vctx.put("params", Collections.unmodifiableList(sanitizedArguments));
 
         StringWriter writer = new StringWriter();
         try {
@@ -746,6 +752,20 @@ public class Email {
         }
         System.out.println("\nEmail sent successfully!\n");
     }
+
+    /**
+     * Sanitizes email arguments using Jsoup
+     * @param argument the argument to sanitize
+     * @return the sanitized argument
+     */
+    private Object sanitizeEmailArgument(Object argument) {
+        if (!(argument instanceof String)) {
+            return argument;
+        }
+
+        return Jsoup.clean((String) argument, Safelist.basic());
+    }
+
 
     /**
      * Utility record class for handling file attachments.
