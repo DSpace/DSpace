@@ -176,9 +176,7 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
                 || !PublicReadAccess.isPubliclyReadable(context, relatedItem)) {
                 continue;
             }
-            if (enhanceWithDependencies(context, relatedItem, false, visited)) {
-                itemService.update(context, relatedItem);
-            }
+            enhanceCascadedItem(context, relatedItem, false, visited);
         }
     }
 
@@ -208,9 +206,31 @@ public class RelatedEntityItemEnhancer implements ItemEnhancer {
             // Recurse even when this hop declares no additions of its own (for instance a direct
             // parent that only carries the link to the next level): deeper descendants may still
             // depend on the change.
-            if (enhanceWithDependencies(context, owner, true, visited)) {
-                itemService.update(context, owner);
+            enhanceCascadedItem(context, owner, true, visited);
+        }
+    }
+
+    /**
+     * Enhance and persist an ancestor or descendant reached by the cascade. Derived values are
+     * system-maintained, so removing, adding and persisting them must not depend on the current user having
+     * WRITE permission on that item.
+     *
+     * @param context  the DSpace context
+     * @param item     the cascaded item
+     * @param deepMode whether the cascade continues down through the descendants
+     * @param visited  the items already processed in the current cascade
+     * @throws SQLException if the item cannot be enhanced or updated
+     * @throws AuthorizeException if the update is rejected by the authorization system
+     */
+    private void enhanceCascadedItem(Context context, Item item, boolean deepMode, Set<UUID> visited)
+            throws SQLException, AuthorizeException {
+        context.turnOffAuthorisationSystem();
+        try {
+            if (enhanceWithDependencies(context, item, deepMode, visited)) {
+                itemService.update(context, item);
             }
+        } finally {
+            context.restoreAuthSystemState();
         }
     }
 

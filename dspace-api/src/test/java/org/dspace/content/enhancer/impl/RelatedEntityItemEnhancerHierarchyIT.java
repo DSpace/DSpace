@@ -16,6 +16,7 @@ import java.util.Objects;
 
 import org.dspace.AbstractIntegrationTestWithDatabase;
 import org.dspace.administer.MetadataImporter;
+import org.dspace.authorize.factory.AuthorizeServiceFactory;
 import org.dspace.builder.CollectionBuilder;
 import org.dspace.builder.CommunityBuilder;
 import org.dspace.builder.ItemBuilder;
@@ -31,6 +32,7 @@ import org.dspace.content.enhancer.service.ItemEnhancerService;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.MetadataValueService;
+import org.dspace.core.Constants;
 import org.dspace.services.ConfigurationService;
 import org.dspace.utils.DSpace;
 import org.junit.Before;
@@ -260,6 +262,63 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
     }
 
     /**
+     * The cascade must not depend on the WRITE permission of the current user on the refreshed ancestors and
+     * descendants: a non-admin user enhancing the leaf (incremental) and the root (deep) still refreshes them.
+     */
+    @Test
+    public void testCascadeWorksForNonAdminUserWithoutWriteOnCascadedItems() throws Exception {
+        configureAuthorityControl(true);
+
+        Hierarchy h = buildHierarchy();
+        enhanceDownTheChain(h);
+
+        context.turnOffAuthorisationSystem();
+        MetadataValue volumeJournal = single(h.volume, PRIMARY_JOURNAL);
+        volumeJournal.setValue("Renamed Journal");
+        metadataValueService.update(context, volumeJournal);
+        itemService.update(context, h.volume);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        // The user may write only the item being enhanced, never the cascaded ones.
+        context.turnOffAuthorisationSystem();
+        grantWrite(h.publication);
+        grantWrite(h.journal);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        try {
+            // Ancestor cascade: the non-admin user enhances the Publication, the Issue is refreshed on the way.
+            context.setCurrentUser(eperson);
+            itemEnhancerService.enhance(context, context.reloadEntity(h.publication), false);
+            context.commit();
+
+            h.issue = context.reloadEntity(h.issue);
+            h.publication = context.reloadEntity(h.publication);
+            assertThat(single(h.issue, ADDITIONAL_JOURNAL_TITLE).getValue(), equalTo("Renamed Journal"));
+            assertThat(single(h.publication, ADDITIONAL_JOURNAL_TITLE).getValue(), equalTo("Renamed Journal"));
+
+            // Descendant cascade: the non-admin user deep-enhances the Journal.
+            context.turnOffAuthorisationSystem();
+            volumeJournal = single(context.reloadEntity(h.volume), PRIMARY_JOURNAL);
+            volumeJournal.setValue("Renamed Again");
+            metadataValueService.update(context, volumeJournal);
+            context.restoreAuthSystemState();
+            context.commit();
+
+            itemEnhancerService.enhance(context, context.reloadEntity(h.journal), true);
+            context.commit();
+
+            h.issue = context.reloadEntity(h.issue);
+            h.publication = context.reloadEntity(h.publication);
+            assertThat(single(h.issue, ADDITIONAL_JOURNAL_TITLE).getValue(), equalTo("Renamed Again"));
+            assertThat(single(h.publication, ADDITIONAL_JOURNAL_TITLE).getValue(), equalTo("Renamed Again"));
+        } finally {
+            context.setCurrentUser(admin);
+        }
+    }
+
+    /**
      * Deep-enhancing the root Journal must cascade through every intermediate level (including the
      * Volume, which declares no additions of its own) so that the rename reaches the Issued and
      * Publication descendants.
@@ -425,6 +484,11 @@ public class RelatedEntityItemEnhancerHierarchyIT extends AbstractIntegrationTes
         h.issue = context.reloadEntity(h.issue);
         h.publication = context.reloadEntity(h.publication);
         assertMultilingualAdditionals(h);
+    }
+
+    private void grantWrite(Item item) throws Exception {
+        AuthorizeServiceFactory.getInstance().getAuthorizeService()
+            .addPolicy(context, context.reloadEntity(item), Constants.WRITE, eperson);
     }
 
     private void assertMultilingualAdditionals(Hierarchy h) {
