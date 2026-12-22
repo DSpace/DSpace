@@ -187,6 +187,7 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
 
     @Autowired(required = true)
     private ResearcherProfileService researcherProfileService;
+
     @Autowired(required = true)
     private RequestItemService requestItemService;
 
@@ -497,9 +498,18 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             return;
         }
 
-        // now add authorization policies from owning item
-        // hmm, not very "multiple-inclusion" friendly
-        authorizeService.inheritPolicies(context, item, bundle, true);
+        // If this item is archived (not in-progress) and the bundle is restricted
+        // simply clear all policies, otherwise proceed with normal inheritance
+        var restrictedBundles = List.of(configurationService.getArrayProperty(
+                    "core.authorization.restricted-bundle",Constants.DEFAULT_RESTRICTED_BUNDLES));
+        if (item.isArchived() && restrictedBundles.contains(bundle.getName())) {
+            resourcePolicyService.removeAllPolicies(context, bundle);
+        } else {
+            // inherit as normal
+            // TODO: does the following comment still apply? misleading?
+            // hmm, not very "multiple-inclusion" friendly
+            authorizeService.inheritPolicies(context, item, bundle, true);
+        }
 
         // Add the bundle to in-memory list
         item.addBundle(bundle);
@@ -1188,6 +1198,11 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
     public void adjustBundleBitstreamPolicies(Context context, Item item, Collection collection,
                                               boolean replaceReadRPWithCollectionRP)
         throws SQLException, AuthorizeException {
+        // Only inherit policies for the new bundle if it is not in
+        // the restricted list. Otherwise clear all policies (enforce admin only)
+        var restrictedBundles = List.of(configurationService.getArrayProperty(
+                    "core.authorization.restricted-bundle",Constants.DEFAULT_RESTRICTED_BUNDLES));
+
         // Bundles should inherit from DEFAULT_ITEM_READ so that if the item is readable, the files
         // can be listed (even if they are themselves not readable as per DEFAULT_BITSTREAM_READ or other
         // policies or embargoes applied
@@ -1215,6 +1230,17 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
         // Remove bundles
         List<Bundle> bunds = item.getBundles();
         for (Bundle mybundle : bunds) {
+            // If the bundle is restricted (e.g. LICENSE, TEXT, SWORD) simply
+            // remove all policies and continue to the next bundle
+            boolean restrictedBundle = restrictedBundles.contains(mybundle.getName());
+            if (restrictedBundle) {
+                authorizeService.removeAllPolicies(context, mybundle);
+                for (Bitstream bitstream : mybundle.getBitstreams()) {
+                    authorizeService.removeAllPolicies(context, bitstream);
+                }
+                continue;
+            }
+
             // If collection has default READ policies, remove the bundle's READ policies.
             if (removeCurrentReadRPBundle) {
                 authorizeService.removePoliciesActionFilter(context, mybundle, Constants.READ);
@@ -1430,7 +1456,7 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             if (!isInProgressSubmission(context, item)) {
                 return true;
             }
-            return false;
+            return researcherProfileService.isAuthorOf(context, context.getCurrentUser(), item);
         }
 
         return collectionService.canEditBoolean(context, item.getOwningCollection(), false);
@@ -1495,50 +1521,7 @@ public class ItemServiceImpl extends DSpaceObjectServiceImpl<Item> implements It
             || workflowItemService.findByItem(context, item) != null;
     }
 
-    /*
-    With every finished submission a bunch of resource policy entries which have null value for the dspace_object
-    column are generated in the database.
-prevent the generation of resource policy entry values with null dspace_object as value
 
-    */
-
-
-
-    /**
-     * Returns an iterator of Items possessing the passed metadata field, or only
-     * those matching the passed value, if value is not Item.ANY
-     *
-     * @param context   DSpace context object
-     * @param schema    metadata field schema
-     * @param element   metadata field element
-     * @param qualifier metadata field qualifier
-     * @param value     field value or Item.ANY to match any value
-     * @return an iterator over the items matching that authority value
-     * @throws SQLException       if database error
-     *                            An exception that provides information on a database access error or other errors.
-     * @throws AuthorizeException if authorization error
-     *                            Exception indicating the current user of the context does not have permission
-     *                            to perform a particular action.
-     */
-    @Override
-    public Iterator<Item> findArchivedByMetadataField(Context context,
-                                                      String schema, String element, String qualifier, String value)
-            throws SQLException, AuthorizeException {
-        MetadataSchema mds = metadataSchemaService.find(context, schema);
-        if (mds == null) {
-            throw new IllegalArgumentException("No such metadata schema: " + schema);
-        }
-        MetadataField mdf = metadataFieldService.findByElement(context, mds, element, qualifier);
-        if (mdf == null) {
-            throw new IllegalArgumentException(
-                    "No such metadata field: schema=" + schema + ", element=" + element + ", qualifier=" + qualifier);
-        }
-
-        if (Item.ANY.equals(value)) {
-            return itemDAO.findByMetadataField(context, mdf, null, true);
-        }
-        return itemDAO.findByMetadataField(context, mdf, value, true);
-    }
 
     @Override
     public Iterator<Item> findArchivedByMetadataField(Context context, String metadataField, String value)
@@ -1607,14 +1590,10 @@ prevent the generation of resource policy entry values with null dspace_object a
      *                            A general class of exceptions produced by failed or interrupted I/O operations.
      */
     @Override
-    public Iterator<Item> findByMetadataField(Context context,
-                                              String schema, String element, String qualifier, String value)
-        throws SQLException, AuthorizeException, IOException {
-        MetadataSchema mds = metadataSchemaService.find(context, schema);
-        if (mds == null) {
-            throw new IllegalArgumentException("No such metadata schema: " + schema);
-        }
-        MetadataField mdf = metadataFieldService.findByElement(context, mds, element, qualifier);
+    public Iterator<Item> findArchivedByMetadataField(Context context,
+                                                      String schema, String element, String qualifier, String value)
+        throws SQLException, AuthorizeException {
+        MetadataField mdf = metadataFieldService.findByElement(context, schema, element, qualifier);
         if (mdf == null) {
             throw new IllegalArgumentException(
                 "No such metadata field: schema=" + schema + ", element=" + element + ", qualifier=" + qualifier);
@@ -2004,8 +1983,78 @@ prevent the generation of resource policy entry values with null dspace_object a
 
         final Supplier<Integer> placeSupplier = () -> place;
 
-        return addMetadata(context, dso, metadataField, lang, Arrays.asList(value),
-                Arrays.asList(authority), Arrays.asList(confidence), placeSupplier)
+        return addMetadata(context, dso, metadataField, lang, Collections.singletonList(value),
+                           Collections.singletonList(authority), List.of(confidence), placeSupplier)
+                .stream().findFirst().orElse(null);
+    }
+
+    /**
+     * Adds a metadata value to an Item at a specific position with a security level.
+     *
+     * <p><strong>Implementation Override:</strong></p>
+     * <p>This is the concrete implementation of the default empty method defined in
+     * {@link org.dspace.content.service.DSpaceObjectService#addMetadataInPlaceSecured}.</p>
+     *
+     * <p><strong>What This Method Does:</strong></p>
+     * <ol>
+     *   <li><strong>Validates Metadata Field:</strong> Ensures the metadata field exists in the
+     *       metadata registry. Throws an exception if the field is not registered.</li>
+     *   <li><strong>Inserts at Specified Position:</strong> Places the metadata value at the
+     *       exact position specified by the {@code place} parameter rather than appending to the end.</li>
+     *   <li><strong>Applies Security Level:</strong> Sets the {@code security_level} to control who can
+     *   view this metadata value based on the three-tier security system.</li>
+     *   <li><strong>Delegates to Core Add Method:</strong> Uses the internal
+     *       {@code addMetadata(context, dso, metadataField, lang, values, authorities, confidences,
+     *       placeSupplier, securityValue)} method which handles database persistence, place calculations,
+     *       and metadata event tracking.</li>
+     * </ol>
+     *
+     * <p><strong>Security Level System:</strong></p>
+     * <ul>
+     *   <li><strong>{@code null}</strong> - No additional security restriction; follows standard field-level
+     *       visibility rules (most common, default behavior)</li>
+     *   <li><strong>0</strong> - Public access (everyone can view, evaluated by {@code MetadataPublicAccess})</li>
+     *   <li><strong>1</strong> - Group-based access (only "Trusted" group members, evaluated by
+     *       {@code MetadataGroupBasedAccess})</li>
+     *   <li><strong>2</strong> - Administrator and owner access only (evaluated by
+     *       {@code MetadataAdministratorAndOwnerAccess})</li>
+     * </ul>
+     *
+     * @param context       DSpace context for database operations and authorization
+     * @param dso           the Item to add metadata to
+     * @param schema        metadata field schema (e.g., "dc", "dcterms")
+     * @param element       metadata field element (e.g., "title", "contributor")
+     * @param qualifier     metadata field qualifier (e.g., "author", "alternative"), or {@code null} for unqualified
+     * @param lang          ISO639 language code (e.g., "en", "en_US"), or {@code null} for no language
+     * @param value         the metadata value to add
+     * @param authority     external authority key for this value (e.g., ORCID, UUID), or {@code null}
+     * @param confidence    authority confidence level (use {@link org.dspace.content.authority.Choices} constants)
+     * @param place         the exact position where this value should be inserted (0-based index)
+     * @param securityValue the security level: {@code null} (default), {@code 0} (public), {@code 1} (group),
+     *                      or {@code 2} (admin/owner)
+     * @return the newly created MetadataValue object, or {@code null} if creation failed
+     * @throws SQLException if the metadata field does not exist in the registry or database operations fail
+     * @see #addMetadata(Context, Item, MetadataField, String, List, List, List, Supplier, Integer)
+     * @see org.dspace.content.security.MetadataSecurityServiceImpl
+     * @see org.dspace.content.service.MetadataSecurityEvaluation
+     */
+    @Override
+    public MetadataValue addMetadataInPlaceSecured(Context context, Item dso, String schema, String element,
+                                                   String qualifier, String lang, String value,
+                                                   String authority, int confidence, int place,
+                                                   Integer securityValue)
+        throws SQLException {
+
+        // We will not verify that they are valid entries in the registry
+        // until update() is called.
+        MetadataField metadataField = metadataFieldService.findByElement(context, schema, element, qualifier);
+        if (metadataField == null) {
+            throw new SQLException("bad_dublin_core schema=" + schema + "." + element + "." + qualifier +
+                    ". Metadata field does not exist!");
+        }
+        final Supplier<Integer> placeSupplier = () -> place;
+        return addMetadata(context, dso, metadataField, lang, Collections.singletonList(value),
+                           Collections.singletonList(authority), List.of(confidence), placeSupplier, securityValue)
                 .stream().findFirst().orElse(null);
     }
 

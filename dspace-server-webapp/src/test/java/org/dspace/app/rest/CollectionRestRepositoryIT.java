@@ -792,6 +792,31 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
     }
 
     @Test
+    public void findSubmitAuthorizedWithQuerySyntaxCharactersTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        CollectionBuilder.createCollection(context, parentCommunity)
+                         .withName("Sample collection")
+                         .withSubmitterGroup(eperson)
+                         .build();
+        context.restoreAuthSystemState();
+
+        // The autocomplete query escapes the user input, so it is searched as literal text
+        String tokenEPerson = getAuthToken(eperson.getEmail(), password);
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/findSubmitAuthorized")
+                 .param("query", "{!x"))
+                 .andExpect(status().isOk())
+                 .andExpect(jsonPath("$.page.totalElements", is(0)));
+
+        getClient(tokenEPerson).perform(get("/api/core/collections/search/findSubmitAuthorized")
+                 .param("query", "_val_:x"))
+                 .andExpect(status().isOk())
+                 .andExpect(jsonPath("$.page.totalElements", is(0)));
+    }
+
+    @Test
     public void findAuthorizedByCommunityWithQueryTest() throws Exception {
 
         context.turnOffAuthorisationSystem();
@@ -1694,6 +1719,29 @@ public class CollectionRestRepositoryIT extends AbstractControllerIntegrationTes
                    .andExpect(jsonPath("$._embedded.logo", Matchers.not(Matchers.empty())))
                    // .exists() makes sure that the embed is there, but it could be empty
                    .andExpect(jsonPath("$._embedded.logo._embedded.format").exists());
+    }
+
+    @Test
+    public void embedLogoAsAnonymousUserTest() throws Exception {
+        // An anonymous user requesting a Collection with its logo embedded must receive the logo.
+        // This covers the non-admin branch of the logo Bitstream's METADATA_READ evaluation
+        // (BitstreamMetadataReadPermissionEvaluatorPlugin falls through to a READ authorization
+        // check), which projectonLevelTest does not reach because it embeds the logo as an admin.
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection col = CollectionBuilder.createCollection(context, parentCommunity)
+                                          .withName("Collection With Logo")
+                                          .withLogo("TestingContentForLogo")
+                                          .build();
+        context.restoreAuthSystemState();
+
+        getClient().perform(get("/api/core/collections/" + col.getID()).param("embed", "logo"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.id", is(col.getID().toString())))
+                   .andExpect(jsonPath("$._embedded.logo", Matchers.not(Matchers.empty())))
+                   .andExpect(jsonPath("$._embedded.logo.type", is("bitstream")));
     }
 
     @Test

@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerException;
-import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 
@@ -28,6 +27,7 @@ import org.dspace.app.rest.parameter.SearchFilter;
 import org.dspace.app.rest.utils.ContextUtil;
 import org.dspace.app.rest.utils.RestDiscoverQueryBuilder;
 import org.dspace.app.rest.utils.ScopeResolver;
+import org.dspace.app.util.XMLUtils;
 import org.dspace.app.util.factory.UtilServiceFactory;
 import org.dspace.app.util.service.OpenSearchService;
 import org.dspace.core.Context;
@@ -40,6 +40,7 @@ import org.dspace.discovery.IndexableObject;
 import org.dspace.discovery.SearchService;
 import org.dspace.discovery.SearchServiceException;
 import org.dspace.discovery.SearchUtils;
+import org.dspace.discovery.SolrServiceImpl;
 import org.dspace.discovery.configuration.DiscoveryConfiguration;
 import org.dspace.discovery.configuration.DiscoveryConfigurationService;
 import org.dspace.discovery.configuration.DiscoverySearchFilter;
@@ -166,6 +167,7 @@ public class OpenSearchController {
                 if (query == null) {
                     query = "";
                 } else {
+                    SolrServiceImpl.rejectSolrLocalParameters(query);
                     queryArgs.setQuery(query);
                 }
                 queryArgs.setStart(start);
@@ -232,7 +234,7 @@ public class OpenSearchController {
                     (int) qResults.getTotalSearchResults(), qResults.getStart(),
                     qResults.getMaxResults(), container, dsoResults);
             try {
-                Transformer xf = TransformerFactory.newInstance().newTransformer();
+                Transformer xf = XMLUtils.getTransformerFactory().newTransformer();
                 response.setContentType(openSearchService.getContentType(format));
                 response.addHeader(CONTENT_DISPOSITION, CONTENT_DISPOSITION_INLINE);
                 xf.transform(new DOMSource(resultsDoc),

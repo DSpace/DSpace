@@ -34,11 +34,13 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.codec.digest.DigestUtils;
+import org.dspace.app.customurl.consumer.CustomUrlConsumerConfig;
 import org.dspace.app.rest.model.CollectionRest;
 import org.dspace.app.rest.model.ItemRest;
 import org.dspace.app.rest.model.MetadataValueRest;
@@ -66,6 +68,7 @@ import org.dspace.external.OrcidRestConnector;
 import org.dspace.external.provider.impl.OrcidV3AuthorDataProvider;
 import org.dspace.services.ConfigurationService;
 import org.dspace.util.UUIDUtils;
+import org.dspace.utils.DSpace;
 import org.dspace.xmlworkflow.storedcomponents.PoolTask;
 import org.dspace.xmlworkflow.storedcomponents.service.PoolTaskService;
 import org.junit.Test;
@@ -236,7 +239,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
                    relatedItemtitle.getValue(), equalTo("Mario Rossi"));
 
         MetadataValueRest crisSourceId = findSingleMetadata(relatedItem, "dspace.sourceId");
-        assertThat("cris.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
+        assertThat("dspace.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
                    equalTo(generateMd5Hash("Mario Rossi")));
 
         MetadataValueRest entityType = findSingleMetadata(relatedItem, "dspace.entity.type");
@@ -289,7 +292,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
         ItemRest relatedItem = getItemViaRestByID(authToken, UUID.fromString(journalAuthority));
 
         MetadataValueRest crisSourceId = findSingleMetadata(relatedItem, "dspace.sourceId");
-        assertThat("cris.sourceId and journal md5 hash should be equals",
+        assertThat("dspace.sourceId and journal md5 hash should be equals",
                    crisSourceId.getValue(), equalTo(generateMd5Hash("The Journal")));
 
         MetadataValueRest entityType = findSingleMetadata(relatedItem, "dspace.entity.type");
@@ -463,7 +466,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
         ItemRest authorItem = getItemViaRestByID(authToken, UUID.fromString(authorAuthority));
 
         MetadataValueRest crisSourceId = findSingleMetadata(authorItem, "dspace.sourceId");
-        assertThat("cris.sourceId value and author md5 hash should be equals",
+        assertThat("dspace.sourceId value and author md5 hash should be equals",
                    crisSourceId.getValue(), equalTo(generateMd5Hash("Same Name")));
 
         MetadataValueRest entityType = findSingleMetadata(authorItem, "dspace.entity.type");
@@ -472,7 +475,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
         ItemRest projectItem = getItemViaRestByID(authToken, UUID.fromString(projectAuthority));
 
         crisSourceId = findSingleMetadata(projectItem, "dspace.sourceId");
-        assertThat("cris.sourceId value and project md5 hash should be equals",
+        assertThat("dspace.sourceId value and project md5 hash should be equals",
                    crisSourceId.getValue(), equalTo(generateMd5Hash("Same Name")));
 
         entityType = findSingleMetadata(projectItem, "dspace.entity.type");
@@ -497,6 +500,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
                                                    .withFulltext("simple-article.pdf", "/local/path/simple-article.pdf",
                                                                  pdf)
                                                    .withAuthor("Mario Rossi")
+                                                   .withType("Article")
                                                    .grantLicense()
                                                    .build();
 
@@ -642,7 +646,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
         assertThat("The author related item should not be archived", authorItem.getInArchive(), is(false));
 
         MetadataValueRest crisSourceId = findSingleMetadata(authorItem, "dspace.sourceId");
-        assertThat("cris.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
+        assertThat("dspace.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
                    equalTo(generateMd5Hash("Mario Rossi")));
 
         MetadataValueRest entityType = findSingleMetadata(authorItem, "dspace.entity.type");
@@ -653,7 +657,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
         assertThat("The project related item should be archived", projectItem.getInArchive(), is(true));
 
         crisSourceId = findSingleMetadata(projectItem, "dspace.sourceId");
-        assertThat("cris.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
+        assertThat("dspace.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
                    equalTo(generateMd5Hash("Test project")));
 
         entityType = findSingleMetadata(projectItem, "dspace.entity.type");
@@ -708,7 +712,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
 
             String expectedName = author.getPlace() == 0 ? "Mario Rossi" : "Luigi Rossi";
             MetadataValueRest crisSourceId = findSingleMetadata(relatedItem, "dspace.sourceId");
-            assertThat("cris.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
+            assertThat("dspace.sourceId value and author md5 hash should be equals", crisSourceId.getValue(),
                        equalTo(generateMd5Hash(expectedName)));
 
             MetadataValueRest entityType = findSingleMetadata(relatedItem, "dspace.entity.type");
@@ -1183,7 +1187,7 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
 
             // Verify researcher URLs were imported from ORCID
             List<MetadataValue> researcherUrls = itemService.getMetadataByMetadataString(author,
-                "oairecerif.identifier.url");
+                                                                                         "oairecerif.identifier.url");
             assertThat("Should have 4 researcher URLs from ORCID", researcherUrls, hasSize(4));
 
             context.turnOffAuthorisationSystem();
@@ -1213,12 +1217,12 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
     }
 
     @Test
-    public void testSherpaImportFiller() throws Exception {
+    public void testOpfImportFiller() throws Exception {
 
         try {
             // AuthorAuthority configuration provided by setUp() method
-            // Add JournalAuthority with special Sherpa configurations
-            addJournalAuthorityWithSherpaConfig();
+            // Add JournalAuthority with special Open Policy Finder configurations
+            addJournalAuthorityWithOpfConfig();
 
             String issn = "2731-0582";
 
@@ -1303,6 +1307,210 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
 
         // check that the entity type equals to the entity type of the owning collection
         assertThat(itemService.getEntityType(context.reloadEntity(wsitem.getItem())), is("Publication"));
+    }
+
+
+    @Test
+    public void testPublicationSubmissionWithCustomUrl() throws Exception {
+
+        context.turnOffAuthorisationSystem();
+
+        // Create a publication collection
+        Collection publications = CollectionBuilder.createCollection(context, parentCommunity)
+                                                   .withName("Publications Collection")
+                                                   .withEntityType("Publication")
+                                                   .withSubmitterGroup(submitter)
+                                                   .build();
+
+        WorkspaceItem wsitem = WorkspaceItemBuilder.createWorkspaceItem(context, publications)
+                                                   .withTitle("Submission Item")
+                                                   .withIssueDate("2017-10-17")
+                                                   .withFulltext("simple-article.pdf", "/local/path/simple-article.pdf",
+                                                                 InputStream.nullInputStream())
+                                                   .withAuthor("Mario Rossi")
+                                                   .withAuthorAffilitation("4Science")
+                                                   .withEditor("Mario Rossi")
+                                                   .grantLicense()
+                                                   .build();
+
+        new DSpace().getSingletonService(CustomUrlConsumerConfig.class).reload();
+
+        context.restoreAuthSystemState();
+
+        // Configure Publication entity type to use dc.title
+        configurationService.setProperty("dspace.custom-url.consumer.supported-entities", "Publication");
+        configurationService.setProperty("dspace.custom-url.consumer.entity-metadata-mapping.Publication", "dc.title");
+
+
+        String authToken = getAuthToken(submitter.getEmail(), password);
+
+        getClient(authToken).perform(post(BASE_REST_SERVER_URL + "/api/workflow/workflowitems")
+                                         .content("/api/submission/workspaceitems/" + wsitem.getID())
+                                         .contentType(textUriContentType))
+                            .andExpect(status().isCreated());
+    }
+
+    @Test
+    public void testAuthorityOnMultipleEntityTypesShouldResolveReference() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        // set configurations
+        configurationService.addPropertyValue("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                                              "org.dspace.content.authority.ItemAuthority = PersonOrgUnitAuthority");
+        configurationService.addPropertyValue("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", "Person");
+        configurationService.addPropertyValue("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", "OrgUnit");
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.primaryEntityType", "Person");
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "PersonOrgUnitAuthority");
+        clearAllAuthorityCaches();
+        Collection personCollection = createCollection("Person Collection", "Person", subCommunity);
+
+        Item item = ItemBuilder
+            .createItem(context, personCollection)
+            .withTitle("Francesco Pio Scognamiglio")
+            .withLegacyId("538cd81a-5c00-4c15-8f4e-b7ffbed225e3")
+            .inArchive().build();
+
+        Item testItem = ItemBuilder
+            .createItem(context, publicationCollection)
+            .withTitle("Test Item")
+            .withLegacyId("CNCE013761")
+            .withAuthor("Scognamiglio, Francesco Pio",
+                        "will be referenced::LEGACY-ID::538cd81a-5c00-4c15-8f4e-b7ffbed225e3", 600)
+            .inArchive().build();
+
+        context.commit();
+        testItem = context.reloadEntity(testItem);
+
+        List<MetadataValue> metadata = testItem.getMetadata();
+        assertThat(metadata, hasItems(with("dc.contributor.author",
+                                           "Scognamiglio, Francesco Pio", item.getID().toString(),
+                                           0, 600)));
+
+        // revert changes on configurations
+        configurationService.addPropertyValue("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                                              "org.dspace.content.authority.ItemAuthority = PersonAuthority");
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", null);
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.primaryEntityType", null);
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "PersonAuthority");
+        metadataAuthorityService.clearCache();
+        choiceAuthorityService.clearCache();
+    }
+
+    @Test
+    public void testAuthorityOnMultipleEntityTypesWithPrimaryEntityTypeShouldCreateItem() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        // set configurations
+        configurationService.addPropertyValue("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                                              "org.dspace.content.authority.ItemAuthority = PersonOrgUnitAuthority");
+        configurationService.addPropertyValue("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", "Person");
+        configurationService.addPropertyValue("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", "OrgUnit");
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.primaryEntityType", "Person");
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "PersonOrgUnitAuthority");
+        clearAllAuthorityCaches();
+        Collection personCollection = createCollection("Person Collection", "Person", subCommunity);
+
+        Item testItem = ItemBuilder
+            .createItem(context, publicationCollection)
+            .withTitle("Test Item")
+            .withLegacyId("CNCE013761")
+            .withAuthor("Scognamiglio, Francesco Pio")
+            .inArchive().build();
+
+        context.commit();
+        testItem = context.reloadEntity(testItem);
+        publicationCollection = context.reloadEntity(publicationCollection);
+        personCollection = context.reloadEntity(personCollection);
+
+        Iterator<Item> people = itemService.findByCollection(context, personCollection);
+        assertThat(people.hasNext(), is(true));
+        Item person = people.next();
+
+        List<MetadataValue> metadata = testItem.getMetadata();
+        assertThat(metadata, hasItems(with("dc.contributor.author",
+                                           "Scognamiglio, Francesco Pio", person.getID().toString(), 0, 600)));
+
+        // revert changes on configurations
+        configurationService.addPropertyValue("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                                              "org.dspace.content.authority.ItemAuthority = PersonAuthority");
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", null);
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.primaryEntityType", null);
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "PersonAuthority");
+        metadataAuthorityService.clearCache();
+        choiceAuthorityService.clearCache();
+    }
+
+    @Test
+    public void testAuthorityOnMultipleEntityTypesWithoutPrimaryEntityTypeShouldNotCreateItem() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        // set configurations
+        configurationService.addPropertyValue("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                                              "org.dspace.content.authority.ItemAuthority = PersonOrgUnitAuthority");
+        configurationService.addPropertyValue("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", "Person");
+        configurationService.addPropertyValue("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", "OrgUnit");
+        // remove property to simulate no primary entity type
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.primaryEntityType", null);
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "PersonOrgUnitAuthority");
+
+        metadataAuthorityService.clearCache();
+        choiceAuthorityService.clearCache();
+
+        Collection personCollection = createCollection("Person Collection", "Person", subCommunity);
+
+        Item testItem = ItemBuilder
+            .createItem(context, publicationCollection)
+            .withTitle("Test Item")
+            .withLegacyId("CNCE013761")
+            .withAuthor("Scognamiglio, Francesco Pio")
+            .inArchive().build();
+
+        context.commit();
+        testItem = context.reloadEntity(testItem);
+        publicationCollection = context.reloadEntity(publicationCollection);
+        personCollection = context.reloadEntity(personCollection);
+
+        Iterator<Item> people = itemService.findByCollection(context, personCollection);
+        assertThat(people.hasNext(), is(false));
+
+        List<MetadataValue> metadata = testItem.getMetadata();
+        assertThat(metadata, hasItems(with("dc.contributor.author", "Scognamiglio, Francesco Pio")));
+
+        // revert changes on configurations
+        configurationService.addPropertyValue("plugin.named.org.dspace.content.authority.ChoiceAuthority",
+                                              "org.dspace.content.authority.ItemAuthority = PersonAuthority");
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.entityType", null);
+        configurationService.setProperty("cris.ItemAuthority.PersonOrgUnitAuthority.primaryEntityType", null);
+        configurationService.setProperty("choices.plugin.dc.contributor.author", "PersonAuthority");
+        metadataAuthorityService.clearCache();
+        choiceAuthorityService.clearCache();
+    }
+
+    @Test
+    public void testAuthorityOnSingleEntityTypeWithoutPrimaryEntityTypeShouldCreateItem() throws Exception {
+        context.turnOffAuthorisationSystem();
+
+        Collection personCollection = createCollection("Person Collection", "Person", subCommunity);
+
+        Item testItem = ItemBuilder
+            .createItem(context, publicationCollection)
+            .withTitle("Test Item")
+            .withLegacyId("CNCE013761")
+            .withAuthor("Scognamiglio, Francesco Pio")
+            .inArchive().build();
+
+        context.commit();
+        testItem = context.reloadEntity(testItem);
+        publicationCollection = context.reloadEntity(publicationCollection);
+        personCollection = context.reloadEntity(personCollection);
+
+        Iterator<Item> people = itemService.findByCollection(context, personCollection);
+        assertThat(people.hasNext(), is(true));
+        Item person = people.next();
+
+        List<MetadataValue> metadata = testItem.getMetadata();
+        assertThat(metadata, hasItems(with("dc.contributor.author",
+                                           "Scognamiglio, Francesco Pio", person.getID().toString(), 0, 600)));
     }
 
     private ItemRest getItemViaRestByID(String authToken, UUID id) throws Exception {
@@ -1473,13 +1681,13 @@ public class CrisConsumerIT extends AbstractControllerIntegrationTest {
     }
 
     /**
-     * Special configuration for Sherpa journal import tests.
-     * Adds JournalAuthority with additional Sherpa-specific configurations.
+     * Special configuration for Open Policy Finder journal import tests.
+     * Adds JournalAuthority with additional Open Policy Finder-specific configurations.
      */
-    private void addJournalAuthorityWithSherpaConfig() throws Exception {
+    private void addJournalAuthorityWithOpfConfig() throws Exception {
         addJournalAuthority();
 
-        // Additional Sherpa-specific configurations
+        // Additional Open Policy Finder-specific configurations
         configurationService.setProperty("choices.closed.dc.relation.journal", "true");
         configurationService.setProperty("cris.ItemAuthority.JournalAuthority.relationshipType", "Journal");
 

@@ -1,7 +1,7 @@
 ## E-mail sent to designated address about updates on subscribed items
 ##
-## Parameters: {0} Communities updates
-##             {1} Collections updates
+## Parameters: {0} Intro title
+##             {1} Items section
 #set($mimetype = "text/html")
 #set($subject = "${config.get('dspace.name')} Subscriptions")
 <html lang="en">
@@ -39,21 +39,12 @@
 
         #if( not( "$params[0]" == "" ))
         <div class="detail-box">
-            <h3 class="section-title">Community Subscriptions</h3>
-            <p><strong>List of changed items:</strong></p>
-            <div class="items-list">
-                ${params[0]}
-            </div>
-        </div>
-        #end
-
-        #if( not( "$params[1]" == "" ))
-        <div class="detail-box">
-            <h3 class="section-title">Collection Subscriptions</h3>
-            <p><strong>List of changed items:</strong></p>
+            <h3 class="section-title">${params[0]}</h3>
+            #if( not( "$params[1]" == "" ))
             <div class="items-list">
                 ${params[1]}
             </div>
+            #end
         </div>
         #end
 

@@ -53,7 +53,7 @@ public class QAEventRestPermissionEvaluatorPlugin extends RestObjectPermissionEv
      */
     @Override
     public boolean hasDSpacePermission(Authentication authentication, Serializable targetId, String targetType,
-            DSpaceRestPermission restPermission) {
+                                       DSpaceRestPermission restPermission) {
         if (Strings.CI.equals(QAEventRest.NAME, targetType)) {
             log.debug("Checking permission for targetId {}", targetId);
             Request request = requestService.getCurrentRequest();
@@ -63,10 +63,15 @@ public class QAEventRestPermissionEvaluatorPlugin extends RestObjectPermissionEv
             }
             QAEvent qaEvent = qaEventService.findEventByEventId(targetId.toString());
             // everyone is expected to be able to see a not existing event (so we can return not found)
-            if ((qaEvent == null
-                    || qaEventSecurityService.canSeeEvent(context, context.getCurrentUser(), qaEvent))) {
+            if (qaEvent == null && DSpaceRestPermission.READ.equals(restPermission)) {
                 return true;
             }
+            if (qaEvent == null) {
+                log.error("Could not performe {} request for targetId {}, because no object was found.",
+                    restPermission.name(), targetId);
+                return false;
+            }
+            return qaEventSecurityService.canSeeEvent(context, context.getCurrentUser(), qaEvent);
         }
         return false;
     }

@@ -61,6 +61,11 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
 
     private static final String OIDC_AUTHENTICATED = "oidc.authenticated";
 
+    // Message keys for generic or specific error codes
+    public static final String OIDC_AUTHENTICATION_ERROR_CODE = "oidc.error-code";
+    public static final String OIDC_GENERIC_ERROR_MESSAGE = "oidc.generic-error";
+    private static final String OIDC_UNVERIFIED_ERROR_MESSAGE = "oidc.email-unverified";
+
     @Autowired
     private ConfigurationService configurationService;
 
@@ -155,6 +160,12 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
         if (StringUtils.isBlank(email)) {
             LOGGER.warn("No email found in the user info attributes");
             return NO_SUCH_USER;
+        }
+
+        if (!isEmailVerified(userInfo)) {
+            LOGGER.warn("OIDC provider has not verified the email {}", email);
+            request.setAttribute(OIDC_AUTHENTICATION_ERROR_CODE, OIDC_UNVERIFIED_ERROR_MESSAGE);
+            return BAD_ARGS;
         }
 
         EPerson ePerson = ePersonService.findByEmail(context, email);
@@ -282,6 +293,17 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
         }
     }
 
+    private boolean isEmailVerified(Map<String, Object> userInfo) {
+        if (isEmailVerifiedDisabled()) {
+            return true;
+        }
+        String emailVerifiedAttr = getEmailVerifiedAttribute();
+        if (isBlank(emailVerifiedAttr)) {
+            emailVerifiedAttr = "email_verified";
+        }
+        return toBoolean(getAttributeAsString(userInfo, emailVerifiedAttr));
+    }
+
     private String getAttributeAsString(Map<String, Object> userInfo, String attribute) {
         if (isBlank(attribute)) {
             return null;
@@ -291,6 +313,14 @@ public class OidcAuthenticationBean implements AuthenticationMethod {
 
     private String getEmailAttribute() {
         return configurationService.getProperty("authentication-oidc.user-info.email", "email");
+    }
+
+    private boolean isEmailVerifiedDisabled() {
+        return configurationService.getBooleanProperty("authentication-oidc.login.disable-email-verified", false);
+    }
+
+    private String getEmailVerifiedAttribute() {
+        return configurationService.getProperty("authentication-oidc.user-info.email-verified", "email_verified");
     }
 
     private String getFirstNameAttribute() {

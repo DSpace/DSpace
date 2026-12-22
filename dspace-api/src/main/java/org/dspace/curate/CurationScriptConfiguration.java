@@ -8,13 +8,16 @@
 package org.dspace.curate;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.commons.cli.CommandLine;
+import org.apache.commons.cli.DefaultParser;
 import org.apache.commons.cli.Options;
+import org.apache.commons.cli.ParseException;
+import org.dspace.app.util.factory.UtilServiceFactory;
 import org.dspace.content.DSpaceObject;
 import org.dspace.core.Context;
-import org.dspace.handle.factory.HandleServiceFactory;
-import org.dspace.handle.service.HandleService;
 import org.dspace.scripts.DSpaceCommandLineParameter;
 import org.dspace.scripts.configuration.ScriptConfiguration;
 
@@ -53,22 +56,49 @@ public class CurationScriptConfiguration<T extends Curation> extends ScriptConfi
             if (commandLineParameters == null) {
                 return authorizeService.isAdmin(context) || authorizeService.isComColAdmin(context)
                         || authorizeService.isItemAdmin(context);
-            } else if (commandLineParameters.stream()
-                    .map(DSpaceCommandLineParameter::getName)
-                    .noneMatch("-i"::equals)) {
-                return authorizeService.isAdmin(context);
-            } else {
-                String dspaceObjectID = commandLineParameters.stream()
-                                                             .filter(parameter -> "-i".equals(parameter.getName()))
-                                                             .map(DSpaceCommandLineParameter::getValue)
-                                                             .findFirst()
-                                                             .get();
-                HandleService handleService = HandleServiceFactory.getInstance().getHandleService();
-                DSpaceObject dso = handleService.resolveToObject(context, dspaceObjectID);
-                return authorizeService.isAdmin(context, dso);
             }
+
+            String dspaceObjectID = getTargetId(commandLineParameters);
+            if (dspaceObjectID == null) {
+                // Only a task run on a single object can be checked per object. Anything else, such as processing
+                // a task queue, or parameters that do not parse, is restricted to site admins.
+                return authorizeService.isAdmin(context);
+            }
+            DSpaceObject dso = UtilServiceFactory.getInstance().getDSpaceObjectUtils()
+                                                 .findDSpaceObject(context, dspaceObjectID);
+            return authorizeService.isAdmin(context, dso);
         } catch (SQLException e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Resolve the object the task will run on exactly as the script will, by parsing the parameters with the same
+     * parser and options. Matching parameter names (e.g. only "-i") is not enough: "--id", "--id=X", "-iX" or an
+     * abbreviated "--i" are all accepted by the parser, and when the option is given more than once the script
+     * uses the first value.
+     *
+     * @param  commandLineParameters the parameters the process would be started with
+     * @return                       the id given for a task run, or {@code null} when the parameters do not run a
+     *                               task on a single object (e.g. processing a task queue) or cannot be parsed
+     */
+    private String getTargetId(List<DSpaceCommandLineParameter> commandLineParameters) {
+        List<String> args = new ArrayList<>();
+        for (DSpaceCommandLineParameter parameter : commandLineParameters) {
+            args.add(parameter.getName());
+            if (parameter.getValue() != null) {
+                args.add(parameter.getValue());
+            }
+        }
+
+        try {
+            CommandLine commandLine = new DefaultParser().parse(getOptions(), args.toArray(new String[0]));
+            if (CurationClientOptions.getClientOption(commandLine) != CurationClientOptions.TASK) {
+                return null;
+            }
+            return commandLine.getOptionValue('i');
+        } catch (ParseException e) {
+            return null;
         }
     }
 

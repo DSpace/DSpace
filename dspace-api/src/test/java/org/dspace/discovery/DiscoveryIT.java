@@ -14,6 +14,7 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -116,6 +117,21 @@ public class DiscoveryIT extends AbstractIntegrationTestWithDatabase {
         super.setUp();
         configurationService.setProperty("solr-database-resync.time-until-reindex", 1);
         searchService = SearchUtils.getSearchService();
+    }
+
+    /**
+     * Callers that do not go through DiscoverQueryBuilder still cannot use Solr local parameters or magic fields.
+     */
+    @Test
+    public void searchRejectsSolrLocalParametersTest() {
+        DiscoverQuery discoverQuery = new DiscoverQuery();
+        discoverQuery.setQuery("{!lucene}*:*");
+        SearchServiceException e = assertThrows(SearchServiceException.class,
+                                                () -> searchService.search(context, discoverQuery));
+        assertTrue(e.getCause() instanceof IllegalArgumentException);
+
+        assertThrows(IllegalArgumentException.class,
+                     () -> searchService.search(context, "_query_:\"x\"", null, true, 0, 10));
     }
 
     @Test

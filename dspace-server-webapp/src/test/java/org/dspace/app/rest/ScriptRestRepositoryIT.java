@@ -91,15 +91,35 @@ public class ScriptRestRepositoryIT extends AbstractControllerIntegrationTest {
     @Autowired
     private ObjectMapper mapper;
 
+    /**
+     * Returns the script configurations that the given administrator is allowed to execute. The list endpoint only
+     * exposes executable scripts, so the injected {@link ScriptConfiguration} beans must be filtered to avoid
+     * counting the CLI-only scripts (e.g. {@code solr-core-management}) that are intentionally not runnable from REST.
+     *
+     * @return the executable script configurations for the test administrator
+     */
+    private List<ScriptConfiguration> adminExecutableScripts() {
+        EPerson previousUser = context.getCurrentUser();
+        try {
+            context.setCurrentUser(admin);
+            return scriptConfigurations.stream()
+                                       .filter(config -> config.isAllowedToExecute(context, null))
+                                       .collect(Collectors.toList());
+        } finally {
+            context.setCurrentUser(previousUser);
+        }
+    }
+
     @Test
     public void findAllScriptsTest() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
+        List<ScriptConfiguration> adminScripts = adminExecutableScripts();
 
         getClient(token).perform(get("/api/system/scripts")
-                        .param("size", String.valueOf(scriptConfigurations.size())))
+                        .param("size", String.valueOf(adminScripts.size())))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._embedded.scripts", containsInAnyOrder(
-                            scriptConfigurations
+                            adminScripts
                                 .stream()
                                 .map(scriptConfiguration -> ScriptMatcher.matchScript(
                                     scriptConfiguration.getName(),
@@ -112,12 +132,13 @@ public class ScriptRestRepositoryIT extends AbstractControllerIntegrationTest {
     @Test
     public void findAllScriptsSortedAlphabeticallyTest() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
+        List<ScriptConfiguration> adminScripts = adminExecutableScripts();
 
         getClient(token).perform(get("/api/system/scripts")
-                        .param("size", String.valueOf(scriptConfigurations.size())))
+                        .param("size", String.valueOf(adminScripts.size())))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$._embedded.scripts", contains(
-                            scriptConfigurations
+                            adminScripts
                                 .stream()
                                 .sorted(Comparator.comparing(ScriptConfiguration::getName))
                                 .map(scriptConfiguration -> ScriptMatcher.matchScript(
@@ -200,12 +221,13 @@ public class ScriptRestRepositoryIT extends AbstractControllerIntegrationTest {
 
     @Test
     public void findAllScriptsPaginationTest() throws Exception {
+        List<ScriptConfiguration> adminScripts = adminExecutableScripts();
         List<ScriptConfiguration> alphabeticScripts =
-            scriptConfigurations.stream()
+            adminScripts.stream()
                                 .sorted(Comparator.comparing(ScriptConfiguration::getName))
                                 .collect(Collectors.toList());
 
-        int totalPages = scriptConfigurations.size();
+        int totalPages = adminScripts.size();
         int lastPage = totalPages - 1;
 
         String token = getAuthToken(admin.getEmail(), password);

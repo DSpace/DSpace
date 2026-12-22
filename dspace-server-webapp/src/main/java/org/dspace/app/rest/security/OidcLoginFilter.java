@@ -7,7 +7,9 @@
  */
 package org.dspace.app.rest.security;
 
+import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_AUTHENTICATION_ERROR_CODE;
 import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_AUTH_ATTRIBUTE;
+import static org.dspace.authenticate.OidcAuthenticationBean.OIDC_GENERIC_ERROR_MESSAGE;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -20,10 +22,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.dspace.authenticate.OidcAuthentication;
 import org.dspace.core.Utils;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 
@@ -49,6 +53,9 @@ public class OidcLoginFilter extends StatelessLoginFilter {
     @Override
     public Authentication attemptAuthentication(HttpServletRequest req, HttpServletResponse res)
         throws AuthenticationException {
+        if (!OidcAuthentication.isEnabled()) {
+            throw new ProviderNotFoundException("OIDC login is disabled.");
+        }
         req.setAttribute(OIDC_AUTH_ATTRIBUTE, OIDC_AUTH_ATTRIBUTE);
         // NOTE: because this authentication is implicit, we pass in an empty DSpaceAuthentication
         return authenticationManager.authenticate(new DSpaceAuthentication());
@@ -59,6 +66,20 @@ public class OidcLoginFilter extends StatelessLoginFilter {
         Authentication auth) throws IOException, ServletException {
         restAuthenticationService.addAuthenticationDataForUser(req, res, (DSpaceAuthentication) auth, true);
         redirectAfterSuccess(req, res);
+    }
+
+    @Override
+    protected void unsuccessfulAuthentication(HttpServletRequest request, HttpServletResponse response,
+                                              AuthenticationException failed) throws IOException, ServletException {
+        String baseRediredirectUrl = configurationService.getProperty("dspace.ui.url");
+        Object errorAttribute = request.getAttribute(OIDC_AUTHENTICATION_ERROR_CODE);
+        String errorCode = errorAttribute != null ? errorAttribute.toString() : null;
+        if (StringUtils.isBlank(errorCode)) {
+            errorCode = OIDC_GENERIC_ERROR_MESSAGE;
+        }
+        String redirectUrl = baseRediredirectUrl + "/error?status=401&code=" + errorCode;
+        response.sendRedirect(redirectUrl);
+        this.closeOpenContext(request);
     }
 
     /**

@@ -421,6 +421,17 @@ public interface CollectionService
         int offset, int limit) throws SearchServiceException;
 
     /**
+     * Returns true if the given collection is configured so that all items are
+     * shared among all submitters of the collection itself.
+     *
+     * @param  context    the DSpace context
+     * @param  collection the collection to test
+     * @return            true if the given collection's workspace is shared, false
+     *                    otherwise
+     */
+    boolean isSharedWorkspace(Context context, Collection collection);
+
+    /**
      * Retrieve the first collection in the community or its descending that support
      * the provided entityType
      *
@@ -478,6 +489,17 @@ public interface CollectionService
     public Collection retrieveCollectionByEntityType(Context context, Item item, String entityType)
         throws SQLException;
 
+    /**
+     * Returns the collection related to the given item. If the item is archived,
+     * this method returns the own collection of that item, otherwise returns the
+     * collection related to the current InProgressSubmission related to that item.
+     *
+     * @param  context      the DSpace context
+     * @param  item         the item from where the search start
+     * @return              the collection related to the given item
+     * @throws SQLException if an SQL error occurs
+     */
+    public Collection findByItem(Context context, Item item) throws SQLException;
 
     /**
      * Counts the number of Collection for which the current user has 'submit' privileges.

@@ -9,8 +9,14 @@ package org.dspace.service.impl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+
+import java.util.regex.Pattern;
 
 import org.dspace.AbstractDSpaceTest;
 import org.dspace.core.Utils;
@@ -73,6 +79,32 @@ public class ClientInfoServiceImplTest extends AbstractDSpaceTest {
                      clientInfoService.getClientIp("127.0.0.1", xForwardedFor));
     }
 
+    @Test
+    public void getClientIpReadsHeaderOnlyFromTrustedProxy() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "1.2.3");
+
+        clientInfoService = spy(new ClientInfoServiceImpl(configurationService));
+
+        // The X-Forwarded-For values of a client that is not a trusted proxy are not even looked at
+        assertEquals("198.51.100.7", clientInfoService.getClientIp("198.51.100.7", "192.0.2.10, 192.0.2.11"));
+        verify(clientInfoService, never()).isRequestFromTrustedProxy("192.0.2.10");
+        verify(clientInfoService, never()).isRequestFromTrustedProxy("192.0.2.11");
+    }
+
+    @Test
+    public void isRequestFromTrustedProxyOnlyForIpAddresses() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "1.2.3");
+
+        clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+        assertTrue(clientInfoService.isRequestFromTrustedProxy("127.0.0.1"));
+        // A host name is not looked up, even one that resolves to a trusted address
+        assertFalse(clientInfoService.isRequestFromTrustedProxy("localhost"));
+        assertFalse(clientInfoService.isRequestFromTrustedProxy(null));
+    }
+
 
     @Test
     public void getClientIpWithUntrustedProxy() {
@@ -108,6 +140,51 @@ public class ClientInfoServiceImplTest extends AbstractDSpaceTest {
         // Ensure second X-Forwarded-For value is returned (as first is listed as a trusted proxy & is ignored)
         assertEquals("10.24.64.14",
                 clientInfoService.getClientIp(remoteIp, xForwardedFor));
+    }
+
+    @Test
+    public void getTrustedProxiesRegex() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "172.16.0.0/12,10.0.0.5-10.0.0.9");
+        configurationService.setProperty("proxies.trusted.include_ui_ip", false);
+        try {
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+            Pattern trustedProxies = Pattern.compile(clientInfoService.getTrustedProxiesRegex());
+
+            // Localhost is always trusted
+            assertTrue(trustedProxies.matcher("127.0.0.1").matches());
+            assertTrue(trustedProxies.matcher("172.20.1.1").matches());
+            assertTrue(trustedProxies.matcher("10.0.0.7").matches());
+            assertFalse(trustedProxies.matcher("10.0.0.10").matches());
+            assertFalse(trustedProxies.matcher("172.32.0.1").matches());
+        } finally {
+            configurationService.setProperty("proxies.trusted.include_ui_ip", true);
+        }
+    }
+
+    @Test
+    public void invalidTrustedProxyRangeDoesNotDropTheOtherRanges() {
+        configurationService.setProperty("useProxies", true);
+        configurationService.setProperty("proxies.trusted.ipranges", "10.0.0.0/33,172.16.0.0/12");
+        configurationService.setProperty("proxies.trusted.include_ui_ip", false);
+        try {
+            clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+            // The ranges after the invalid one, and localhost, are still trusted
+            assertTrue(clientInfoService.isRequestFromTrustedProxy("172.20.1.1"));
+            assertTrue(clientInfoService.isRequestFromTrustedProxy("127.0.0.1"));
+        } finally {
+            configurationService.setProperty("proxies.trusted.include_ui_ip", true);
+        }
+    }
+
+    @Test
+    public void getTrustedProxiesRegexWithoutUseProxies() {
+        configurationService.setProperty("useProxies", false);
+
+        clientInfoService = new ClientInfoServiceImpl(configurationService);
+
+        assertNull(clientInfoService.getTrustedProxiesRegex());
     }
 
     @Test
