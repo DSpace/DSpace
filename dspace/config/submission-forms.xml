@@ -401,6 +401,18 @@
                 </field>
             </row>
             <row>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>issue</dc-qualifier>
+                    <repeatable>false</repeatable>
+                    <label>Journal Issue</label>
+                    <input-type>onebox</input-type>
+                    <hint>Select the journal issue this publication belongs to.</hint>
+                    <required></required>
+                </field>
+            </row>
+            <row>
                 <relation-field>
                     <relationship-type>isDatasetOfPublication</relationship-type>
                     <search-configuration>dataset</search-configuration>
@@ -787,15 +799,14 @@
         <!-- Form which defines the metadata page/section for depositing JournalVolume Entities -->
         <form name="journalVolumeStep">
             <row>
-                <relation-field>
-                    <relationship-type>isJournalOfVolume</relationship-type>
-                    <search-configuration>journal</search-configuration>
-                    <!-- example of filtering Discovery search for Journal by a specific publisher -->
-                    <!--<filter>creativework.publisher:somepublishername</filter>-->
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>journal</dc-qualifier>
                     <label>Journal</label>
+                    <input-type>onebox</input-type>
                     <hint>Select the journal related to this volume.</hint>
-                    <externalsources>opfJournal</externalsources>
-                </relation-field>
+                </field>
             </row>
             <row>
                 <field>
@@ -838,12 +849,14 @@
         <!-- Form which defines the metadata page/section for depositing JournalIssue Entities -->
         <form name="journalIssueStep">
             <row>
-                <relation-field>
-                    <relationship-type>isJournalVolumeOfIssue</relationship-type>
-                    <search-configuration>journalvolume</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>volume</dc-qualifier>
                     <label>Journal Volume</label>
+                    <input-type>onebox</input-type>
                     <hint>Select the journal volume related to this issue.</hint>
-                </relation-field>
+                </field>
             </row>
             <row>
                 <field>

@@ -13,6 +13,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -154,6 +155,70 @@ public class RelatedEntityItemEnhancerIT extends AbstractIntegrationTestWithData
 
         assertThat(additional.getAuthority(), equalTo(person.getID().toString()));
         assertThat(additional.getRelationship().getID(), equalTo(relationship.getID()));
+    }
+
+    /**
+     * Regression test for a non-hierarchical relationship (the author relationship, which copies the
+     * Person ORCID into {@code additional.identifier.orcid}).
+     *
+     * <p>Questo comportamento e' cambiato con DURACOM-558: prima dell'introduzione della gerarchia
+     * Journal-Volume-Issue-Publication, l'authority del valore additional veniva sempre ereditata dal
+     * genitore diretto. Ora questo avviene solo se il sourceField non e' authority-controlled. Questo test
+     * documenta e blocca eventuali regressioni su configurazioni non gerarchiche esistenti.</p>
+     *
+     * <ul>
+     *   <li>(a) {@code person.identifier.orcid} not authority controlled: the additional value inherits the
+     *   authority of the direct parent (the Person UUID), as before.</li>
+     *   <li>(b) {@code person.identifier.orcid} authority controlled: the additional value does not inherit
+     *   the direct parent authority.</li>
+     * </ul>
+     */
+    @Test
+    public void testAuthorityInheritanceAppliesOnlyWhenSourceFieldIsNotAuthorityControlled() throws Exception {
+        MetadataAuthorityService metadataAuthorityService =
+            ContentAuthorityServiceFactory.getInstance().getMetadataAuthorityService();
+
+        // (a) source field not authority controlled (default): authority inherited from the direct parent
+        context.turnOffAuthorisationSystem();
+        Item person = createPerson(ORCID);
+        Item publication = createPublication(person);
+        promote(publication, person);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        context.turnOffAuthorisationSystem();
+        itemEnhancerService.enhance(context, context.reloadEntity(publication), false);
+        context.restoreAuthSystemState();
+        context.commit();
+
+        MetadataValue inherited = singleAdditional(context.reloadEntity(publication), ADDITIONAL_ORCID_FIELD);
+        assertThat(inherited.getAuthority(), equalTo(person.getID().toString()));
+
+        // (b) source field authority controlled: authority of the direct parent is not inherited
+        try {
+            configurationService.setProperty("authority.controlled.person.identifier.orcid", "true");
+            metadataAuthorityService.clearCache();
+
+            context.turnOffAuthorisationSystem();
+            Item otherPerson = createPerson(ORCID);
+            Item otherPublication = createPublication(otherPerson);
+            promote(otherPublication, otherPerson);
+            context.restoreAuthSystemState();
+            context.commit();
+
+            context.turnOffAuthorisationSystem();
+            itemEnhancerService.enhance(context, context.reloadEntity(otherPublication), false);
+            context.restoreAuthSystemState();
+            context.commit();
+
+            MetadataValue notInherited =
+                singleAdditional(context.reloadEntity(otherPublication), ADDITIONAL_ORCID_FIELD);
+            assertThat(notInherited.getValue(), equalTo(ORCID));
+            assertThat(notInherited.getAuthority(), nullValue());
+        } finally {
+            configurationService.setProperty("authority.controlled.person.identifier.orcid", "false");
+            metadataAuthorityService.clearCache();
+        }
     }
 
     @Test

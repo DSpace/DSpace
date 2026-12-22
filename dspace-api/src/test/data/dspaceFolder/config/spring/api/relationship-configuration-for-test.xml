@@ -40,4 +40,88 @@
         </property>
     </bean>
 
+    <!--
+        Test-only: Journal -> Volume -> Issue -> Publication hierarchy flattening, see
+        wiki/sources/ds11-hierarchy-flattening-example.md. The child owns the primary value pointing at its
+        direct parent (left = child, right = parent). Additionals copy, one hop at a time, what the parent holds.
+    -->
+
+    <!-- Volume -> Journal: the primary already carries the Journal, so no additional is needed -->
+    <bean id="testVolumeJournalRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:ds-rel-test.ispartof.journal" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>JournalVolume</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>Journal</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="ds-rel-test.ispartof.journal" />
+    </bean>
+
+    <!-- Issue -> Volume: Issue gets the Journal title (grandparent), copied from the Volume primary -->
+    <bean id="testHierarchyJournalTitleFromVolumePrimaryGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="ds-rel-test.ispartof.journal" />
+    </bean>
+
+    <bean id="testIssueVolumeRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:ds-rel-test.ispartof.volume" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>JournalIssue</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>JournalVolume</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="ds-rel-test.ispartof.volume" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="ds-rel-test.additional.journaltitle"
+                       value-ref="testHierarchyJournalTitleFromVolumePrimaryGenerator" />
+            </map>
+        </property>
+    </bean>
+
+    <!-- Publication -> Issue: Publication gets the Volume title (grandparent) and the Journal title
+        (great-grandparent). The Journal title is copied from the Issue additional, one hop further. -->
+    <bean id="testHierarchyVolumeTitleFromIssuePrimaryGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="ds-rel-test.ispartof.volume" />
+    </bean>
+
+    <bean id="testHierarchyJournalTitleFromIssueAdditionalGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="ds-rel-test.additional.journaltitle" />
+    </bean>
+
+    <bean id="testPublicationIssueRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:ds-rel-test.ispartof.issue" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>Publication</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>JournalIssue</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="ds-rel-test.ispartof.issue" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="ds-rel-test.additional.volumetitle"
+                       value-ref="testHierarchyVolumeTitleFromIssuePrimaryGenerator" />
+                <entry key="ds-rel-test.additional.journaltitle"
+                       value-ref="testHierarchyJournalTitleFromIssueAdditionalGenerator" />
+            </map>
+        </property>
+    </bean>
+
 </beans>

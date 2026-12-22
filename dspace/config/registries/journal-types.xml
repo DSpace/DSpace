@@ -34,4 +34,19 @@
         <scope_note>The identifier name for the Journal Volume related to this object</scope_note>
     </dc-type>
 
+    <!-- Primary fields of the Journal hierarchy (see relationship-configuration.xml) -->
+    <dc-type>
+        <schema>dc</schema>
+        <element>relation</element>
+        <qualifier>volume</qualifier>
+        <scope_note>The JournalVolume this JournalIssue belongs to (authority = volume UUID)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dc</schema>
+        <element>relation</element>
+        <qualifier>issue</qualifier>
+        <scope_note>The JournalIssue this Publication belongs to (authority = issue UUID)</scope_note>
+    </dc-type>
+
 </dspace-dc-types>

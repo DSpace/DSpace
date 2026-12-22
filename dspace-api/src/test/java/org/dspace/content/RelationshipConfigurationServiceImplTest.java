@@ -37,6 +37,7 @@ import org.dspace.content.enhancer.generator.RelationshipMetadataGenerator;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.MetadataFieldService;
 import org.dspace.core.Constants;
+import org.dspace.services.ConfigurationService;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -59,6 +60,9 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
 
     @Mock
     private MetadataFieldService metadataFieldService;
+
+    @Mock
+    private ConfigurationService configurationService;
 
     @InjectMocks
     private RelationshipConfigurationServiceImpl service;
@@ -335,6 +339,23 @@ public class RelationshipConfigurationServiceImplTest extends AbstractIntegratio
 
         assertTrue(exception.getMessage().contains("authority:dc.contributor.author"));
         assertTrue(exception.getMessage().contains("dc..author"));
+    }
+
+    /**
+     * Verifies that a generator whose additional field is explicitly not authority controlled is rejected.
+     */
+    @Test
+    public void testNonAuthorityControlledAdditionalFieldRejectedAtStartup() {
+        RelationshipMetadataGenerator generator = mock(RelationshipMetadataGenerator.class);
+        when(generator.getSourceField()).thenReturn("dc.title");
+        configuration.setLeftMetadataGenerators(Map.of("dc.description", generator));
+        when(configurationService.getProperty("authority.controlled.dc.description")).thenReturn("false");
+
+        IllegalArgumentException exception =
+            assertThrows(IllegalArgumentException.class, () -> service.validateConfigurations());
+
+        assertTrue(exception.getMessage().contains("authority controlled"));
+        assertTrue(exception.getMessage().contains("dc.description"));
     }
 
     /**

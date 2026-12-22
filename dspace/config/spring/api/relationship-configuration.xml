@@ -71,4 +71,56 @@
         </property>
     </bean>
 
+    <!--
+        Journal hierarchy: Journal -> JournalVolume -> JournalIssue -> Publication.
+        The owner (left) side holds the primary field pointing to its direct parent. Ancestors further up are
+        copied one hop at a time as additional metadata, whose authority is the UUID of the real ancestor.
+    -->
+    <bean id="volumeJournalTitleMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="dc.relation.journal" />
+    </bean>
+
+    <bean id="issueVolumeTitleMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="dc.relation.volume" />
+    </bean>
+
+    <bean id="issueJournalTitleMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="additional.journal.title" />
+    </bean>
+
+    <bean id="volumeJournalRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:dc.relation.journal" />
+        <property name="leftEntityTypes"><set><value>JournalVolume</value></set></property>
+        <property name="rightEntityTypes"><set><value>Journal</value></set></property>
+        <property name="leftPrimaryMetadataField" value="dc.relation.journal" />
+    </bean>
+
+    <bean id="issueVolumeRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:dc.relation.volume" />
+        <property name="leftEntityTypes"><set><value>JournalIssue</value></set></property>
+        <property name="rightEntityTypes"><set><value>JournalVolume</value></set></property>
+        <property name="leftPrimaryMetadataField" value="dc.relation.volume" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="additional.journal.title" value-ref="volumeJournalTitleMetadataGenerator" />
+            </map>
+        </property>
+    </bean>
+
+    <bean id="publicationIssueRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:dc.relation.issue" />
+        <property name="leftEntityTypes"><set><value>Publication</value></set></property>
+        <property name="rightEntityTypes"><set><value>JournalIssue</value></set></property>
+        <property name="leftPrimaryMetadataField" value="dc.relation.issue" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="additional.volume.title" value-ref="issueVolumeTitleMetadataGenerator" />
+                <entry key="additional.journal.title" value-ref="issueJournalTitleMetadataGenerator" />
+            </map>
+        </property>
+    </bean>
+
 </beans>

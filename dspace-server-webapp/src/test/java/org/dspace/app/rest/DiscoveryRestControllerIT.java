@@ -71,16 +71,22 @@ import org.dspace.content.Bitstream;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.Item;
+import org.dspace.content.MetadataValue;
 import org.dspace.content.WorkspaceItem;
+import org.dspace.content.authority.AuthorityBackedRelationshipServiceImpl;
 import org.dspace.content.authority.Choices;
+import org.dspace.content.authority.service.AuthorityBackedRelationshipService;
 import org.dspace.content.authority.service.ChoiceAuthorityService;
 import org.dspace.content.authority.service.MetadataAuthorityService;
+import org.dspace.content.factory.ContentServiceFactory;
+import org.dspace.content.service.ItemService;
 import org.dspace.discovery.configuration.DiscoverySortFieldConfiguration;
 import org.dspace.eperson.EPerson;
 import org.dspace.eperson.Group;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
 import org.dspace.supervision.SupervisionOrder;
+import org.dspace.utils.DSpace;
 import org.dspace.xmlworkflow.storedcomponents.ClaimedTask;
 import org.dspace.xmlworkflow.storedcomponents.XmlWorkflowItem;
 import org.hamcrest.Matchers;
@@ -88,6 +94,7 @@ import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest {
     @Autowired
@@ -6914,4 +6921,249 @@ public class DiscoveryRestControllerIT extends AbstractControllerIntegrationTest
                 "$._embedded.searchResult._embedded.objects[0].hitHighlights['dc.title']",
                 contains("This is a <a>test</a> <em>title</em>")));
     }
+
+    /**
+     * Verifies that the journal hierarchy relation search configurations return the expected descendants
+     * for each level and exclude withdrawn or undiscoverable items.
+     */
+    @Test
+    public void discoverSearchObjectsJournalHierarchyRelationConfigurationsTest() throws Exception {
+        enableJournalHierarchyAuthorityControl();
+
+        context.turnOffAuthorisationSystem();
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                 .withName("Collection")
+                                                 .build();
+
+        JournalHierarchy alpha = buildJournalHierarchy(collection, "Alpha");
+        JournalHierarchy beta = buildJournalHierarchy(collection, "Beta");
+
+        Item withdrawnVolume = ItemBuilder.createItem(context, collection)
+                                         .withTitle("Withdrawn Volume")
+                                         .withIssueDate("2020-01-02")
+                                         .withEntityType("JournalVolume")
+                                         .withMetadata("dc", "relation", "journal", null,
+                                                       "Journal Alpha", alpha.journal.getID().toString(),
+                                                       Choices.CF_ACCEPTED)
+                                         .withdrawn()
+                                         .build();
+
+        Item undiscoverableVolume = ItemBuilder.createItem(context, collection)
+                                               .withTitle("Undiscoverable Volume")
+                                               .withIssueDate("2020-01-03")
+                                               .withEntityType("JournalVolume")
+                                               .withMetadata("dc", "relation", "journal", null,
+                                                             "Journal Alpha", alpha.journal.getID().toString(),
+                                                             Choices.CF_ACCEPTED)
+                                               .makeUnDiscoverable()
+                                               .build();
+
+        Item withdrawnPublication = ItemBuilder.createItem(context, collection)
+                                               .withTitle("Withdrawn Article")
+                                               .withIssueDate("2020-03-02")
+                                               .withEntityType("Publication")
+                                               .withMetadata("dc", "relation", "issue", null,
+                                                             "Issue Alpha 1", alpha.issue.getID().toString(),
+                                                             Choices.CF_ACCEPTED)
+                                               .withMetadata("additional", "journal", "title", null,
+                                                             "Journal Alpha", alpha.journal.getID().toString(),
+                                                             Choices.CF_ACCEPTED)
+                                               .withMetadata("additional", "volume", "title", null,
+                                                             "Volume Alpha 1", alpha.volume.getID().toString(),
+                                                             Choices.CF_ACCEPTED)
+                                               .withdrawn()
+                                               .build();
+
+        Item undiscoverablePublication = ItemBuilder.createItem(context, collection)
+                                                     .withTitle("Undiscoverable Article")
+                                                     .withIssueDate("2020-03-03")
+                                                     .withEntityType("Publication")
+                                                     .withMetadata("dc", "relation", "issue", null,
+                                                                   "Issue Alpha 1",
+                                                                   alpha.issue.getID().toString(),
+                                                                   Choices.CF_ACCEPTED)
+                                                     .withMetadata("additional", "journal", "title", null,
+                                                                   "Journal Alpha",
+                                                                   alpha.journal.getID().toString(),
+                                                                   Choices.CF_ACCEPTED)
+                                                     .withMetadata("additional", "volume", "title", null,
+                                                                   "Volume Alpha 1",
+                                                                   alpha.volume.getID().toString(),
+                                                                   Choices.CF_ACCEPTED)
+                                                     .makeUnDiscoverable()
+                                                     .build();
+
+        context.restoreAuthSystemState();
+
+        assertRelationSearchResults("RELATION.Journal.volumes", alpha.journal, "Volume Alpha 1");
+        assertRelationSearchResults("RELATION.Journal.issues", alpha.journal, "Issue Alpha 1");
+        assertRelationSearchResults("RELATION.Journal.articles", alpha.journal, "Article Alpha 1");
+        assertRelationSearchResults("RELATION.JournalVolume.issues", alpha.volume, "Issue Alpha 1");
+        assertRelationSearchResults("RELATION.JournalVolume.articles", alpha.volume, "Article Alpha 1");
+        assertRelationSearchResults("RELATION.JournalIssue.articles", alpha.issue, "Article Alpha 1");
+
+        // sanity check that the sibling hierarchy is itself discoverable through the same configurations
+        assertRelationSearchResults("RELATION.Journal.volumes", beta.journal, "Volume Beta 1");
+        assertRelationSearchResults("RELATION.Journal.issues", beta.journal, "Issue Beta 1");
+        assertRelationSearchResults("RELATION.Journal.articles", beta.journal, "Article Beta 1");
+        assertRelationSearchResults("RELATION.JournalVolume.issues", beta.volume, "Issue Beta 1");
+        assertRelationSearchResults("RELATION.JournalVolume.articles", beta.volume, "Article Beta 1");
+        assertRelationSearchResults("RELATION.JournalIssue.articles", beta.issue, "Article Beta 1");
+    }
+
+    /**
+     * Verifies that the journal hierarchy relation facet configurations expose the expected facets for each
+     * level.
+     */
+    @Test
+    public void discoverFacetsJournalHierarchyRelationConfigurationsTest() throws Exception {
+        enableJournalHierarchyAuthorityControl();
+
+        context.turnOffAuthorisationSystem();
+
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                 .withName("Collection")
+                                                 .build();
+        JournalHierarchy hierarchy = buildJournalHierarchy(collection, "Alpha");
+
+        context.restoreAuthSystemState();
+
+        assertRelationFacets("RELATION.Journal.volumes", hierarchy.journal);
+        assertRelationFacets("RELATION.Journal.issues", hierarchy.journal);
+        assertRelationFacets("RELATION.Journal.articles", hierarchy.journal);
+        assertRelationFacets("RELATION.JournalVolume.issues", hierarchy.volume);
+        assertRelationFacets("RELATION.JournalVolume.articles", hierarchy.volume);
+        assertRelationFacets("RELATION.JournalIssue.articles", hierarchy.issue);
+    }
+
+    private void enableJournalHierarchyAuthorityControl() throws Exception {
+        configurationService.setProperty("authority.controlled.dc.relation.journal", "true");
+        configurationService.setProperty("authority.controlled.dc.relation.volume", "true");
+        configurationService.setProperty("authority.controlled.dc.relation.issue", "true");
+        configurationService.setProperty("authority.controlled.additional.journal.title", "true");
+        configurationService.setProperty("authority.controlled.additional.volume.title", "true");
+        metadataAuthorityService.clearCache();
+        choiceAuthorityService.clearCache();
+    }
+
+    private JournalHierarchy buildJournalHierarchy(Collection collection, String suffix) throws Exception {
+        ItemService itemService = ContentServiceFactory.getInstance().getItemService();
+        AuthorityBackedRelationshipService authorityBackedRelationshipService = new DSpace()
+            .getServiceManager()
+            .getServiceByName(AuthorityBackedRelationshipServiceImpl.class.getCanonicalName(),
+                              AuthorityBackedRelationshipService.class);
+
+        String journalTitle = "Journal " + suffix;
+        String volumeTitle = "Volume " + suffix + " 1";
+        String issueTitle = "Issue " + suffix + " 1";
+
+        Item journal = ItemBuilder.createItem(context, collection)
+                                  .withTitle(journalTitle)
+                                  .withEntityType("Journal")
+                                  .inArchive()
+                                  .build();
+
+        Item volume = ItemBuilder.createItem(context, collection)
+                                 .withTitle(volumeTitle)
+                                 .withIssueDate("2020-01-01")
+                                 .withEntityType("JournalVolume")
+                                 .withMetadata("dc", "relation", "journal", null, journalTitle,
+                                               journal.getID().toString(), Choices.CF_ACCEPTED)
+                                 .inArchive()
+                                 .build();
+        promoteRelationship(volume, "dc.relation.journal", journal, itemService,
+                            authorityBackedRelationshipService);
+
+        Item issue = ItemBuilder.createItem(context, collection)
+                                .withTitle(issueTitle)
+                                .withIssueDate("2020-02-01")
+                                .withEntityType("JournalIssue")
+                                .withMetadata("dc", "relation", "volume", null, volumeTitle,
+                                              volume.getID().toString(), Choices.CF_ACCEPTED)
+                                .inArchive()
+                                .build();
+        promoteRelationship(issue, "dc.relation.volume", volume, itemService,
+                            authorityBackedRelationshipService);
+
+        Item publication = ItemBuilder.createItem(context, collection)
+                                      .withTitle("Article " + suffix + " 1")
+                                      .withIssueDate("2020-03-01")
+                                      .withEntityType("Publication")
+                                      .withAuthor("Doe, Jane")
+                                      .withSubject("Subject " + suffix)
+                                      .withMetadata("dc", "relation", "issue", null, issueTitle,
+                                                    issue.getID().toString(), Choices.CF_ACCEPTED)
+                                      .inArchive()
+                                      .build();
+        promoteRelationship(publication, "dc.relation.issue", issue, itemService,
+                            authorityBackedRelationshipService);
+
+        return new JournalHierarchy(journal, volume, issue, publication);
+    }
+
+    private void promoteRelationship(Item child, String field, Item parent, ItemService itemService,
+                                     AuthorityBackedRelationshipService authorityBackedRelationshipService)
+        throws Exception {
+        String[] parts = field.split("\\.");
+        MetadataValue primary = itemService.getMetadata(child, parts[0], parts[1], parts[2], Item.ANY).get(0);
+        authorityBackedRelationshipService.promoteResolvedAuthority(context, child, primary, parent);
+        context.dispatchEvents();
+    }
+
+    private void assertRelationSearchResults(String configuration, Item scope, String... expectedTitles)
+        throws Exception {
+        ResultActions resultActions = getClient()
+            .perform(get("/api/discover/search/objects")
+                         .param("configuration", configuration)
+                         .param("scope", scope.getID().toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.type", is("discover")))
+            .andExpect(jsonPath("$.configuration", is(configuration)))
+            .andExpect(jsonPath("$.scope", is(scope.getID().toString())))
+            .andExpect(jsonPath("$._embedded.searchResult.page.totalElements", is(expectedTitles.length)));
+
+        for (String title : expectedTitles) {
+            resultActions.andExpect(jsonPath("$._embedded.searchResult._embedded.objects",
+                                             hasItem(SearchResultMatcher
+                                                 .matchOnItemName("item", "items", title))));
+        }
+    }
+
+    private void assertRelationFacets(String configuration, Item scope) throws Exception {
+        getClient()
+            .perform(get("/api/discover/facets")
+                         .param("configuration", configuration)
+                         .param("scope", scope.getID().toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.type", is("discover")))
+            .andExpect(jsonPath("$.configuration", is(configuration)))
+            .andExpect(jsonPath("$.scope", is(scope.getID().toString())))
+            .andExpect(jsonPath("$._links.self.href", containsString("api/discover/facets")))
+            .andExpect(jsonPath("$._links.self.href", containsString("configuration=" + configuration)))
+            .andExpect(jsonPath("$._links.self.href", containsString("scope=" + scope.getID())))
+            .andExpect(jsonPath("$._embedded.facets",
+                                hasItem(hasJsonPath("$.name", is("entityType")))));
+    }
+
+    private static final class JournalHierarchy {
+        private final Item journal;
+        private final Item volume;
+        private final Item issue;
+        private final Item publication;
+
+        private JournalHierarchy(Item journal, Item volume, Item issue, Item publication) {
+            this.journal = journal;
+            this.volume = volume;
+            this.issue = issue;
+            this.publication = publication;
+        }
+    }
+
 }
