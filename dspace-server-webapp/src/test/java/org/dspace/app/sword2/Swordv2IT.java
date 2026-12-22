@@ -570,5 +570,122 @@ public class Swordv2IT extends AbstractWebClientIntegrationTest {
         assertThat(response.getBody(),
                    containsString("<category term=\"http://dspace.org/state/archived\""));
     }
+
+    /**
+     * Chrome's Accept header includes application/signed-exchange;v=b3;q=0.7.
+     * That entry used to throw NumberFormatException while deciding whether the
+     * edit IRI was a statement, and the request returned HTTP 500.
+     * See https://github.com/DSpace/DSpace/issues/9855.
+     */
+    @Test
+    public void editWithChromeAcceptHeaderTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                 .withName("Test SWORDv2 Collection")
+                                                 .withSubmitterGroup(eperson)
+                                                 .build();
+        String titleOfItem = "Chrome Accept header edit";
+        WorkspaceItem wsi = WorkspaceItemBuilder.createWorkspaceItem(context, collection)
+                                                .withSubmitter(eperson)
+                                                .withTitle(titleOfItem)
+                                                .build();
+        context.commit();
+        context.restoreAuthSystemState();
+
+        String editLink = "/swordv2/edit/" + wsi.getItem().getID();
+        HttpHeaders authHeaders = new HttpHeaders();
+        authHeaders.setBasicAuth(eperson.getEmail(), password);
+        authHeaders.set(HttpHeaders.ACCEPT, chromeAcceptHeader());
+        RequestEntity request = RequestEntity.get(editLink)
+                                             .headers(authHeaders)
+                                             .build();
+        ResponseEntity<String> response = responseAsString(request);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertThat(response.getBody(), containsString(titleOfItem));
+    }
+
+    /**
+     * SWORD's own type=feed entry with a quality value is three parts.
+     * The old parser read "type=feed" as the quality and threw.
+     */
+    @Test
+    public void statementWithTypedFeedQualityTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        context.setCurrentUser(eperson);
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                 .withName("Test SWORDv2 Collection")
+                                                 .build();
+        String itemTitle = "Typed feed Accept header";
+        Item item = ItemBuilder.createItem(context, collection)
+                               .withTitle(itemTitle)
+                               .build();
+        context.commit();
+        context.restoreAuthSystemState();
+
+        HttpHeaders authHeaders = new HttpHeaders();
+        authHeaders.setBasicAuth(eperson.getEmail(), password);
+        authHeaders.set(HttpHeaders.ACCEPT, "application/atom+xml;type=feed;q=0.9");
+        RequestEntity request = RequestEntity.get(getURL(STATEMENT_PATH + "/" + item.getID()))
+                                             .headers(authHeaders)
+                                             .build();
+        ResponseEntity<String> response = responseAsString(request);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(ATOM_FEED_CONTENT_TYPE, response.getHeaders().getContentType().toString());
+        assertThat(response.getBody(), containsString(itemTitle));
+    }
+
+    /**
+     * The media resource uses the same Accept parser. A signed-exchange
+     * parameter must not turn a zip request into an internal server error.
+     */
+    @Test
+    public void mediaResourceWithSignedExchangeAcceptHeaderTest() throws Exception {
+        context.turnOffAuthorisationSystem();
+        context.setCurrentUser(eperson);
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                 .withName("Test SWORDv2 Collection")
+                                                 .build();
+        Item item = ItemBuilder.createItem(context, collection)
+                               .withTitle("Signed exchange media")
+                               .build();
+        context.commit();
+        context.restoreAuthSystemState();
+
+        HttpHeaders authHeaders = new HttpHeaders();
+        authHeaders.setBasicAuth(eperson.getEmail(), password);
+        authHeaders.set(HttpHeaders.ACCEPT,
+                        "application/zip,application/signed-exchange;v=b3;q=0.7");
+        RequestEntity request = RequestEntity.get(getURL(MEDIA_RESOURCE_PATH + "/" + item.getID()))
+                                             .headers(authHeaders)
+                                             .build();
+        ResponseEntity<byte[]> response = getClient().exchange(request, byte[].class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getHeaders().getContentType());
+        assertEquals("application", response.getHeaders().getContentType().getType());
+        assertEquals("zip", response.getHeaders().getContentType().getSubtype());
+    }
+
+    /**
+     * The Accept header reported with issue 9855. Kept as one value so the
+     * request reaches analyseAccept unchanged.
+     * @return Chrome's Accept header from the issue report
+     */
+    private String chromeAcceptHeader() {
+        return "text/html,application/xhtml+xml,application/xml;q=0.9,"
+            + "image/avif,image/webp,image/apng,*/*;q=0.8,"
+            + "application/signed-exchange;v=b3;q=0.7";
+    }
 }
 

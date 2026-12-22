@@ -114,7 +114,38 @@ public class DSpaceSwordAPI {
         return def;
     }
 
+    /**
+     * Parse an HTTP Accept header into media types ordered by quality.
+     * <p>
+     * A three-part range uses the real {@code q} value when the historical
+     * parser would have thrown. If the first parameter's tail is already a
+     * number, that historical quality is kept.
+     * {@code SwordDisseminatorFactory} walks this map from the lowest key and
+     * keeps the first plugin match, so a different quality can select a
+     * different format.
+     * <p>
+     * Ranges with four or more parts, {@code q=0}, an upper-case {@code Q},
+     * and negative, NaN or infinite scores keep their previous behaviour. An
+     * unparseable {@code q} is ignored instead of failing the request.
+     * See https://github.com/DSpace/DSpace/issues/9855.
+     *
+     * @param acceptHeader the Accept header value, or {@code null}
+     * @return media types keyed by quality, lowest key first, or {@code null}
+     * when {@code acceptHeader} is null
+     */
     public TreeMap<Float, List<String>> analyseAccept(String acceptHeader) {
+        return analyseAcceptHeader(acceptHeader);
+    }
+
+    /**
+     * Package-private so unit tests can call the parser without constructing
+     * this class. Construction initializes the DSpace content services.
+     *
+     * @param acceptHeader the Accept header value, or {@code null}
+     * @return media types keyed by quality, lowest key first, or {@code null}
+     * when {@code acceptHeader} is null
+     */
+    static TreeMap<Float, List<String>> analyseAcceptHeader(String acceptHeader) {
         if (acceptHeader == null) {
             return null;
         }
@@ -143,28 +174,49 @@ public class DSpaceSwordAPI {
             // ("type" is already handled by the default cases set up above)
             if (components.length == 2) {
                 // "type;q" or "type;params"
-                if (components[1].trim().startsWith("q=")) {
-                    // "type;q"
-                    //strip the "q=" from the start of the q value
-                    q = Float.parseFloat(components[1].trim().substring(2));
+                String parameter = components[1].trim();
+                if (parameter.startsWith("q=")) {
+                    // "type;q". An unparseable value used to throw and became a 500.
+                    Float parsed = explicitQuality(parameter);
+                    if (parsed != null) {
+                        q = parsed.floatValue();
 
-                    // if the q value is the highest one we've seen so far, record it
-                    if (q > highest_q) {
-                        highest_q = q;
+                        // if the q value is the highest one we've seen so far, record it
+                        if (q > highest_q) {
+                            highest_q = q;
+                        }
                     }
                 } else {
                     // "type;params"
-                    params = components[1].trim();
+                    params = parameter;
                 }
             } else if (components.length == 3) {
-                // "type;params;q"
-                params = components[1].trim();
-                q = Float.parseFloat(components[1].trim().substring(
-                    2)); // strip the "q=" from the start of the q value
-
-                // if the q value is the highest one we've seen so far, record it
-                if (q > highest_q) {
-                    highest_q = q;
+                // "type;params;q". The old code always parsed the first parameter
+                // with substring(2). That throws for "v=b3" but succeeds for "v=1"
+                // and never reads the real q parameter.
+                String first = components[1].trim();
+                String second = components[2].trim();
+                Float legacy = legacySliceQuality(first);
+                if (legacy != null) {
+                    params = first;
+                    q = legacy.floatValue();
+                    if (q > highest_q) {
+                        highest_q = q;
+                    }
+                } else if (second.startsWith("q=")) {
+                    if (!first.isEmpty()) {
+                        params = first;
+                    }
+                    Float parsed = explicitQuality(second);
+                    if (parsed != null) {
+                        q = parsed.floatValue();
+                        if (q > highest_q) {
+                            highest_q = q;
+                        }
+                    }
+                } else if (!first.startsWith("q=") && !first.isEmpty()) {
+                    // Neither piece is a usable quality. This used to throw.
+                    params = first;
                 }
             }
 
@@ -219,6 +271,54 @@ public class DSpaceSwordAPI {
         }
 
         return sorted;
+    }
+
+    /**
+     * Quality the original three-part branch would have parsed from the first
+     * parameter. {@code v=1} yields 1. {@code v=b3} yields {@code null}.
+     * A token shorter than three characters used to throw from
+     * {@code substring(2)}: one character raises
+     * {@link StringIndexOutOfBoundsException}, and two characters yield an
+     * empty string and {@link NumberFormatException}. Those are returned as
+     * {@code null} so the real {@code q} parameter can be used. A two-character
+     * token such as {@code 12} is not kept as quality 12, because the old code
+     * threw rather than parsing it as a number.
+     *
+     * @param token first parameter, already trimmed
+     * @return the historical quality, or {@code null}
+     */
+    private static Float legacySliceQuality(String token) {
+        if (token == null || token.length() <= 2) {
+            return null;
+        }
+        try {
+            return Float.valueOf(token.substring(2));
+        } catch (NumberFormatException e) {
+            // Same condition as the old Float.parseFloat call throwing.
+            return null;
+        }
+    }
+
+    /**
+     * Parse a {@code q=} parameter. A non-numeric value is ignored so the
+     * request does not fail with {@link NumberFormatException}.
+     * {@link Float#valueOf(String)} already ignores leading and trailing
+     * whitespace, which is the previous behaviour of the two-part branch.
+     *
+     * @param token one Accept parameter, already trimmed
+     * @return the quality, or {@code null} when the token is not a usable q value
+     */
+    private static Float explicitQuality(String token) {
+        if (token == null || !token.startsWith("q=")) {
+            return null;
+        }
+        try {
+            return Float.valueOf(token.substring(2));
+        } catch (NumberFormatException e) {
+            log.warn("Ignoring unparseable Accept quality value '" + token
+                + "': " + e.getMessage());
+            return null;
+        }
     }
 
     public void isAcceptable(SwordConfigurationDSpace swordConfig,
