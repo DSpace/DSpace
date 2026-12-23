@@ -17,7 +17,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.HashMap;
 import java.util.Map;
 
 import org.dspace.app.rest.matcher.ItemAuthorityMatcher;
@@ -565,8 +564,6 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
 
     @Test
     public void itemAuthorityWithValidExternalSourceTest() throws Exception {
-        Map<String, String> exptectedMap = new HashMap<String, String>(
-                Map.of("dc.contributor.author", "authorAuthority"));
        context.turnOffAuthorisationSystem();
 
         // Register AuthorAuthority so it's available for REST and vocabularies
@@ -587,12 +584,13 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority"))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$.entity", Matchers.is("Person")))
-                       .andExpect(jsonPath("$.externalSource", Matchers.is(exptectedMap)));
+                       // Other fields now have default external source configurations as well.
+                       .andExpect(
+                           jsonPath("$.externalSource['dc.contributor.author']", Matchers.is("authorAuthority")));
     }
 
     @Test
     public void itemAuthorityWithNotValidExternalSourceTest() throws Exception {
-        Map<String, String> exptectedMap = new HashMap<String, String>();
        context.turnOffAuthorisationSystem();
 
         configurationService.setProperty(
@@ -617,7 +615,7 @@ public class ItemAuthorityIT extends AbstractControllerIntegrationTest {
        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority"))
                        .andExpect(status().isOk())
                        .andExpect(jsonPath("$.entity", Matchers.is("Person")))
-                       .andExpect(jsonPath("$.externalSource", Matchers.is(exptectedMap)));
+                       .andExpect(jsonPath("$.externalSource['dc.contributor.author']").doesNotExist());
     }
 
     @Test

@@ -43,6 +43,17 @@
         <name-map collection-handle="123456789/extraction-test" submission-name="extractiontestprocess"/>
         <name-map collection-handle="123456789/grobid-extraction" submission-name="grobidextractiontestprocess"/>
         <name-map collection-handle="123456789/test-author-relationship" submission-name="test-author-relationship"/>
+
+        <!-- Dedicated collections for testing the entity submission forms. -->
+        <name-map collection-handle="123456789/unified-publication" submission-name="unified-publication"/>
+        <name-map collection-handle="123456789/unified-dataset" submission-name="unified-dataset"/>
+        <name-map collection-handle="123456789/unified-person" submission-name="unified-person"/>
+        <name-map collection-handle="123456789/unified-project" submission-name="unified-project"/>
+        <name-map collection-handle="123456789/unified-journal-volume" submission-name="unified-journal-volume"/>
+        <name-map collection-handle="123456789/unified-journal-issue" submission-name="unified-journal-issue"/>
+        <name-map collection-handle="123456789/unified-openaire-publication"
+                  submission-name="unified-openaire-publication"/>
+        <name-map collection-handle="123456789/unified-openaire-project" submission-name="unified-openaire-project"/>
     </submission-map>
 
 
@@ -125,7 +136,7 @@
             <type>accessCondition</type>
         </step-definition>
 
-        <step-definition id="personstep">
+        <step-definition id="personStep">
             <heading>Submit Person Details</heading>
             <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
             <type>submission-form</type>
@@ -329,6 +340,43 @@
             <type>submission-form</type>
         </step-definition>
 
+
+        <!-- Unified metadata-based relationship submission steps -->
+        <step-definition id="datasetStep" mandatory="true">
+            <heading>submit.progressbar.describe.stepone</heading>
+            <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
+            <type>submission-form</type>
+        </step-definition>
+        <step-definition id="projectStep" mandatory="true">
+            <heading>submit.progressbar.describe.stepone</heading>
+            <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
+            <type>submission-form</type>
+        </step-definition>
+        <step-definition id="journalVolumeStep" mandatory="true">
+            <heading>submit.progressbar.describe.stepone</heading>
+            <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
+            <type>submission-form</type>
+        </step-definition>
+        <step-definition id="journalIssueStep" mandatory="true">
+            <heading>submit.progressbar.describe.stepone</heading>
+            <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
+            <type>submission-form</type>
+        </step-definition>
+        <step-definition id="openairePublicationPageoneForm" mandatory="true">
+            <heading>submit.progressbar.describe.stepone</heading>
+            <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
+            <type>submission-form</type>
+        </step-definition>
+        <step-definition id="openairePublicationPagetwoForm" mandatory="true">
+            <heading>submit.progressbar.describe.stepone</heading>
+            <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
+            <type>submission-form</type>
+        </step-definition>
+        <step-definition id="openaireProjectForm" mandatory="true">
+            <heading>submit.progressbar.describe.stepone</heading>
+            <processing-class>org.dspace.app.rest.submit.step.DescribeStep</processing-class>
+            <type>submission-form</type>
+        </step-definition>
     </step-definitions>
 
     <!-- The submission-definitions map lays out the detailed definition of -->
@@ -463,7 +511,7 @@
         </submission-process>
 
         <submission-process name="enforcedRelation">
-            <step id="publicationStep"></step>
+            <step id="openairePublicationPageoneForm"/>
         </submission-process>
 
         <submission-process name="publicationTestPatch">
@@ -480,7 +528,7 @@
 
         <submission-process name="person-submission">
             <step id="collection"/>
-            <step id="personstep"/>
+            <step id="personStep"/>
         </submission-process>
 
         <submission-process name="modeA">
@@ -538,6 +586,41 @@
             <step id="cclicense"/>
         </submission-process>
 
+
+        <!-- These minimal processes exercise metadata submission and archive-time relationship creation -->
+        <submission-process name="unified-publication">
+            <step id="collection"/>
+            <step id="publicationStep"/>
+        </submission-process>
+        <submission-process name="unified-dataset">
+            <step id="collection"/>
+            <step id="datasetStep"/>
+        </submission-process>
+        <submission-process name="unified-person">
+            <step id="collection"/>
+            <step id="personStep"/>
+        </submission-process>
+        <submission-process name="unified-project">
+            <step id="collection"/>
+            <step id="projectStep"/>
+        </submission-process>
+        <submission-process name="unified-journal-volume">
+            <step id="collection"/>
+            <step id="journalVolumeStep"/>
+        </submission-process>
+        <submission-process name="unified-journal-issue">
+            <step id="collection"/>
+            <step id="journalIssueStep"/>
+        </submission-process>
+        <submission-process name="unified-openaire-publication">
+            <step id="collection"/>
+            <step id="openairePublicationPageoneForm"/>
+            <step id="openairePublicationPagetwoForm"/>
+        </submission-process>
+        <submission-process name="unified-openaire-project">
+            <step id="collection"/>
+            <step id="openaireProjectForm"/>
+        </submission-process>
     </submission-definitions>
 
 </item-submission>

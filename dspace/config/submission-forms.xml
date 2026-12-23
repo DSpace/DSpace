@@ -282,49 +282,44 @@
              Publication Entity to a Person Entity. -->
         <form name="publicationStep">
             <row>
-                <relation-field>
-                    <relationship-type>isAuthorOfPublication</relationship-type>
-                    <search-configuration>person</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>author</dc-qualifier>
                     <repeatable>true</repeatable>
                     <label>Author</label>
+                    <input-type>onebox</input-type>
                     <hint>Enter the author's name (Family name, Given names).</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>contributor</dc-element>
-                        <dc-qualifier>author</dc-qualifier>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources>orcid</externalsources>
                     <required></required>
                     <!-- You may choose to validate author names via a Regular Expression if it's appropriate for
                          your institution. The below regex requires a comma to be present in the author field.
                          However, this is disabled by default to support organizations as authors, etc. -->
                     <!--<regex>\w+(,)+\w+</regex>-->
-                </relation-field>
+                </field>
             </row>
             <!--
-                Uncomment the following definition to enable entry of
-                editors on the publication submission form
+                To enable editor relationships on the publication submission form,
+                uncomment the field below and configure the following properties:
+
+                choices.plugin.dc.contributor.editor = PersonAuthority
+                choices.presentation.dc.contributor.editor = lookup
+                authority.controlled.dc.contributor.editor = true
+                choices.externalsource.dc.contributor.editor = orcid
             -->
             <!--
             <row>
-                <relation-field>
-                    <relationship-type>isEditorOfPublication</relationship-type>
-                    <search-configuration>person</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>editor</dc-qualifier>
                     <repeatable>true</repeatable>
                     <label>Editor</label>
+                    <input-type>onebox</input-type>
                     <hint>Enter the editor's name (Family name, Given names).</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>contributor</dc-element>
-                        <dc-qualifier>editor</dc-qualifier>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources>orcid</externalsources>
                     <required></required>
-                </relation-field>
-              </row>
-              -->
+                </field>
+            </row>
+            -->
             <row>
                 <field>
                     <dc-schema>dc</dc-schema>
@@ -401,19 +396,16 @@
                 </field>
             </row>
             <row>
-                <relation-field>
-                    <relationship-type>isDatasetOfPublication</relationship-type>
-                    <search-configuration>dataset</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>product</dc-qualifier>
                     <repeatable>true</repeatable>
                     <label>Research Data</label>
+                    <input-type>onebox</input-type>
                     <hint>Enter the datasets this publication is based on.</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>relation</dc-element>
-                        <dc-qualifier>isBasedOn</dc-qualifier>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
                 <field>
@@ -464,13 +456,16 @@
         <!-- Form which defines the metadata page/section for depositing Person Entities -->
         <form name="personStep">
             <row>
-                <relation-field>
-                    <relationship-type>isPublicationOfAuthor</relationship-type>
-                    <search-configuration>publication</search-configuration>
+                <field>
+                    <dc-schema>person</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>publication</dc-qualifier>
+                    <repeatable>false</repeatable>
                     <label>Publication</label>
+                    <input-type>onebox</input-type>
                     <hint>import a publicaton</hint>
-                    <externalsources>pubmed</externalsources>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
                 <field>
@@ -590,35 +585,27 @@
 <!--                </field>-->
 <!--            </row>-->
             <row>
-                <relation-field>
-                    <relationship-type>isPersonOfProject</relationship-type>
-                    <search-configuration>person</search-configuration>
+                <field>
+                    <dc-schema>project</dc-schema>
+                    <dc-element>investigator</dc-element>
                     <repeatable>true</repeatable>
                     <label>Investigator</label>
+                    <input-type>onebox</input-type>
                     <hint>Enter the investigator's name (Family name, Given names).</hint>
-                    <linked-metadata-field>
-                        <dc-schema>project</dc-schema>
-                        <dc-element>investigator</dc-element>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources>orcid</externalsources>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
-                <relation-field>
-                    <relationship-type>isOrgUnitOfProject</relationship-type>
-                    <search-configuration>orgunit</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>other</dc-qualifier>
                     <repeatable>false</repeatable>
                     <label>Organization</label>
+                    <input-type>onebox</input-type>
                     <hint>Enter the organization's name</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>contributor</dc-element>
-                        <dc-qualifier>other</dc-qualifier>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources>ror</externalsources>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
                 <field>
@@ -787,15 +774,15 @@
         <!-- Form which defines the metadata page/section for depositing JournalVolume Entities -->
         <form name="journalVolumeStep">
             <row>
-                <relation-field>
-                    <relationship-type>isJournalOfVolume</relationship-type>
-                    <search-configuration>journal</search-configuration>
-                    <!-- example of filtering Discovery search for Journal by a specific publisher -->
-                    <!--<filter>creativework.publisher:somepublishername</filter>-->
+                <field>
+                    <dc-schema>journal</dc-schema>
+                    <dc-element>title</dc-element>
+                    <repeatable>false</repeatable>
                     <label>Journal</label>
+                    <input-type>onebox</input-type>
                     <hint>Select the journal related to this volume.</hint>
-                    <externalsources>opfJournal</externalsources>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
                 <field>
@@ -838,12 +825,16 @@
         <!-- Form which defines the metadata page/section for depositing JournalIssue Entities -->
         <form name="journalIssueStep">
             <row>
-                <relation-field>
-                    <relationship-type>isJournalVolumeOfIssue</relationship-type>
-                    <search-configuration>journalvolume</search-configuration>
+                <field>
+                    <dc-schema>journalvolume</dc-schema>
+                    <dc-element>identifier</dc-element>
+                    <dc-qualifier>name</dc-qualifier>
+                    <repeatable>false</repeatable>
                     <label>Journal Volume</label>
+                    <input-type>onebox</input-type>
                     <hint>Select the journal volume related to this issue.</hint>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
                 <field>
@@ -897,20 +888,16 @@
         <!-- Form which defines the *first* metadata page/section for depositing Dataset Entities.-->
         <form name="datasetStep">
             <row>
-                <relation-field>
-                    <relationship-type>isAuthorOfDataset</relationship-type>
-                    <search-configuration>person</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>author</dc-qualifier>
                     <repeatable>true</repeatable>
                     <label>Author</label>
+                    <input-type>onebox</input-type>
                     <hint>Enter the author's name (Family name, Given names).</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>contributor</dc-element>
-                        <dc-qualifier>author</dc-qualifier>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources>orcid</externalsources>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
                 <field>
@@ -961,20 +948,16 @@
                 </field>
             </row>
             <row>
-                <relation-field>
-                    <relationship-type>isPublicationOfDataset</relationship-type>
-                    <search-configuration>publication</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>publication</dc-qualifier>
                     <repeatable>true</repeatable>
                     <label>Publications</label>
+                    <input-type>onebox</input-type>
                     <hint>Enter the publications referencing this dataset.</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>relation</dc-element>
-                        <dc-qualifier>isreferencedby</dc-qualifier>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources>pubmed</externalsources>
-                </relation-field>
+                    <required></required>
+                </field>
             </row>
             <row>
                 <field>
@@ -1033,22 +1016,16 @@
                 </field>
             </row>
             <row>
-                <relation-field>
-                    <relationship-type>isAuthorOfPublication</relationship-type>
-                    <search-configuration>personOrOrgunit</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>author</dc-qualifier>
                     <repeatable>true</repeatable>
-                    <name-variants>true</name-variants>
                     <label>Author</label>
+                    <input-type>name</input-type>
                     <hint>Add an author</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>contributor</dc-element>
-                        <dc-qualifier>author</dc-qualifier>
-                        <input-type>name</input-type>
-                    </linked-metadata-field>
-                    <externalsources>orcid</externalsources>
                     <required>At least one author (plain text or relationship) is required</required>
-                </relation-field>
+                </field>
             </row>
 
             <!-- EDITOR and Other contributors - Add new field here -->
@@ -1303,21 +1280,16 @@
                 </field>
             </row>
             <row>
-                <relation-field>
-                    <relationship-type>isProjectOfPublication</relationship-type>
-                    <search-configuration>project</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>relation</dc-element>
+                    <dc-qualifier>project</dc-qualifier>
                     <repeatable>true</repeatable>
-                    <name-variants>false</name-variants>
                     <label>Funding</label>
+                    <input-type>onebox</input-type>
                     <hint>Add a related Funding</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>relation</dc-element>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources>openaireFunding</externalsources>
                     <required></required>
-                </relation-field>
+                </field>
             </row>
             <row>
                 <field>
@@ -1430,22 +1402,16 @@
                 </field>
             </row>
             <row>
-                <relation-field>
-                    <relationship-type>isFundingAgencyOfProject</relationship-type>
-                    <search-configuration>openaireFundingAgency</search-configuration>
+                <field>
+                    <dc-schema>project</dc-schema>
+                    <dc-element>funder</dc-element>
+                    <dc-qualifier>name</dc-qualifier>
                     <repeatable>false</repeatable>
-                    <name-variants>false</name-variants>
                     <label>Funding Agency</label>
+                    <input-type>onebox</input-type>
                     <hint>Add a Funding Agency</hint>
-                    <linked-metadata-field>
-                        <dc-schema>project</dc-schema>
-                        <dc-element>funder</dc-element>
-                        <dc-qualifier>name</dc-qualifier>
-                        <input-type>onebox</input-type>
-                    </linked-metadata-field>
-                    <externalsources></externalsources>
                     <required>One funding agency is required</required>
-                </relation-field>
+                </field>
             </row>
             <row>
                 <field>

@@ -29,6 +29,16 @@
         <property name="sourceField" value="oairecerif.person.affiliation" />
     </bean>
 
+    <bean id="authorRorMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="organization.identifier.ror" />
+    </bean>
+
+    <bean id="relatedEntityTypeMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="dspace.entity.type" />
+    </bean>
+
     <bean id="publicationAuthorRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
         <property name="id" value="authority:dc.contributor.author" />
         <property name="leftEntityTypes">
@@ -39,13 +49,17 @@
         <property name="rightEntityTypes">
             <set>
                 <value>Person</value>
+                <value>OrgUnit</value>
             </set>
         </property>
         <property name="leftPrimaryMetadataField" value="dc.contributor.author" />
+        <property name="rightPrimaryMetadataField" value="person.relation.publication" />
         <property name="leftMetadataGenerators">
             <map>
                 <entry key="additional.identifier.orcid" value-ref="authorOrcidMetadataGenerator" />
                 <entry key="additional.affiliation.name" value-ref="authorAffiliationMetadataGenerator" />
+                <entry key="organization.identifier.ror" value-ref="authorRorMetadataGenerator" />
+                <entry key="dspace.relatedentity.type" value-ref="relatedEntityTypeMetadataGenerator" />
             </map>
         </property>
     </bean>
@@ -68,6 +82,127 @@
                 <entry key="additional.identifier.orcid" value-ref="authorOrcidMetadataGenerator" />
                 <entry key="additional.affiliation.name" value-ref="authorAffiliationMetadataGenerator" />
             </map>
+        </property>
+    </bean>
+
+    <bean id="datasetAuthorRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="dataset-author" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>Dataset</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>Person</value>
+                <value>OrgUnit</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="dc.contributor.author" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="additional.identifier.orcid" value-ref="authorOrcidMetadataGenerator" />
+                <entry key="additional.affiliation.name" value-ref="authorAffiliationMetadataGenerator" />
+                <entry key="organization.identifier.ror" value-ref="authorRorMetadataGenerator" />
+                <entry key="dspace.relatedentity.type" value-ref="relatedEntityTypeMetadataGenerator" />
+            </map>
+        </property>
+    </bean>
+
+    <!-- A single configuration defines both directions of the Publication-Dataset relationship. -->
+    <bean id="relatedEntityUriMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="dc.identifier.uri" />
+    </bean>
+
+    <bean id="publicationDatasetRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="publication-dataset" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>Publication</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>Dataset</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="dc.relation.product" />
+        <property name="rightPrimaryMetadataField" value="dc.relation.publication" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="dc.relation.isbasedon" value-ref="relatedEntityUriMetadataGenerator" />
+            </map>
+        </property>
+        <property name="rightMetadataGenerators">
+            <map>
+                <entry key="dc.relation.isreferencedby" value-ref="relatedEntityUriMetadataGenerator" />
+            </map>
+        </property>
+    </bean>
+
+    <bean id="journalIssnMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="creativeworkseries.issn" />
+    </bean>
+
+    <bean id="journalVolumeJournalRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:journal.title" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>JournalVolume</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>Journal</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="journal.title" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="creativeworkseries.issn" value-ref="journalIssnMetadataGenerator" />
+            </map>
+        </property>
+    </bean>
+
+    <bean id="journalVolumeNumberMetadataGenerator"
+          class="org.dspace.content.enhancer.generator.impl.SourceFieldMetadataGenerator">
+        <property name="sourceField" value="publicationvolume.volumeNumber" />
+    </bean>
+
+    <bean id="journalIssueVolumeRelationship" class="org.dspace.content.RelationshipTypeConfiguration">
+        <property name="id" value="authority:journalvolume.identifier.name" />
+        <property name="leftEntityTypes">
+            <set>
+                <value>JournalIssue</value>
+            </set>
+        </property>
+        <property name="rightEntityTypes">
+            <set>
+                <value>JournalVolume</value>
+            </set>
+        </property>
+        <property name="leftPrimaryMetadataField" value="journalvolume.identifier.name" />
+        <property name="leftMetadataGenerators">
+            <map>
+                <entry key="publicationvolume.volumeNumber" value-ref="journalVolumeNumberMetadataGenerator" />
+            </map>
+        </property>
+    </bean>
+
+    <!-- The legacy Funding Agency discovery configuration only selects funding organizations. -->
+    <bean id="fundingAgencyAuthorityFilter" class="org.dspace.content.authority.AuthorityNameAuthorityFilter">
+        <constructor-arg name="customQueries">
+            <list>
+                <value>dc.type:FundingOrganization</value>
+                <value>latestVersion:true</value>
+            </list>
+        </constructor-arg>
+        <property name="supportedAuthorities">
+            <list>
+                <value>FundingAgencyAuthority</value>
+            </list>
         </property>
     </bean>
 
