@@ -115,7 +115,6 @@ import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.BitstreamService;
 import org.dspace.content.service.CollectionService;
 import org.dspace.content.service.ItemService;
-import org.dspace.content.service.RelationshipService;
 import org.dspace.content.service.WorkspaceItemService;
 import org.dspace.core.Constants;
 import org.dspace.core.service.PluginService;
@@ -10751,204 +10750,68 @@ ResourcePolicyBuilder.createResourcePolicy(context, null, adminGroup)
     }
 
     @Test
-    public void enforceRequiredRelationTest() throws Exception {
+    public void enforceRequiredAuthorTest() throws Exception {
         context.turnOffAuthorisationSystem();
 
         parentCommunity = CommunityBuilder.createCommunity(context)
             .withName("Parent Community")
             .build();
 
-        EntityType publication = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
-        EntityType person = EntityTypeBuilder.createEntityTypeBuilder(context, "Person").build();
-
-
-        RelationshipType isAuthorOfPublication = RelationshipTypeBuilder
-            .createRelationshipTypeBuilder(context, publication, person, "isAuthorOfPublication",
-                "isPublicationOfAuthor", 1, null, 0,
-                null).withCopyToLeft(false).withCopyToRight(true).build();
-
-        isAuthorOfPublication.setTilted(RelationshipType.Tilted.NONE);
-
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection 1")
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
+            .withName("Person Collection")
             .withEntityType("Person").build();
-        Collection col2 = CollectionBuilder.createCollection(context, parentCommunity, "123456789/enforced-relation")
-            .withName("Collection 2")
+        Collection publicationCollection = CollectionBuilder.createCollection(context, parentCommunity,
+                "123456789/enforced-relation")
+            .withName("Publication Collection")
             .withEntityType("Publication").build();
 
-        Item author = ItemBuilder.createItem(context, col1)
+        Item author = ItemBuilder.createItem(context, personCollection)
             .withTitle("Author1")
-            .withIssueDate("2017-10-17")
-            .withAuthor("Smith, Donald")
-            .withPersonIdentifierLastName("Smith")
-            .withPersonIdentifierFirstName("Donald")
             .build();
 
-        // two workspace items. Only one of them has the required relationship.
-        WorkspaceItem workspaceItem = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
+        WorkspaceItem selectedAuthor = WorkspaceItemBuilder.createWorkspaceItem(context, publicationCollection)
             .withEntityType("Publication")
+            .withTitle("Publication with selected author")
             .build();
-        WorkspaceItem workspaceItem2 = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
+        WorkspaceItem plainAuthor = WorkspaceItemBuilder.createWorkspaceItem(context, publicationCollection)
             .withEntityType("Publication")
+            .withTitle("Publication with plain-text author")
+            .build();
+        WorkspaceItem missingAuthor = WorkspaceItemBuilder.createWorkspaceItem(context, publicationCollection)
+            .withEntityType("Publication")
+            .withTitle("Publication without author")
             .build();
 
-        RelationshipService relationshipService = ContentServiceFactory.getInstance().getRelationshipService();
-
-        Relationship relationship1 = relationshipService.create(
-            context,
-            workspaceItem.getItem(),
-            author,
-            isAuthorOfPublication,
-            0, 0,
-            "isAuthorOfPublication",
-            "isPublicationOfAuthor"
-        );
-
+        Map<String, Object> authorValue = Map.of("value", author.getName(),
+            "authority", author.getID().toString(), "confidence", Choices.CF_ACCEPTED);
         context.restoreAuthSystemState();
 
         String adminToken = getAuthToken(admin.getEmail(), password);
-        // try to deposit the items. One should fail
+        String authorPath = "/sections/openairePublicationPageoneForm/dc.contributor.author";
+        getClient(adminToken).perform(patch("/api/submission/workspaceitems/" + selectedAuthor.getID())
+                .content(getPatchContent(List.of(new AddOperation(authorPath, List.of(authorValue)))))
+                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isOk());
+
+        Map<String, String> plainAuthorValue = Map.of("value", "Smith, Jane");
+        getClient(adminToken).perform(patch("/api/submission/workspaceitems/" + plainAuthor.getID())
+                .content(getPatchContent(List.of(new AddOperation(authorPath, List.of(plainAuthorValue)))))
+                .contentType(MediaType.APPLICATION_JSON_PATCH_JSON))
+            .andExpect(status().isOk());
+
+        // Required author metadata can contain an entity selection or plain text, but cannot be empty.
         getClient(adminToken).perform(post("/api/workflow/workflowitems")
-                .content("/api/submission/workspaceitems/" + workspaceItem.getID())
+                .content("/api/submission/workspaceitems/" + missingAuthor.getID())
+                .contentType(textUriContentType))
+            .andExpect(status().isUnprocessableEntity());
+        getClient(adminToken).perform(post("/api/workflow/workflowitems")
+                .content("/api/submission/workspaceitems/" + selectedAuthor.getID())
                 .contentType(textUriContentType))
             .andExpect(status().isCreated());
         getClient(adminToken).perform(post("/api/workflow/workflowitems")
-                .content("/api/submission/workspaceitems/" + workspaceItem2.getID())
-                .contentType(textUriContentType))
-            .andExpect(status().isUnprocessableEntity());
-    }
-
-    @Test
-    public void enforceRequiredRelationTiltedRightTest() throws Exception {
-        context.turnOffAuthorisationSystem();
-
-        parentCommunity = CommunityBuilder.createCommunity(context)
-            .withName("Parent Community")
-            .build();
-
-        EntityType publication = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
-        EntityType person = EntityTypeBuilder.createEntityTypeBuilder(context, "Person").build();
-
-
-        RelationshipType isAuthorOfPublication = RelationshipTypeBuilder
-            .createRelationshipTypeBuilder(context, publication, person, "isAuthorOfPublication",
-                "isPublicationOfAuthor", 1, null, 0,
-                null).withCopyToLeft(false).withCopyToRight(true).build();
-
-        isAuthorOfPublication.setTilted(RelationshipType.Tilted.RIGHT);
-
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection 1")
-            .withEntityType("Person").build();
-        Collection col2 = CollectionBuilder.createCollection(context, parentCommunity, "123456789/enforced-relation")
-            .withName("Collection 2")
-            .withEntityType("Publication").build();
-
-        Item author = ItemBuilder.createItem(context, col1)
-            .withTitle("Author1")
-            .withIssueDate("2017-10-17")
-            .withAuthor("Smith, Donald")
-            .withPersonIdentifierLastName("Smith")
-            .withPersonIdentifierFirstName("Donald")
-            .build();
-
-        // two workspace items. Only one of them has the required relationship.
-        WorkspaceItem workspaceItem = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
-            .withEntityType("Publication")
-            .build();
-        WorkspaceItem workspaceItem2 = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
-            .withEntityType("Publication")
-            .build();
-
-        RelationshipService relationshipService = ContentServiceFactory.getInstance().getRelationshipService();
-
-        Relationship relationship1 = relationshipService.create(
-            context,
-            workspaceItem.getItem(),
-            author,
-            isAuthorOfPublication,
-            0, 0,
-            "isAuthorOfPublication",
-            "isPublicationOfAuthor"
-        );
-
-        context.restoreAuthSystemState();
-
-        String adminToken = getAuthToken(admin.getEmail(), password);
-        // try to deposit the items. One should fail
-        getClient(adminToken).perform(post("/api/workflow/workflowitems")
-                .content("/api/submission/workspaceitems/" + workspaceItem.getID())
+                .content("/api/submission/workspaceitems/" + plainAuthor.getID())
                 .contentType(textUriContentType))
             .andExpect(status().isCreated());
-        getClient(adminToken).perform(post("/api/workflow/workflowitems")
-                .content("/api/submission/workspaceitems/" + workspaceItem2.getID())
-                .contentType(textUriContentType))
-            .andExpect(status().isUnprocessableEntity());
-    }
-
-    @Test
-    public void enforceRequiredRelationTiltedLeftTest() throws Exception {
-        context.turnOffAuthorisationSystem();
-
-        parentCommunity = CommunityBuilder.createCommunity(context)
-            .withName("Parent Community")
-            .build();
-
-        EntityType publication = EntityTypeBuilder.createEntityTypeBuilder(context, "Publication").build();
-        EntityType person = EntityTypeBuilder.createEntityTypeBuilder(context, "Person").build();
-
-
-        RelationshipType isAuthorOfPublication = RelationshipTypeBuilder
-            .createRelationshipTypeBuilder(context, publication, person, "isAuthorOfPublication",
-                "isPublicationOfAuthor", 1, null, 0,
-                null).withCopyToLeft(false).withCopyToRight(true).build();
-
-        isAuthorOfPublication.setTilted(RelationshipType.Tilted.LEFT);
-
-        Collection col1 = CollectionBuilder.createCollection(context, parentCommunity).withName("Collection 1")
-            .withEntityType("Person").build();
-        Collection col2 = CollectionBuilder.createCollection(context, parentCommunity, "123456789/enforced-relation")
-            .withName("Collection 2")
-            .withEntityType("Publication").build();
-
-        Item author = ItemBuilder.createItem(context, col1)
-            .withTitle("Author1")
-            .withIssueDate("2017-10-17")
-            .withAuthor("Smith, Donald")
-            .withPersonIdentifierLastName("Smith")
-            .withPersonIdentifierFirstName("Donald")
-            .build();
-
-        // two workspace items. Only one of them has the required relationship.
-        WorkspaceItem workspaceItem = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
-            .withEntityType("Publication")
-            .build();
-        WorkspaceItem workspaceItem2 = WorkspaceItemBuilder.createWorkspaceItem(context, col2)
-            .withEntityType("Publication")
-            .build();
-
-        RelationshipService relationshipService = ContentServiceFactory.getInstance().getRelationshipService();
-
-        Relationship relationship1 = relationshipService.create(
-            context,
-            workspaceItem.getItem(),
-            author,
-            isAuthorOfPublication,
-            0, 0,
-            "isAuthorOfPublication",
-            "isPublicationOfAuthor"
-        );
-
-        context.restoreAuthSystemState();
-
-        String adminToken = getAuthToken(admin.getEmail(), password);
-        // try to deposit the items. One should fail
-        getClient(adminToken).perform(post("/api/workflow/workflowitems")
-                .content("/api/submission/workspaceitems/" + workspaceItem.getID())
-                .contentType(textUriContentType))
-            .andExpect(status().isCreated());
-        getClient(adminToken).perform(post("/api/workflow/workflowitems")
-                .content("/api/submission/workspaceitems/" + workspaceItem2.getID())
-                .contentType(textUriContentType))
-            .andExpect(status().isUnprocessableEntity());
     }
 
     @Test

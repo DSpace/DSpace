@@ -241,7 +241,7 @@ public class BulkImportWorkbookBuilderIT extends AbstractIntegrationTestWithData
         Item firstItem = getItemFromMessage(handler.getInfoMessages().get(7));
         assertThat(firstItem, notNullValue());
         // the author has no ORCID and no affiliation, so the enhancer derives no additional metadata
-        assertThat(firstItem.getMetadata(), hasSize(13));
+        assertThat(firstItem.getMetadata(), hasSize(14));
         assertThat(firstItem.getMetadata(), hasItems(
             with("dc.title", "Test Publication"),
             with("dc.date.issued", "2020/02/15"),
@@ -259,7 +259,7 @@ public class BulkImportWorkbookBuilderIT extends AbstractIntegrationTestWithData
 
         Item secondItem = getItemFromMessage(handler.getInfoMessages().get(10));
         assertThat(secondItem, notNullValue());
-        assertThat(secondItem.getMetadata(), hasSize(13));
+        assertThat(secondItem.getMetadata(), hasSize(15));
         assertThat(secondItem.getMetadata(), hasItems(
             with("dc.title", "Second Publication"),
             with("dc.date.issued", "2022/02/15"),

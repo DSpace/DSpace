@@ -49,25 +49,17 @@
     </form>
 
     <form name="traditionalpageone">
-            <!-- NOTE: this Author <row> is customized from the default submission-forms.xml in order to make it
-                 easier to test Entity functionality -->
             <row>
-                <relation-field>
-                    <relationship-type>isAuthorOfPublication</relationship-type>
-                    <search-configuration>person</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>author</dc-qualifier>
                     <repeatable>true</repeatable>
-                    <name-variants>true</name-variants>
                     <label>Author</label>
+                    <input-type>name</input-type>
                     <hint>Add an author</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>contributor</dc-element>
-                        <dc-qualifier>author</dc-qualifier>
-                        <input-type>name</input-type>
-                    </linked-metadata-field>
-                    <externalsources>orcid,my_staff_db</externalsources>
                     <required></required>
-                </relation-field>
+                </field>
             </row>
      <row>
        <field>
@@ -1143,14 +1135,15 @@ it, please enter the types and the actual numbers or codes.</hint>
 
    <form name="journalVolumeStep">
      <row>
-       <relation-field>
-         <relationship-type>isJournalOfVolume</relationship-type>
-         <search-configuration>periodical</search-configuration>
-         <filter>creativework.publisher:somepublishername</filter>
+       <field>
+         <dc-schema>journal</dc-schema>
+         <dc-element>title</dc-element>
+         <repeatable>false</repeatable>
          <label>Journal</label>
+         <input-type>onebox</input-type>
          <hint>Select the journal related to this volume.</hint>
-         <externalsources></externalsources>
-       </relation-field>
+         <required/>
+       </field>
      </row>
      <row>
        <field>
@@ -1163,7 +1156,7 @@ it, please enter the types and the actual numbers or codes.</hint>
      </row>
      <row>
        <field>
-         <dc-schema>publicationVolume</dc-schema>
+         <dc-schema>publicationvolume</dc-schema>
          <dc-element>volumeNumber</dc-element>
          <label>Volume</label>
          <input-type>onebox</input-type>
@@ -1421,39 +1414,58 @@ it, please enter the types and the actual numbers or codes.</hint>
 
    <form name="publicationStep">
      <row>
-       <relation-field>
-         <relationship-type>isAuthorOfPublication</relationship-type>
-         <search-configuration>person</search-configuration>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>contributor</dc-element>
+         <dc-qualifier>author</dc-qualifier>
          <repeatable>true</repeatable>
          <label>Author</label>
+         <input-type>onebox</input-type>
          <hint>Enter the author's name (Family name, Given names).</hint>
-         <externalsources>orcid</externalsources>
-         <required>true</required>
+         <required/>
          <!-- You may choose to validate author names via a Regular Expression if it's appropriate for
               your institution. The below regex requires a comma to be present in the author field.
               However, this is disabled by default to support organizations as authors, etc. -->
          <!--<regex>\w+(,)+\w+</regex>-->
-       </relation-field>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>relation</dc-element>
+         <dc-qualifier>product</dc-qualifier>
+         <repeatable>true</repeatable>
+         <label>Research Data</label>
+         <input-type>onebox</input-type>
+         <hint>Enter the datasets this publication is based on.</hint>
+         <required/>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>title</dc-element>
+         <repeatable>false</repeatable>
+         <label>Title</label>
+         <input-type>onebox</input-type>
+         <hint>Enter a title.</hint>
+         <required/>
+       </field>
      </row>
    </form>
 
    <form name="publicationStepGroup">
      <row>
-       <relation-field>
-         <relationship-type>isAuthorOfPublication</relationship-type>
-         <search-configuration>person</search-configuration>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>contributor</dc-element>
+         <dc-qualifier>author</dc-qualifier>
          <repeatable>true</repeatable>
          <label>Author</label>
+         <input-type>group</input-type>
          <hint>Enter the author's name (Family name, Given names).</hint>
-         <linked-metadata-field>
-           <dc-schema>dc</dc-schema>
-           <dc-element>contributor</dc-element>
-           <dc-qualifier>author</dc-qualifier>
-           <input-type>group</input-type>
-         </linked-metadata-field>
-         <externalsources>orcid</externalsources>
          <required></required>
-       </relation-field>
+       </field>
      </row>
      <row>
        <field>
@@ -1760,7 +1772,19 @@ it, please enter the types and the actual numbers or codes.</hint>
          </row>
      </form>
 
-   <form name="personstep">
+   <form name="personStep">
+     <row>
+       <field>
+         <dc-schema>person</dc-schema>
+         <dc-element>relation</dc-element>
+         <dc-qualifier>publication</dc-qualifier>
+         <repeatable>false</repeatable>
+         <label>Publication</label>
+         <input-type>onebox</input-type>
+         <hint>import a publicaton</hint>
+         <required/>
+       </field>
+     </row>
      <row>
        <field>
          <dc-schema>dc</dc-schema>
@@ -1993,6 +2017,173 @@ it, please enter the types and the actual numbers or codes.</hint>
      </row>    
    </form>
 
+   <form name="datasetStep">
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>contributor</dc-element>
+         <dc-qualifier>author</dc-qualifier>
+         <repeatable>true</repeatable>
+         <label>Author</label>
+         <input-type>onebox</input-type>
+         <hint>Enter the author's name (Family name, Given names).</hint>
+         <required/>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>relation</dc-element>
+         <dc-qualifier>publication</dc-qualifier>
+         <repeatable>true</repeatable>
+         <label>Publications</label>
+         <input-type>onebox</input-type>
+         <hint>Enter the publications referencing this dataset.</hint>
+         <required/>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>title</dc-element>
+         <repeatable>false</repeatable>
+         <label>Title</label>
+         <input-type>onebox</input-type>
+         <hint>Enter a title.</hint>
+         <required/>
+       </field>
+     </row>
+   </form>
+
+   <form name="projectStep">
+     <row>
+       <field>
+         <dc-schema>project</dc-schema>
+         <dc-element>investigator</dc-element>
+         <repeatable>true</repeatable>
+         <label>Investigator</label>
+         <input-type>onebox</input-type>
+         <hint>Enter the investigator's name (Family name, Given names).</hint>
+         <required/>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>contributor</dc-element>
+         <dc-qualifier>other</dc-qualifier>
+         <repeatable>false</repeatable>
+         <label>Organization</label>
+         <input-type>onebox</input-type>
+         <hint>Enter the organization's name</hint>
+         <required/>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>title</dc-element>
+         <repeatable>false</repeatable>
+         <label>Title</label>
+         <input-type>onebox</input-type>
+         <hint>Enter a title.</hint>
+         <required/>
+       </field>
+     </row>
+   </form>
+
+   <form name="journalIssueStep">
+     <row>
+       <field>
+         <dc-schema>journalvolume</dc-schema>
+         <dc-element>identifier</dc-element>
+         <dc-qualifier>name</dc-qualifier>
+         <repeatable>false</repeatable>
+         <label>Journal Volume</label>
+         <input-type>onebox</input-type>
+         <hint>Select the journal volume related to this issue.</hint>
+         <required/>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>title</dc-element>
+         <repeatable>false</repeatable>
+         <label>Title</label>
+         <input-type>onebox</input-type>
+         <hint>Enter a title.</hint>
+         <required/>
+       </field>
+     </row>
+   </form>
+
+   <form name="openairePublicationPageoneForm">
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>contributor</dc-element>
+         <dc-qualifier>author</dc-qualifier>
+         <repeatable>true</repeatable>
+         <label>Author</label>
+         <input-type>name</input-type>
+         <hint>Add an author</hint>
+         <required>At least one author (plain text or relationship) is required</required>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>title</dc-element>
+         <repeatable>false</repeatable>
+         <label>Title</label>
+         <input-type>onebox</input-type>
+         <hint>Enter a title.</hint>
+         <required/>
+       </field>
+     </row>
+   </form>
+
+   <form name="openairePublicationPagetwoForm">
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>relation</dc-element>
+         <dc-qualifier>project</dc-qualifier>
+         <repeatable>true</repeatable>
+         <label>Funding</label>
+         <input-type>onebox</input-type>
+         <hint>Add a related Funding</hint>
+         <required/>
+       </field>
+     </row>
+   </form>
+
+   <form name="openaireProjectForm">
+     <row>
+       <field>
+         <dc-schema>project</dc-schema>
+         <dc-element>funder</dc-element>
+         <dc-qualifier>name</dc-qualifier>
+         <repeatable>false</repeatable>
+         <label>Funding Agency</label>
+         <input-type>onebox</input-type>
+         <hint>Add a Funding Agency</hint>
+         <required>One funding agency is required</required>
+       </field>
+     </row>
+     <row>
+       <field>
+         <dc-schema>dc</dc-schema>
+         <dc-element>title</dc-element>
+         <repeatable>false</repeatable>
+         <label>Title</label>
+         <input-type>onebox</input-type>
+         <hint>Enter a title.</hint>
+         <required/>
+       </field>
+     </row>
+   </form>
 
  </form-definitions>
 

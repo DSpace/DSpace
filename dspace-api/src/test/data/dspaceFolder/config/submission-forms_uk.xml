@@ -49,20 +49,16 @@
 
         <form name="languagetest">
             <row>
-                <relation-field>
-                    <relationship-type>isAuthorOfPublication</relationship-type>
-                    <search-configuration>person</search-configuration>
+                <field>
+                    <dc-schema>dc</dc-schema>
+                    <dc-element>contributor</dc-element>
+                    <dc-qualifier>author</dc-qualifier>
                     <repeatable>true</repeatable>
                     <label>Автор</label>
+                    <input-type>name</input-type>
                     <hint>Додати автора</hint>
-                    <linked-metadata-field>
-                        <dc-schema>dc</dc-schema>
-                        <dc-element>contributor</dc-element>
-                        <dc-qualifier>author</dc-qualifier>
-                        <input-type>name</input-type>
-                    </linked-metadata-field>
                     <required>Потрібно ввести хочаб одного автора!</required>
-                </relation-field>
+                </field>
             </row>
             <row>
                 <field>

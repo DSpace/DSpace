@@ -12,7 +12,6 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assert.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -71,10 +70,10 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                         .andExpect(status().isOk())
                         //We expect the content type to be "application/hal+json;charset=UTF-8"
                         .andExpect(content().contentType(contentType))
-                        //The configuration file for the test env includes 37 forms
+                        //The configuration file for the test env includes 43 forms
                         .andExpect(jsonPath("$.page.size", is(20)))
-                        .andExpect(jsonPath("$.page.totalElements", equalTo(37)))
-                        .andExpect(jsonPath("$.page.totalPages", equalTo(2)))
+                        .andExpect(jsonPath("$.page.totalElements", equalTo(43)))
+                        .andExpect(jsonPath("$.page.totalPages", equalTo(3)))
                         .andExpect(jsonPath("$.page.number", is(0)))
                         .andExpect(
                             jsonPath("$._links.self.href",
@@ -91,8 +90,8 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                         .andExpect(status().isOk())
                         .andExpect(content().contentType(contentType))
                         .andExpect(jsonPath("$.page.size", is(20)))
-                        .andExpect(jsonPath("$.page.totalElements", equalTo(37)))
-                        .andExpect(jsonPath("$.page.totalPages", equalTo(2)))
+                        .andExpect(jsonPath("$.page.totalElements", equalTo(43)))
+                        .andExpect(jsonPath("$.page.totalPages", equalTo(3)))
                         .andExpect(jsonPath("$.page.number", is(0)))
                         .andExpect(jsonPath("$._links.self.href", Matchers.startsWith(REST_SERVER_URL
                                                                                           + "config/submissionforms")))
@@ -121,8 +120,8 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                        .startsWith(REST_SERVER_URL + "config/submissionforms/traditionalpageone")))
                    // check the first two rows
                    .andExpect(jsonPath("$.rows[0].fields", contains(
-                        SubmissionFormFieldMatcher.matchFormFieldDefinition("name", "Author", null,
-                null, true,"Add an author", "dc.contributor.author"))))
+                       SubmissionFormFieldMatcher.matchFormFieldDefinition("lookup-name", "Author", null,
+                             null, true, "Add an author", null, "dc.contributor.author", "AuthorAuthority"))))
                    .andExpect(jsonPath("$.rows[1].fields", contains(
                         SubmissionFormFieldMatcher.matchFormFieldDefinition("onebox", "Title", null,
                                 "You must enter a main title for this item.", false,
@@ -152,8 +151,8 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                    .andExpect(jsonPath("$._links.self.href", Matchers
                        .startsWith(REST_SERVER_URL + "config/submissionforms/traditionalpageone")))
                    .andExpect(jsonPath("$.rows[0].fields", contains(
-                        SubmissionFormFieldMatcher.matchFormFieldDefinition("name", "Author", null,
-                          null, true,"Add an author", "dc.contributor.author"))))
+                       SubmissionFormFieldMatcher.matchFormFieldDefinition("lookup-name", "Author", null,
+                              null, true, "Add an author", null, "dc.contributor.author", "AuthorAuthority"))))
                    .andExpect(jsonPath("$.rows[1].fields", contains(
                         SubmissionFormFieldMatcher.matchFormFieldDefinition("onebox", "Title", null,
                                 "You must enter a main title for this item.", false,
@@ -313,7 +312,7 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
     }
 
     @Test
-    public void findOpenRelationshipConfig() throws Exception {
+    public void findOpenAuthorityConfig() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
 
         getClient(token).perform(get("/api/config/submissionforms/traditionalpageone"))
@@ -329,15 +328,17 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                             .startsWith(REST_SERVER_URL + "config/submissionforms/traditionalpageone")))
                         // check the first two rows
                         .andExpect(jsonPath("$.rows[0].fields", contains(
-                            SubmissionFormFieldMatcher.matchFormOpenRelationshipFieldDefinition("name",
-                        "Author", null, true,"Add an author",
-                    "dc.contributor.author", "isAuthorOfPublication", null,
-            "person", true))))
+                            SubmissionFormFieldMatcher.matchFormFieldDefinition("lookup-name", "Author", null,
+                                                                                null, true, "Add an author", null,
+                                                                                "dc.contributor.author",
+                                                                                "AuthorAuthority"))))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableMetadata[0].closed", is(false)))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableRelationship").doesNotExist())
         ;
     }
 
     @Test
-    public void findClosedRelationshipConfig() throws Exception {
+    public void findClosedAuthorityConfig() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
 
         getClient(token).perform(get("/api/config/submissionforms/journalVolumeStep"))
@@ -351,11 +352,19 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                         .andExpect(jsonPath("$.type", is("submissionform")))
                         .andExpect(jsonPath("$._links.self.href", Matchers
                             .startsWith(REST_SERVER_URL + "config/submissionforms/journalVolumeStep")))
-                        // check the first two rows
-                        .andExpect(jsonPath("$.rows[0].fields", contains(
-                            SubmissionFormFieldMatcher.matchFormClosedRelationshipFieldDefinition("Journal", null,
-                    false,"Select the journal related to this volume.", "isJournalOfVolume",
-                        "creativework.publisher:somepublishername", "periodical", false))))
+                        // Verify that the journal is a selection-only authority field.
+                        .andExpect(jsonPath("$.rows[0].fields[0].label", is("Journal")))
+                        .andExpect(jsonPath("$.rows[0].fields[0].input.type", is("lookup")))
+                        .andExpect(jsonPath("$.rows[0].fields[0].repeatable", is(false)))
+                        .andExpect(jsonPath("$.rows[0].fields[0].mandatory", is(false)))
+                        .andExpect(jsonPath("$.rows[0].fields[0].hints",
+                                            is("Select the journal related to this volume.")))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableMetadata", hasSize(1)))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableMetadata[0].metadata", is("journal.title")))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableMetadata[0].controlledVocabulary",
+                                            is("JournalAuthority")))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableMetadata[0].closed", is(true)))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableRelationship").doesNotExist())
         ;
     }
 
@@ -389,9 +398,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                  .andExpect(jsonPath("$._links.self.href", Matchers
                             .startsWith(REST_SERVER_URL + "config/submissionforms/languagetest")))
                  .andExpect(jsonPath("$.rows[0].fields", contains(SubmissionFormFieldMatcher
-                            .matchFormFieldDefinition("name", "Autore", null,
+                            .matchFormFieldDefinition("lookup-name", "Autore", null,
                                     "\u00C8" + " richiesto almeno un autore", true,
-                                                      "Aggiungi un autore", "dc.contributor.author"))))
+                                    "Aggiungi un autore", null, "dc.contributor.author", "AuthorAuthority"))))
                  .andExpect(jsonPath("$.rows[1].fields", contains(SubmissionFormFieldMatcher
                             .matchFormFieldDefinition("onebox", "Titolo", null,
                             "\u00C8" + " necessario inserire un titolo principale per questo item", false,
@@ -414,8 +423,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                  .andExpect(jsonPath("$._links.self.href", Matchers
                            .startsWith(REST_SERVER_URL + "config/submissionforms/languagetest")))
                  .andExpect(jsonPath("$.rows[0].fields", contains(SubmissionFormFieldMatcher
-                           .matchFormFieldDefinition("name", "Автор", null, "Потрібно ввести хочаб одного автора!",
-                                               true, "Додати автора", "dc.contributor.author"))))
+                           .matchFormFieldDefinition("lookup-name", "Автор", null,
+                           "Потрібно ввести хочаб одного автора!",
+                           true, "Додати автора", null, "dc.contributor.author", "AuthorAuthority"))))
                  .andExpect(jsonPath("$.rows[1].fields", contains(SubmissionFormFieldMatcher
                            .matchFormFieldDefinition("onebox", "Заголовок", null,
                            "Заговолок файла обов'язковий !", false,
@@ -469,9 +479,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                  .andExpect(jsonPath("$._links.self.href", Matchers
                             .startsWith(REST_SERVER_URL + "config/submissionforms/languagetest")))
                  .andExpect(jsonPath("$.rows[0].fields", contains(SubmissionFormFieldMatcher
-                            .matchFormFieldDefinition("name", "Autore", null,
+                            .matchFormFieldDefinition("lookup-name", "Autore", null,
                                     "\u00C8" + " richiesto almeno un autore", true,
-                                                      "Aggiungi un autore", "dc.contributor.author"))))
+                            "Aggiungi un autore", null, "dc.contributor.author", "AuthorAuthority"))))
                  .andExpect(jsonPath("$.rows[1].fields", contains(SubmissionFormFieldMatcher
                             .matchFormFieldDefinition("onebox", "Titolo", null,
                             "\u00C8" + " necessario inserire un titolo principale per questo item", false,
@@ -494,8 +504,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                  .andExpect(jsonPath("$._links.self.href", Matchers
                            .startsWith(REST_SERVER_URL + "config/submissionforms/languagetest")))
                  .andExpect(jsonPath("$.rows[0].fields", contains(SubmissionFormFieldMatcher
-                           .matchFormFieldDefinition("name",  "Автор", null, "Потрібно ввести хочаб одного автора!",
-                                               true, "Додати автора", "dc.contributor.author"))))
+                           .matchFormFieldDefinition("lookup-name",  "Автор",
+                           null, "Потрібно ввести хочаб одного автора!",
+                           true, "Додати автора", null, "dc.contributor.author", "AuthorAuthority"))))
                  .andExpect(jsonPath("$.rows[1].fields", contains(SubmissionFormFieldMatcher
                            .matchFormFieldDefinition("onebox", "Заголовок", null,
                            "Заговолок файла обов'язковий !", false,
@@ -544,9 +555,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                  .andExpect(jsonPath("$._links.self.href", Matchers
                            .startsWith(REST_SERVER_URL + "config/submissionforms/languagetest")))
                  .andExpect(jsonPath("$.rows[0].fields", contains(SubmissionFormFieldMatcher
-                           .matchFormFieldDefinition("name", "Autore", null,
-                                   "\u00C8" + " richiesto almeno un autore", true,
-                                                     "Aggiungi un autore", "dc.contributor.author"))))
+                           .matchFormFieldDefinition("lookup-name", "Autore", null,
+                           "\u00C8" + " richiesto almeno un autore", true,
+                           "Aggiungi un autore", null, "dc.contributor.author", "AuthorAuthority"))))
                  .andExpect(jsonPath("$.rows[1].fields", contains(SubmissionFormFieldMatcher
                            .matchFormFieldDefinition("onebox", "Titolo", null,
                            "\u00C8" + " necessario inserire un titolo principale per questo item", false,
@@ -587,8 +598,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                  .andExpect(jsonPath("$._links.self.href", Matchers
                             .startsWith(REST_SERVER_URL + "config/submissionforms/languagetest")))
                  .andExpect(jsonPath("$.rows[0].fields", contains(SubmissionFormFieldMatcher
-                            .matchFormFieldDefinition("name", "Autore", null, "\u00C8 richiesto almeno un autore", true,
-                                                      "Aggiungi un autore", "dc.contributor.author"))))
+                            .matchFormFieldDefinition("lookup-name", "Autore",
+                            null, "\u00C8 richiesto almeno un autore",
+                            true, "Aggiungi un autore", null, "dc.contributor.author", "AuthorAuthority"))))
                  .andExpect(jsonPath("$.rows[1].fields", contains(SubmissionFormFieldMatcher
                             .matchFormFieldDefinition("onebox", "Titolo", null,
                             "\u00C8 necessario inserire un titolo principale per questo item", false,
@@ -622,8 +634,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                  .andExpect(jsonPath("$._links.self.href", Matchers
                             .startsWith(REST_SERVER_URL + "config/submissionforms/languagetest")))
                  .andExpect(jsonPath("$.rows[0].fields", contains(SubmissionFormFieldMatcher
-                            .matchFormFieldDefinition("name", "Autore", null, "\u00C8 richiesto almeno un autore", true,
-                                                      "Aggiungi un autore", "dc.contributor.author"))))
+                            .matchFormFieldDefinition("lookup-name", "Autore",
+                            null, "\u00C8 richiesto almeno un autore",
+                            true, "Aggiungi un autore", null, "dc.contributor.author", "AuthorAuthority"))))
                  .andExpect(jsonPath("$.rows[1].fields", contains(SubmissionFormFieldMatcher
                             .matchFormFieldDefinition("onebox", "Titolo", null,
                             "\u00C8 necessario inserire un titolo principale per questo item", false,
@@ -633,44 +646,21 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
     }
 
     @Test
-    public void multipleExternalSourcesTest() throws Exception {
+    public void authorExternalSourceTest() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
 
-        getClient(token).perform(get("/api/config/submissionforms/traditionalpageone"))
-                //The status has to be 200 OK
+        getClient(token).perform(get("/api/submission/vocabularies/AuthorAuthority"))
                 .andExpect(status().isOk())
-                //We expect the content type to be "application/hal+json;charset=UTF-8"
-                .andExpect(content().contentType(contentType))
-                //Check that the JSON root matches the expected "traditionalpageone" input forms
-                .andExpect(jsonPath("$.id", is("traditionalpageone")))
-                .andExpect(jsonPath("$.name", is("traditionalpageone")))
-                .andExpect(jsonPath("$.type", is("submissionform")))
-                .andExpect(jsonPath("$._links.self.href", Matchers
-                        .startsWith(REST_SERVER_URL + "config/submissionforms/traditionalpageone")))
-                // check the external sources of the first field in the first row
-                .andExpect(jsonPath("$.rows[0].fields[0].selectableRelationship.externalSources",
-                        contains(is("orcid"), is("my_staff_db"))))
-        ;
+                .andExpect(jsonPath("$.externalSource['dc.contributor.author']", is("orcid")));
     }
 
     @Test
-    public void noExternalSourcesTest() throws Exception {
+    public void journalVolumeWithoutExternalSourceTest() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
 
-        getClient(token).perform(get("/api/config/submissionforms/journalVolumeStep"))
-                //The status has to be 200 OK
+        getClient(token).perform(get("/api/submission/vocabularies/JournalVolumeAuthority"))
                 .andExpect(status().isOk())
-                //We expect the content type to be "application/hal+json;charset=UTF-8"
-                .andExpect(content().contentType(contentType))
-                //Check that the JSON root matches the expected "journalVolumeStep" input forms
-                .andExpect(jsonPath("$.id", is("journalVolumeStep")))
-                .andExpect(jsonPath("$.name", is("journalVolumeStep")))
-                .andExpect(jsonPath("$.type", is("submissionform")))
-                .andExpect(jsonPath("$._links.self.href", Matchers
-                        .startsWith(REST_SERVER_URL + "config/submissionforms/journalVolumeStep")))
-                // check the external sources of the first field in the first row
-                .andExpect(jsonPath("$.rows[0].fields[0].selectableRelationship.externalSources", nullValue()))
-        ;
+                .andExpect(jsonPath("$.externalSource['journalvolume.identifier.name']").doesNotExist());
     }
 
     private void resetLocalesConfiguration() throws DCInputsReaderException, SubmissionConfigReaderException {
@@ -686,8 +676,8 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
     public void findAllPaginationTest() throws Exception {
         String tokenAdmin = getAuthToken(admin.getEmail(), password);
         int pageSize = 2;
-        int totalElements = 37;
-        int totalPages = 19;
+        int totalElements = 43;
+        int totalPages = 22;
 
         List<String> expectedIds = Arrays.asList(
             "publicationStepGroup-dc-contributor-author",
@@ -710,7 +700,7 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
             "person-crisrp-qualification",
             "sampleauthority",
             "traditionalpageone",
-            "personstep",
+            "personStep",
             "journalVolumeStep",
             "funding",
             "publicationStepGroup",
@@ -726,7 +716,13 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
             "grobidmetadata",
             "person-oairecerif-identifier-url",
             "traditionalpagetwo",
-            "funding-oairecerif-funder"
+            "funding-oairecerif-funder",
+            "datasetStep",
+            "projectStep",
+            "journalIssueStep",
+            "openairePublicationPageoneForm",
+            "openairePublicationPagetwoForm",
+            "openaireProjectForm"
         );
 
         List<String> allIds = new ArrayList<>();
@@ -746,7 +742,9 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
         }
 
         assertEquals("Total unique IDs collected should match metadata", totalElements, allIds.size());
-        assertEquals("Collected IDs should exactly match the expected configuration set", expectedIds, allIds);
+        // Adding forms can change the iteration order.
+        assertEquals("Collected IDs should exactly match the expected configuration set",
+                     expectedIds.stream().sorted().toList(), allIds.stream().sorted().toList());
     }
 
     @Test
@@ -756,7 +754,7 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
             .andExpect(status().isOk())
             .andExpect(content().contentType(contentType))
             .andExpect(jsonPath("$.id", is("publicationStepGroup")))
-            // Check for the group (Author) --- row[0] relation-field with group child
+            // Check for the group (Author) --- row[0] field with group child
             .andExpect(jsonPath("$.rows[0].fields[0].input.type", is("group")))
             .andExpect(jsonPath("$.rows[0].fields[0].rows").exists())
             .andExpect(jsonPath("$.rows[0].fields[0].rows").isArray())

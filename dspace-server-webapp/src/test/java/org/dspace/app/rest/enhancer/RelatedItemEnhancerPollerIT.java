@@ -197,17 +197,17 @@ public class RelatedItemEnhancerPollerIT extends AbstractIntegrationTestWithData
         publication3 = context.reloadEntity(publication3);
 
         List<MetadataValue> metadataValues = publication.getMetadata();
-        assertThat(metadataValues, hasSize(7));
+        assertThat(metadataValues, hasSize(8));
         assertThat(getValues(publication, ADDITIONAL_ORCID_FIELD), empty());
         assertThat(getValues(publication, ADDITIONAL_AFFILIATION_FIELD),
                 containsInAnyOrder("4Science"));
         List<MetadataValue> metadataValues2 = publication2.getMetadata();
-        assertThat(metadataValues2, hasSize(9));
+        assertThat(metadataValues2, hasSize(11));
         assertThat(getValues(publication2, ADDITIONAL_ORCID_FIELD), empty());
         assertThat(getValues(publication2, ADDITIONAL_AFFILIATION_FIELD),
                 containsInAnyOrder("4Science"));
         List<MetadataValue> metadataValues3 = publication3.getMetadata();
-        assertThat(metadataValues3, hasSize(10));
+        assertThat(metadataValues3, hasSize(12));
         assertThat(getValues(publication3, ADDITIONAL_ORCID_FIELD),
                 containsInAnyOrder("orcid-person3"));
         assertThat(getValues(publication3, ADDITIONAL_AFFILIATION_FIELD),
@@ -238,13 +238,13 @@ public class RelatedItemEnhancerPollerIT extends AbstractIntegrationTestWithData
         publication3 = context.reloadEntity(publication3);
 
         metadataValues = publication.getMetadata();
-        assertThat(metadataValues, hasSize(9));
+        assertThat(metadataValues, hasSize(10));
         assertThat(getValues(publication, ADDITIONAL_ORCID_FIELD),
                 containsInAnyOrder("1234-5678-9101"));
         assertThat(getValues(publication, ADDITIONAL_AFFILIATION_FIELD),
                 containsInAnyOrder("4Science", "Company"));
         metadataValues2 = publication2.getMetadata();
-        assertThat(metadataValues2, hasSize(11));
+        assertThat(metadataValues2, hasSize(13));
         assertThat(getValues(publication2, ADDITIONAL_ORCID_FIELD),
                 containsInAnyOrder("1234-5678-9101"));
         assertThat(getValues(publication2, ADDITIONAL_AFFILIATION_FIELD),
@@ -252,7 +252,7 @@ public class RelatedItemEnhancerPollerIT extends AbstractIntegrationTestWithData
                     "4Science",
                     "Company"));
         metadataValues3 = publication3.getMetadata();
-        assertThat(metadataValues3, hasSize(10));
+        assertThat(metadataValues3, hasSize(12));
         assertThat(getValues(publication3, ADDITIONAL_ORCID_FIELD),
                 containsInAnyOrder("orcid-person3"));
 
@@ -277,13 +277,13 @@ public class RelatedItemEnhancerPollerIT extends AbstractIntegrationTestWithData
         publication3 = context.reloadEntity(publication3);
 
         metadataValues = publication.getMetadata();
-        assertThat(metadataValues, hasSize(9));
+        assertThat(metadataValues, hasSize(10));
         assertThat(getValues(publication, ADDITIONAL_ORCID_FIELD),
                 containsInAnyOrder("1234-5678-9101"));
         assertThat(getValues(publication, ADDITIONAL_AFFILIATION_FIELD),
                 containsInAnyOrder("4Science", "Company"));
         metadataValues2 = publication2.getMetadata();
-        assertThat(metadataValues2, hasSize(11));
+        assertThat(metadataValues2, hasSize(13));
         assertThat(getValues(publication2, ADDITIONAL_ORCID_FIELD),
                 containsInAnyOrder("1234-5678-9101"));
         assertThat(getValues(publication2, ADDITIONAL_AFFILIATION_FIELD),
@@ -291,7 +291,7 @@ public class RelatedItemEnhancerPollerIT extends AbstractIntegrationTestWithData
                     "4Science",
                     "Company"));
         metadataValues3 = publication3.getMetadata();
-        assertThat(metadataValues3, hasSize(8));
+        assertThat(metadataValues3, hasSize(10));
         assertThat(getValues(publication3, ADDITIONAL_ORCID_FIELD), empty());
         assertThat(getValues(publication3, ADDITIONAL_AFFILIATION_FIELD),
                 containsInAnyOrder("Affiliation 2"));
