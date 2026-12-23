@@ -81,7 +81,7 @@ import org.dspace.web.ContextUtil;
  * </pre>
  * @see ItemAuthorityUtils
  */
-public class ItemAuthority implements ChoiceAuthority, LinkableEntityAuthority {
+public class ItemAuthority implements LinkableEntityAuthority {
     private static Logger log = LogManager.getLogger(ItemAuthority.class);
     final static String CHOICES_EXTERNALSOURCE_PREFIX = "choices.externalsource.";
 
