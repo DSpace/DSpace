@@ -225,6 +225,14 @@ public class CrisSecurityServiceIT extends AbstractIntegrationTestWithDatabase {
 
         context.turnOffAuthorisationSystem();
 
+        Collection personCollection = CollectionBuilder.createCollection(context, parentCommunity)
+                                      .withName("Test collection")
+                                      .withEntityType("Person")
+                                      .withAdminGroup(collectionAdmin)
+                                      .withSubmitterGroup(submitter, anotherSubmitter)
+                                      .build();
+
+
         EPerson firstUser = EPersonBuilder.createEPerson(context)
             .withEmail("user@mail.it")
             .build();
@@ -241,12 +249,12 @@ public class CrisSecurityServiceIT extends AbstractIntegrationTestWithDatabase {
             .withEmail("user4@mail.it")
             .build();
 
-        Item author = ItemBuilder.createItem(context, collection)
+        Item author = ItemBuilder.createItem(context, personCollection)
             .withTitle("Author")
             .withDspaceObjectOwner(thirdUser)
             .build();
 
-        Item editor = ItemBuilder.createItem(context, collection)
+        Item editor = ItemBuilder.createItem(context, personCollection)
             .withTitle("Editor")
             .withDspaceObjectOwner(fourthUser)
             .build();
