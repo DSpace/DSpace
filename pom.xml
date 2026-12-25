@@ -65,8 +65,8 @@
         <!--=== OTHER MODULE-SPECIFIC DEPENDENCIES ===-->
         <!-- Jena is used by both RDF and SWORDv2 -->
         <jena.version>4.10.0</jena.version>
-        <!-- JClouds is used by dspace-api -->
-        <jclouds.version>2.7.0</jclouds.version>
+        <!-- OpenDAL is used by dspace-api -->
+        <opendal.version>0.51.0</opendal.version>
 
         <!--=== MAVEN SETTINGS ===-->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -1852,7 +1852,7 @@
                 <version>${jackson.version}</version>
             </dependency>
 
-            <!-- guava is needed by OAuth, Guice, Mockserver, ORCID, s3mock, Solr, JClouds -->
+            <!-- guava is needed by OAuth, Mockserver, ORCID, s3mock, Solr -->
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
