@@ -275,7 +275,7 @@ public class BitstreamStorageServiceImpl implements BitstreamStorageService, Ini
 
                     // This is a small chance that this is a file which is
                     // being stored -- get it next time.
-                    if (isRecent(Long.valueOf(receivedMetadata.get("modified").toString()))) {
+                    if (isRecent(MapUtils.getLong(receivedMetadata, "modified"))) {
                         log.debug("file is recent");
                         context.uncacheEntity(bitstream);
                         continue;

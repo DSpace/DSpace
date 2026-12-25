@@ -25,6 +25,14 @@
        Runtime and Compile Time dependencies for DSpace.
     -->
     <build>
+        <extensions>
+            <!-- Select the host native library for the OpenDAL tests. -->
+            <extension>
+                <groupId>kr.motd.maven</groupId>
+                <artifactId>os-maven-plugin</artifactId>
+                <version>1.7.1</version>
+            </extension>
+        </extensions>
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
@@ -202,6 +210,25 @@
             </build>
         </profile>
 
+        <!-- Package native code for the deployment platform only when requested. -->
+        <profile>
+            <id>opendal-native</id>
+            <activation>
+                <property>
+                    <name>opendal.classifier</name>
+                </property>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>org.apache.opendal</groupId>
+                    <artifactId>opendal</artifactId>
+                    <version>${opendal.version}</version>
+                    <classifier>${opendal.classifier}</classifier>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+
         <!-- Setup the Unit Test Environment (when -DskipUnitTests=false) -->
         <profile>
             <id>unit-test-environment</id>
@@ -212,6 +239,15 @@
                     <value>false</value>
                 </property>
             </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>org.apache.opendal</groupId>
+                    <artifactId>opendal</artifactId>
+                    <version>${opendal.version}</version>
+                    <classifier>${os.detected.classifier}</classifier>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <!-- Unit Testing setup: This plugin unzips the
@@ -653,13 +689,13 @@
             <version>1.1.1</version>
         </dependency>
 
-        <!-- guava is needed by OAuth, Guice, Mockserver, ORCID, Solr, JClouds -->
+        <!-- guava is needed by OAuth, Mockserver, ORCID, Solr -->
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
         </dependency>
 
-        <!-- Gson is needed by JENA, borker-client, OAuth, Handle and JClouds -->
+        <!-- Gson is needed by JENA, borker-client, OAuth and Handle -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
@@ -883,53 +919,11 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- JClouds Assetstorage Support -->
+        <!-- OpenDAL asset storage. Native libraries are platform-specific and opt-in. -->
         <dependency>
-            <groupId>org.apache.jclouds</groupId>
-            <artifactId>jclouds-core</artifactId>
-            <version>${jclouds.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.google.code.gson</groupId>
-                    <artifactId>gson</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>com.sun.xml.bind</groupId>
-                    <artifactId>jaxb-impl</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>javax.annotation</groupId>
-                    <artifactId>javax.annotation-api</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>jakarta.ws.rs</groupId>
-                    <artifactId>jakarta.ws.rs-api</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
-        <dependency>
-            <groupId>org.apache.jclouds</groupId>
-            <artifactId>jclouds-blobstore</artifactId>
-            <version>${jclouds.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>jakarta.ws.rs</groupId>
-                    <artifactId>jakarta.ws.rs-api</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
-        <dependency>
-            <groupId>org.apache.jclouds.api</groupId>
-            <artifactId>filesystem</artifactId>
-            <version>${jclouds.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>org.apache.jclouds.provider</groupId>
-            <artifactId>aws-s3</artifactId>
-            <version>${jclouds.version}</version>
+            <groupId>org.apache.opendal</groupId>
+            <artifactId>opendal</artifactId>
+            <version>${opendal.version}</version>
         </dependency>
 
         <!-- required frontpage generation -->
