@@ -72,22 +72,14 @@ public class HarvestedCollectionServiceImpl implements HarvestedCollectionServic
     @Override
     public boolean isHarvestable(Context context, Collection collection) throws SQLException {
         HarvestedCollection hc = find(context, collection);
-        if (hc != null && hc.getHarvestType() > 0 && hc.getOaiSource() != null && hc.getOaiSetId() != null &&
-            hc.getHarvestStatus() != HarvestedCollection.STATUS_UNKNOWN_ERROR) {
-            return true;
-        }
-        return false;
+        return hc != null && isHarvestable(hc);
     }
 
     @Override
     public boolean isHarvestable(HarvestedCollection harvestedCollection) throws SQLException {
-        if (harvestedCollection.getHarvestType() > 0 && harvestedCollection
-            .getOaiSource() != null && harvestedCollection.getOaiSetId() != null &&
-            harvestedCollection.getHarvestStatus() != HarvestedCollection.STATUS_UNKNOWN_ERROR) {
-            return true;
-        }
-
-        return false;
+        // The previous attempt's status affects scheduling, not the configuration for a manual retry.
+        return harvestedCollection.getHarvestType() > 0 && harvestedCollection.getOaiSource() != null
+            && harvestedCollection.getOaiSetId() != null;
     }
 
     @Override
