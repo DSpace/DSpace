@@ -1143,14 +1143,14 @@ it, please enter the types and the actual numbers or codes.</hint>
 
    <form name="journalVolumeStep">
      <row>
-       <relation-field>
-         <relationship-type>isJournalOfVolume</relationship-type>
-         <search-configuration>periodical</search-configuration>
-         <filter>creativework.publisher:somepublishername</filter>
-         <label>Journal</label>
-         <hint>Select the journal related to this volume.</hint>
-         <externalsources></externalsources>
-       </relation-field>
+         <field>
+             <dc-schema>dc</dc-schema>
+             <dc-element>relation</dc-element>
+             <dc-qualifier>journal</dc-qualifier>
+             <label>Journal</label>
+             <input-type>onebox</input-type>
+             <hint>Select the journal related to this volume.</hint>
+         </field>
      </row>
      <row>
        <field>

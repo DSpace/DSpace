@@ -24,6 +24,7 @@ import org.dspace.builder.ResourcePolicyBuilder;
 import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.Item;
+import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.core.Constants;
 import org.dspace.eperson.EPerson;
 import org.dspace.eperson.Group;
@@ -134,6 +135,50 @@ public class PublicReadAccessIT extends AbstractIntegrationTestWithDatabase {
         addPolicy(item, anonymous, Constants.READ, null, null);
 
         assertThat(PublicReadAccess.isPubliclyReadable(context, item), is(true));
+    }
+
+    @Test
+    public void testNonDiscoverableItemIsNotPublic() throws Exception {
+        Item item = createItem();
+        addPolicy(item, anonymous, Constants.READ, null, null);
+        context.turnOffAuthorisationSystem();
+        item.setDiscoverable(false);
+        ContentServiceFactory.getInstance().getItemService().update(context, item);
+        context.restoreAuthSystemState();
+
+        assertThat(PublicReadAccess.isPubliclyReadable(context, item), is(false));
+    }
+
+    @Test
+    public void testWithdrawnItemIsNotPublic() throws Exception {
+        Item item = createItem();
+        addPolicy(item, anonymous, Constants.READ, null, null);
+        updateState(item, false, true);
+
+        assertThat(PublicReadAccess.isPubliclyReadable(context, item), is(false));
+    }
+
+    @Test
+    public void testNotArchivedItemIsNotPublic() throws Exception {
+        Item item = createItem();
+        addPolicy(item, anonymous, Constants.READ, null, null);
+        updateState(item, false, false);
+
+        assertThat(PublicReadAccess.isPubliclyReadable(context, item), is(false));
+    }
+
+    private void updateState(Item item, boolean archived, boolean withdrawn) throws Exception {
+        context.turnOffAuthorisationSystem();
+        try {
+            item.setArchived(archived);
+            if (withdrawn) {
+                context.setCurrentUser(admin);
+                ContentServiceFactory.getInstance().getItemService().withdraw(context, item);
+            }
+            ContentServiceFactory.getInstance().getItemService().update(context, item);
+        } finally {
+            context.restoreAuthSystemState();
+        }
     }
 
     private Item createItem() throws Exception {

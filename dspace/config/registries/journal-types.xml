@@ -34,4 +34,19 @@
         <scope_note>The identifier name for the Journal Volume related to this object</scope_note>
     </dc-type>
 
+    <!-- Primary fields of the Journal hierarchy (see relationship-configuration.xml) -->
+    <dc-type>
+        <schema>dc</schema>
+        <element>relation</element>
+        <qualifier>journalvolume</qualifier>
+        <scope_note>Title of the journal volume that contains this journal issue. Links a JournalIssue to its parent JournalVolume</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>dc</schema>
+        <element>relation</element>
+        <qualifier>journalissue</qualifier>
+        <scope_note>Title of the journal issue in which this publication appeared. Links a Publication to its parent JournalIssue</scope_note>
+    </dc-type>
+
 </dspace-dc-types>

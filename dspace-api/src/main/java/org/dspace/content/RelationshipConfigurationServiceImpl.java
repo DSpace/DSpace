@@ -25,6 +25,7 @@ import org.dspace.content.service.MetadataFieldService;
 import org.dspace.content.service.RelationshipConfigurationService;
 import org.dspace.core.Constants;
 import org.dspace.core.Context;
+import org.dspace.services.ConfigurationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,9 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
 
     @Autowired
     private MetadataFieldService metadataFieldService;
+
+    @Autowired
+    private ConfigurationService configurationService;
 
     @Autowired(required = false)
     private List<RelationshipTypeConfiguration> configurations = new ArrayList<>();
@@ -186,6 +190,32 @@ public class RelationshipConfigurationServiceImpl implements RelationshipConfigu
 
             // Validate the source field declared by the generator.
             validateMetadataField(configurationId, side, entry.getValue().getSourceField(), MetadataFieldRole.SOURCE);
+
+            // Derived additional values can keep the authority of the real ancestor only when the
+            // target field is authority controlled.
+            validateAdditionalFieldAuthorityControlled(configurationId, side, field);
+        }
+    }
+
+    /**
+     * Validates that an additional metadata field is authority controlled, unless the configuration
+     * property is absent (in which case the installation defaults are not overridden here).
+     *
+     * @param configurationId stable identifier of the relationship configuration
+     * @param side            endpoint owning the additional field
+     * @param field           additional metadata field name
+     * @throws IllegalArgumentException if the field is explicitly configured as not authority controlled
+     */
+    private void validateAdditionalFieldAuthorityControlled(
+        String configurationId,
+        String side,
+        String field) {
+        String propertyKey = "authority.controlled." + field;
+        String configuredValue = configurationService == null ? null : configurationService.getProperty(propertyKey);
+        if (configuredValue != null && !Boolean.parseBoolean(configuredValue.trim())) {
+            throw new IllegalArgumentException(
+                "Additional metadata field " + field + " in relationship configuration " + configurationId
+                    + " on the " + side + " endpoint must be authority controlled (" + propertyKey + " = true)");
         }
     }
 

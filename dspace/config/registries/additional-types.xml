@@ -32,4 +32,24 @@
         </scope_note>
     </dc-type>
 
+    <dc-type>
+        <schema>additional</schema>
+        <element>journal</element>
+        <qualifier>title</qualifier>
+        <scope_note>
+            The title of the ancestor Journal, copied hop by hop along the Journal hierarchy.
+            Its authority is the UUID of the Journal.
+        </scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>additional</schema>
+        <element>volume</element>
+        <qualifier>title</qualifier>
+        <scope_note>
+            The title of the ancestor JournalVolume, copied hop by hop along the Journal hierarchy.
+            Its authority is the UUID of the JournalVolume.
+        </scope_note>
+    </dc-type>
+
 </dspace-dc-types>

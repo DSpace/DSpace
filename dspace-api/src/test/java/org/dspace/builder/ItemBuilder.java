@@ -285,6 +285,14 @@ public class ItemBuilder extends AbstractDSpaceObjectBuilder<Item> {
         return addMetadataValue(item, DC.getName(), "relation", "journal", null, journal, authority, 600);
     }
 
+    public ItemBuilder withRelationJournalVolume(String volume, String authority) {
+        return addMetadataValue(item, DC.getName(), "relation", "journalvolume", null, volume, authority, 600);
+    }
+
+    public ItemBuilder withRelationJournalIssue(String issue, String authority) {
+        return addMetadataValue(item, DC.getName(), "relation", "journalissue", null, issue, authority, 600);
+    }
+
     public ItemBuilder withProjectInvestigator(String investigator, String authority) {
         return addMetadataValue(item, "crispj", "investigator", null, null, investigator, authority, 600);
     }

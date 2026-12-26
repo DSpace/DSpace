@@ -23,4 +23,44 @@
         <scope_note>Target of the hidden person.email source used by the enhancer visibility tests</scope_note>
     </dc-type>
 
+    <!-- Journal -> Volume -> Issue -> Publication hierarchy flattening fields, mirroring
+         wiki/sources/ds11-hierarchy-flattening-example.md. Each level has a primary field pointing at its
+         direct parent, plus additional fields holding the titles of ancestors two or more hops up. -->
+
+    <dc-type>
+        <schema>ds-rel-test</schema>
+        <element>ispartof</element>
+        <qualifier>journal</qualifier>
+        <scope_note>Volume -> Journal primary field (direct parent)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>ds-rel-test</schema>
+        <element>ispartof</element>
+        <qualifier>volume</qualifier>
+        <scope_note>Issue -> Volume primary field (direct parent)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>ds-rel-test</schema>
+        <element>ispartof</element>
+        <qualifier>issue</qualifier>
+        <scope_note>Publication -> Issue primary field (direct parent)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>ds-rel-test</schema>
+        <element>additional</element>
+        <qualifier>journaltitle</qualifier>
+        <scope_note>Journal title copied two or more hops up (Issue's grandparent, Publication's
+            great-grandparent)</scope_note>
+    </dc-type>
+
+    <dc-type>
+        <schema>ds-rel-test</schema>
+        <element>additional</element>
+        <qualifier>volumetitle</qualifier>
+        <scope_note>Volume title copied two or more hops up (Publication's grandparent)</scope_note>
+    </dc-type>
+
 </dspace-dc-types>

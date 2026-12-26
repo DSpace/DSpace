@@ -12,7 +12,6 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assert.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -336,8 +335,12 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
         ;
     }
 
+    /**
+     * Verifies that the journalVolumeStep submission form exposes the journal as an authority-backed onebox
+     * field without a selectable relationship.
+     */
     @Test
-    public void findClosedRelationshipConfig() throws Exception {
+    public void findJournalVolumeStepConfig() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
 
         getClient(token).perform(get("/api/config/submissionforms/journalVolumeStep"))
@@ -345,17 +348,18 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                         .andExpect(status().isOk())
                         //We expect the content type to be "application/hal+json;charset=UTF-8"
                         .andExpect(content().contentType(contentType))
-                        //Check that the JSON root matches the expected "traditionalpageone" input forms
+                        //Check that the JSON root matches the expected "journalVolumeStep" input forms
                         .andExpect(jsonPath("$.id", is("journalVolumeStep")))
                         .andExpect(jsonPath("$.name", is("journalVolumeStep")))
                         .andExpect(jsonPath("$.type", is("submissionform")))
                         .andExpect(jsonPath("$._links.self.href", Matchers
                             .startsWith(REST_SERVER_URL + "config/submissionforms/journalVolumeStep")))
-                        // check the first two rows
+                        // The Journal is now a plain metadata onebox field backed by an authority
                         .andExpect(jsonPath("$.rows[0].fields", contains(
-                            SubmissionFormFieldMatcher.matchFormClosedRelationshipFieldDefinition("Journal", null,
-                    false,"Select the journal related to this volume.", "isJournalOfVolume",
-                        "creativework.publisher:somepublishername", "periodical", false))))
+                            SubmissionFormFieldMatcher.matchFormFieldDefinition("onebox", "Journal", null,
+                                false, "Select the journal related to this volume.", null,
+                                "dc.relation.journal", "JournalAuthority"))))
+                        .andExpect(jsonPath("$.rows[0].fields[0].selectableRelationship").doesNotExist())
         ;
     }
 
@@ -653,8 +657,12 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
         ;
     }
 
+    /**
+     * Verifies that the journalVolumeStep submission form field does not expose the legacy relationship
+     * lookup configuration.
+     */
     @Test
-    public void noExternalSourcesTest() throws Exception {
+    public void journalVolumeStepHasNoRelationshipLookup() throws Exception {
         String token = getAuthToken(admin.getEmail(), password);
 
         getClient(token).perform(get("/api/config/submissionforms/journalVolumeStep"))
@@ -668,8 +676,8 @@ public class SubmissionFormsControllerIT extends AbstractControllerIntegrationTe
                 .andExpect(jsonPath("$.type", is("submissionform")))
                 .andExpect(jsonPath("$._links.self.href", Matchers
                         .startsWith(REST_SERVER_URL + "config/submissionforms/journalVolumeStep")))
-                // check the external sources of the first field in the first row
-                .andExpect(jsonPath("$.rows[0].fields[0].selectableRelationship.externalSources", nullValue()))
+                // The field no longer uses the legacy relationship lookup configuration
+                .andExpect(jsonPath("$.rows[0].fields[0].selectableRelationship").doesNotExist())
         ;
     }
 
