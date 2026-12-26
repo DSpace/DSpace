@@ -344,6 +344,13 @@ public class Curator {
     }
 
     /**
+     * Whether any configured task failed on any object, even if its latest execution succeeded.
+     */
+    boolean hasFailures() {
+        return trMap.values().stream().anyMatch(runner -> runner.failed);
+    }
+
+    /**
      * Returns the status code for the latest performance of the named task.
      *
      * @param taskName the task name
@@ -518,10 +525,18 @@ public class Curator {
     protected class TaskRunner {
         ResolvedTask task = null;
         int statusCode = CURATE_UNSET;
+        private boolean failed;
         String result = null;
 
         public TaskRunner(ResolvedTask task) {
             this.task = task;
+        }
+
+        private void recordStatus(int status) {
+            statusCode = status;
+            if (status == CURATE_ERROR || status == CURATE_FAIL) {
+                failed = true;
+            }
         }
 
         public boolean run(Context context, DSpaceObject dso) throws IOException {
@@ -530,7 +545,7 @@ public class Curator {
                     throw new IOException("DSpaceObject is null");
                 }
                 String id = (dso.getHandle() != null) ? dso.getHandle() : "workflow item: " + dso.getID();
-                statusCode = task.perform(context, dso);
+                recordStatus(task.perform(context, dso));
                 logInfo(logMessage(id));
                 visit(context);
                 return !suspend(statusCode);
@@ -546,7 +561,7 @@ public class Curator {
                 if (context == null || id == null) {
                     throw new IOException("Context or identifier is null");
                 }
-                statusCode = task.perform(context, id);
+                recordStatus(task.perform(context, id));
                 logInfo(logMessage(id));
                 visit(context);
                 return !suspend(statusCode);
