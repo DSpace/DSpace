@@ -81,6 +81,10 @@ public class Curation extends DSpaceRunnable<CurationScriptConfiguration> {
             long start = Instant.now().toEpochMilli();
             handleCurationTask(curator);
             this.endScript(start);
+            // Finish the batch before reporting task failures to the process handler.
+            if (curator.hasFailures()) {
+                throw new IllegalStateException("One or more curation tasks failed. See the process log for details.");
+            }
         }
 
         // process task queue

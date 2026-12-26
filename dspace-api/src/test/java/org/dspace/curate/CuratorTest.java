@@ -8,6 +8,8 @@
 package org.dspace.curate;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -115,5 +117,37 @@ public class CuratorTest extends AbstractUnitTest {
 
         assertEquals(Curator.CURATE_SUCCESS, curator.getStatus(TASK_NAME));
         assertEquals("No operation performed on testHandle", reporterOutput.toString());
+    }
+
+    @Test
+    public void taskFailureSurvivesLaterSuccess() throws Exception {
+        Curator curator = new Curator();
+        ResolvedTask task = mock(ResolvedTask.class);
+        Item item = mock(Item.class);
+        when(task.perform(context, item)).thenReturn(Curator.CURATE_FAIL, Curator.CURATE_SUCCESS);
+        Curator.TaskRunner runner = curator.new TaskRunner(task);
+        curator.trMap.put("test", runner);
+
+        runner.run(context, item);
+        runner.run(context, item);
+
+        assertEquals(Curator.CURATE_SUCCESS, curator.getStatus("test"));
+        assertTrue(curator.hasFailures());
+        curator.clear();
+        assertFalse(curator.hasFailures());
+    }
+
+    @Test
+    public void skippedTaskIsNotAFailureButAnErrorIs() throws Exception {
+        Curator curator = new Curator();
+        ResolvedTask task = mock(ResolvedTask.class);
+        when(task.perform(context, "id")).thenReturn(Curator.CURATE_SKIP, Curator.CURATE_ERROR);
+        Curator.TaskRunner runner = curator.new TaskRunner(task);
+        curator.trMap.put("test", runner);
+
+        runner.run(context, "id");
+        assertFalse(curator.hasFailures());
+        runner.run(context, "id");
+        assertTrue(curator.hasFailures());
     }
 }
