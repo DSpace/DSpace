@@ -41,17 +41,23 @@ public class VersionManager {
     protected ConfigurationService configurationService
             = DSpaceServicesFactory.getInstance().getConfigurationService();
 
+    /**
+     * Remove all bundles with the given name, keeping a version when configured.
+     *
+     * @param context current DSpace context
+     * @param item item containing the bundles
+     * @param name bundle name to match
+     * @throws SQLException if a database operation fails
+     * @throws AuthorizeException if the change is not authorized
+     * @throws IOException if a bitstream operation fails
+     */
     public void removeBundle(Context context, Item item, String name)
         throws SQLException, AuthorizeException, IOException {
         boolean keep = configurationService
             .getBooleanProperty("swordv2-server.versions.keep");
-        Iterator<Bundle> bundles = item.getBundles().iterator();
-        while (bundles.hasNext()) {
-            Bundle b = bundles.next();
-            if (name.equals(b.getName())) {
-                bundles.remove();
-                this.removeBundle(context, item, b, keep);
-            }
+        // Archiving may add a version bundle to the item's live collection.
+        for (Bundle bundle : item.getBundles(name)) {
+            removeBundle(context, item, bundle, keep);
         }
     }
 
