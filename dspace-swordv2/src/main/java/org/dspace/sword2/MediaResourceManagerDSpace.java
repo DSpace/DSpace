@@ -13,7 +13,6 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -679,14 +678,7 @@ public class MediaResourceManagerDSpace extends DSpaceSwordAPI
         try {
             // remove content only really means everything from the ORIGINAL bundle
             VersionManager vm = new VersionManager();
-            Iterator<Bundle> bundles = item.getBundles().iterator();
-            while (bundles.hasNext()) {
-                Bundle bundle = bundles.next();
-                if (Constants.CONTENT_BUNDLE_NAME.equals(bundle.getName())) {
-                    bundles.remove();
-                    vm.removeBundle(swordContext.getContext(), item, bundle);
-                }
-            }
+            vm.removeBundle(swordContext.getContext(), item, Constants.CONTENT_BUNDLE_NAME);
         } catch (SQLException | IOException e) {
             throw new DSpaceSwordException(e);
         } catch (AuthorizeException e) {
