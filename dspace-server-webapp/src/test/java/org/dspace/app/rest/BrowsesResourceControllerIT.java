@@ -453,32 +453,41 @@ public class BrowsesResourceControllerIT extends AbstractControllerIntegrationTe
      */
     @Test
     public void browseAuthorWithAuthorityByValueAndKey() throws Exception {
-        context.turnOffAuthorisationSystem();
-        parentCommunity = CommunityBuilder.createCommunity(context)
-                                          .withName("Parent Community")
-                                          .build();
-        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
-                                                 .withName("Collection")
-                                                 .build();
-        String author = "Vannini, Alessandro";
-        Item item = ItemBuilder.createItem(context, collection)
-                               .withTitle("Authority browse test")
-                               .withIssueDate("2024-01-15")
-                               .withAuthor(author, "1824", 600)
-                               .build();
-        context.restoreAuthSystemState();
+        String property = "authority.controlled.dc.contributor.author";
+        String previous = configurationService.getProperty(property);
+        try {
+            configurationService.setProperty(property, "true");
+            metadataAuthorityService.clearCache();
+            context.turnOffAuthorisationSystem();
+            parentCommunity = CommunityBuilder.createCommunity(context)
+                                              .withName("Parent Community")
+                                              .build();
+            Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                     .withName("Collection")
+                                                     .build();
+            String author = "Vannini, Alessandro";
+            Item item = ItemBuilder.createItem(context, collection)
+                                   .withTitle("Authority browse test")
+                                   .withIssueDate("2024-01-15")
+                                   .withAuthor(author, "1824", 600)
+                                   .build();
+            context.restoreAuthSystemState();
 
-        getClient().perform(get("/api/discover/browses/author/items")
-                                .param("filterValue", author))
-                   .andExpect(status().isOk())
-                   .andExpect(jsonPath("$.page.totalElements", is(1)))
-                   .andExpect(jsonPath("$._embedded.items[0].uuid", is(item.getID().toString())));
+            getClient().perform(get("/api/discover/browses/author/items")
+                                    .param("filterValue", author))
+                       .andExpect(status().isOk())
+                       .andExpect(jsonPath("$.page.totalElements", is(1)))
+                       .andExpect(jsonPath("$._embedded.items[0].uuid", is(item.getID().toString())));
 
-        getClient().perform(get("/api/discover/browses/author/items")
-                                .param("filterAuthority", "1824"))
-                   .andExpect(status().isOk())
-                   .andExpect(jsonPath("$.page.totalElements", is(1)))
-                   .andExpect(jsonPath("$._embedded.items[0].uuid", is(item.getID().toString())));
+            getClient().perform(get("/api/discover/browses/author/items")
+                                    .param("filterAuthority", "1824"))
+                       .andExpect(status().isOk())
+                       .andExpect(jsonPath("$.page.totalElements", is(1)))
+                       .andExpect(jsonPath("$._embedded.items[0].uuid", is(item.getID().toString())));
+        } finally {
+            configurationService.setProperty(property, previous);
+            metadataAuthorityService.clearCache();
+        }
     }
 
     @Test
