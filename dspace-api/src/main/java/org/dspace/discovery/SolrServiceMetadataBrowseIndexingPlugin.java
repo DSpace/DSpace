@@ -161,6 +161,10 @@ public class SolrServiceMetadataBrowseIndexingPlugin implements SolrServiceIndex
                                     // confidence) authority key?
                                     if ((ignoreAuthority && !bi.isAuthorityIndex())
                                             || (val.getAuthority() != null && val.getConfidence() >= minConfidence)) {
+                                        // Regular browse also supports exact lookups by the stored display value.
+                                        if (!bi.isAuthorityIndex()) {
+                                            distFVal.add(val.getValue());
+                                        }
                                         distFAuths.add(val.getAuthority());
                                         distValuesForAC.add(val.getValue());
 

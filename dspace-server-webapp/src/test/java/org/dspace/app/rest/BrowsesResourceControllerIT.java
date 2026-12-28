@@ -446,6 +446,41 @@ public class BrowsesResourceControllerIT extends AbstractControllerIntegrationTe
                 )));
     }
 
+    /**
+     * A regular author browse must find the same item by name and by authority key.
+     *
+     * @throws Exception if the item setup or browse request fails
+     */
+    @Test
+    public void browseAuthorWithAuthorityByValueAndKey() throws Exception {
+        context.turnOffAuthorisationSystem();
+        parentCommunity = CommunityBuilder.createCommunity(context)
+                                          .withName("Parent Community")
+                                          .build();
+        Collection collection = CollectionBuilder.createCollection(context, parentCommunity)
+                                                 .withName("Collection")
+                                                 .build();
+        String author = "Vannini, Alessandro";
+        Item item = ItemBuilder.createItem(context, collection)
+                               .withTitle("Authority browse test")
+                               .withIssueDate("2024-01-15")
+                               .withAuthor(author, "1824", 600)
+                               .build();
+        context.restoreAuthSystemState();
+
+        getClient().perform(get("/api/discover/browses/author/items")
+                                .param("filterValue", author))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(1)))
+                   .andExpect(jsonPath("$._embedded.items[0].uuid", is(item.getID().toString())));
+
+        getClient().perform(get("/api/discover/browses/author/items")
+                                .param("filterAuthority", "1824"))
+                   .andExpect(status().isOk())
+                   .andExpect(jsonPath("$.page.totalElements", is(1)))
+                   .andExpect(jsonPath("$._embedded.items[0].uuid", is(item.getID().toString())));
+    }
+
     @Test
     public void findBrowseBySubjectEntriesWithAuthority() throws Exception {
         configurationService.setProperty("choices.plugin.dc.subject",
