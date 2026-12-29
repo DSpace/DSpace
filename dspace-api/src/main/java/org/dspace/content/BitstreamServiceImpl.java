@@ -48,6 +48,7 @@ import org.dspace.event.Event;
 import org.dspace.event.EventDetail;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.factory.DSpaceServicesFactory;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 import org.dspace.storage.bitstore.service.BitstreamStorageService;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -477,6 +478,13 @@ public class BitstreamServiceImpl extends DSpaceObjectServiceImpl<Bitstream> imp
         throws IOException, SQLException, AuthorizeException {
         authorizeService.authorizeAction(context, bitstream, Constants.READ);
         return bitstreamStorageService.retrieveRange(context, bitstream, offset, length);
+    }
+
+    @Override
+    public RangeReader prepareRangeReader(Context context, Bitstream bitstream)
+        throws IOException, SQLException, AuthorizeException {
+        authorizeService.authorizeAction(context, bitstream, Constants.READ);
+        return bitstreamStorageService.prepareRangeReader(bitstream);
     }
 
     @Override

@@ -17,6 +17,7 @@ import jakarta.annotation.Nullable;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.Bitstream;
 import org.dspace.core.Context;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 
 /**
  * <P>
@@ -152,6 +153,9 @@ public interface BitstreamStorageService {
      * @throws IOException If the assetstore cannot be determined
      */
     public boolean supportsRange(Bitstream bitstream) throws IOException;
+
+    /** Resolve the store for a previously authorized bitstream without opening a stream. */
+    RangeReader prepareRangeReader(Bitstream bitstream) throws IOException;
 
     /**
      * Clean up the bitstream storage area. This method deletes any bitstreams

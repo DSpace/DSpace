@@ -15,7 +15,9 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.UUID;
@@ -45,6 +47,7 @@ import org.dspace.disseminate.service.CitationDocumentService;
 import org.dspace.eperson.EPerson;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.EventService;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 import org.dspace.usage.UsageEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
@@ -80,6 +83,9 @@ public class BitstreamRestController {
 
     private static final Logger log = org.apache.logging.log4j.LogManager
             .getLogger(BitstreamRestController.class);
+
+    // Bound the number of backend GETs triggered by one request.
+    private static final int MAX_NATIVE_RANGES = 16;
 
     //Most file systems are configured to use block sizes of 4096 or 8192 and our buffer should be a multiple of that.
     private static final int BUFFER_SIZE = 4096 * 10;
@@ -293,29 +299,32 @@ public class BitstreamRestController {
                         return ResponseEntity.status(416).header(HttpHeaders.CONTENT_RANGE, "bytes */" + filesize)
                                              .build();
                     }
-                    // Optimize single-range requests only.
-                    if (ranges.size() == 1) {
-                        long start;
-                        long end;
-                        try {
-                            if (filesize <= 0) {
-                                throw new IllegalArgumentException("Empty bitstream");
+                    List<ByteSpan> spans = new ArrayList<>();
+                    if (filesize > 0 && ranges.size() <= MAX_NATIVE_RANGES) {
+                        for (HttpRange range : ranges) {
+                            long start = range.getRangeStart(filesize);
+                            long end = range.getRangeEnd(filesize);
+                            if (start >= 0 && start <= end && end < filesize) {
+                                spans.add(new ByteSpan(start, end));
                             }
-                            HttpRange range = ranges.get(0);
-                            start = range.getRangeStart(filesize);
-                            end = range.getRangeEnd(filesize);
-                            if (start < 0 || start >= filesize || end < start || end >= filesize) {
-                                throw new IllegalArgumentException("Invalid byte range");
-                            }
-                        } catch (IllegalArgumentException e) {
-                            context.complete();
-                            return ResponseEntity.status(416).header(HttpHeaders.CONTENT_RANGE, "bytes */" + filesize)
-                                                 .build();
                         }
-                        long length = end - start + 1;
-                        sendNativeRange(context, bit, start, length, filesize, httpHeaders, response);
-                        return null;
                     }
+                    if (spans.isEmpty()) {
+                        context.complete();
+                        return ResponseEntity.status(416).header(HttpHeaders.CONTENT_RANGE, "bytes */" + filesize)
+                                             .build();
+                    }
+                    if (spans.size() == 1) {
+                        ByteSpan span = spans.get(0);
+                        sendNativeRange(context, bit, span.start(), span.length(), filesize, httpHeaders, response);
+                    } else {
+                        sendNativeMultipart(context, bit, spans, filesize, httpHeaders, response);
+                    }
+                    return null;
+                }
+                // Spring determines the final length when converting a Resource to regions.
+                if (StringUtils.isNotBlank(rangeHeader)) {
+                    httpHeaders.remove(HttpHeaders.CONTENT_LENGTH);
                 }
                 // Existing DSpace download mechanism.
                 context.complete();
@@ -371,21 +380,82 @@ public class BitstreamRestController {
             response.setHeader(HttpHeaders.CONTENT_RANGE, "bytes " + offset + "-" + end + "/" + totalSize);
             response.setContentLengthLong(length);
             OutputStream output = response.getOutputStream();
-            byte[] buffer = new byte[BUFFER_SIZE];
-            long remaining = length;
-            while (remaining > 0) {
-                int bytesToRead = (int) Math.min(buffer.length, remaining);
-
-                int bytesRead = input.read(buffer, 0, bytesToRead);
-
-                if (bytesRead == -1) {
-                    throw new EOFException("Unexpected end of S3 range stream");
-                }
-                output.write(buffer, 0, bytesRead);
-                remaining -= bytesRead;
-            }
+            copyRange(input, output, length, new byte[BUFFER_SIZE]);
             output.flush();
         }
+    }
+
+    private record ByteSpan(long start, long end) {
+        long length() {
+            return end - start + 1;
+        }
+    }
+
+    private static void copyRange(InputStream input, OutputStream output, long remaining, byte[] buffer)
+        throws IOException {
+        while (remaining > 0) {
+            int read = input.read(buffer, 0, (int) Math.min(buffer.length, remaining));
+            if (read < 0) {
+                throw new EOFException("Unexpected end of S3 range stream");
+            }
+            output.write(buffer, 0, read);
+            remaining -= read;
+        }
+    }
+
+    /**
+     * Stream one authorized range at a time. Count the same framing bytes that we write.
+     */
+    private void sendNativeMultipart(Context context, Bitstream bitstream, List<ByteSpan> spans, long size,
+                                     HttpHeaders headers, HttpServletResponse response)
+        throws IOException, SQLException, AuthorizeException {
+        final RangeReader reader;
+        final UUID id;
+        try {
+            id = bitstream.getID();
+            reader = bitstreamService.prepareRangeReader(context, bitstream);
+        } finally {
+            // Complete even if authorization or store resolution fails, before any S3 GET or client write.
+            context.complete();
+        }
+
+        String boundary = "dspace-" + UUID.randomUUID();
+        String type = headers.getFirst(HttpHeaders.CONTENT_TYPE);
+        if (StringUtils.isBlank(type) || type.contains("\r") || type.contains("\n")) {
+            type = "application/octet-stream";
+        }
+        byte[] closing = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
+        long length = closing.length;
+        List<byte[]> prefixes = new ArrayList<>();
+        for (ByteSpan span : spans) {
+            String delimiter = prefixes.isEmpty() ? "--" : "\r\n--";
+            byte[] prefix = (delimiter + boundary + "\r\nContent-Type: " + type
+                + "\r\nContent-Range: bytes " + span.start() + "-" + span.end() + "/" + size + "\r\n\r\n")
+                .getBytes(StandardCharsets.US_ASCII);
+            prefixes.add(prefix);
+            length = Math.addExact(Math.addExact(length, prefix.length), span.length());
+        }
+
+        byte[] buffer = new byte[BUFFER_SIZE];
+        for (int i = 0; i < spans.size(); i++) {
+            ByteSpan span = spans.get(i);
+            log.debug("Native multipart retrieval: bitstream={}, offset={}, length={}, totalSize={}",
+                      id, span.start(), span.length(), size);
+            try (InputStream input = reader.open(span.start(), span.length())) {
+                if (i == 0) {
+                    copyDownloadHeaders(headers, response);
+                    response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+                    response.setContentType("multipart/byteranges; boundary=" + boundary);
+                    response.setContentLengthLong(length);
+                }
+                OutputStream output = response.getOutputStream();
+                output.write(prefixes.get(i));
+                copyRange(input, output, span.length(), buffer);
+            }
+        }
+        OutputStream output = response.getOutputStream();
+        output.write(closing);
+        output.flush();
     }
 
     /**

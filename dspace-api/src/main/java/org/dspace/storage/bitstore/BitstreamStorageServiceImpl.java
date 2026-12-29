@@ -31,6 +31,7 @@ import org.dspace.content.service.BitstreamService;
 import org.dspace.core.Context;
 import org.dspace.core.Utils;
 import org.dspace.services.ConfigurationService;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 import org.dspace.storage.bitstore.service.BitstreamStorageService;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -240,6 +241,16 @@ public class BitstreamStorageServiceImpl implements BitstreamStorageService, Ini
             return rangeStore.getRange(bitstream, offset, length);
         }
 
+        throw new UnsupportedOperationException("Range retrieval is not supported by assetstore " + storeNumber);
+    }
+
+    @Override
+    public RangeReader prepareRangeReader(Bitstream bitstream) throws IOException {
+        int storeNumber = bitstream.getStoreNumber();
+        BitStoreService store = this.getStore(storeNumber);
+        if (store instanceof RangeReadableBitStore rangeStore) {
+            return rangeStore.prepareRangeReader(bitstream);
+        }
         throw new UnsupportedOperationException("Range retrieval is not supported by assetstore " + storeNumber);
     }
 

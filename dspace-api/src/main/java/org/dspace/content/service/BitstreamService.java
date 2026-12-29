@@ -23,6 +23,7 @@ import org.dspace.content.Collection;
 import org.dspace.content.Community;
 import org.dspace.content.Item;
 import org.dspace.core.Context;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 
 /**
  * Service interface class for the Bitstream object.
@@ -208,6 +209,10 @@ public interface BitstreamService extends DSpaceObjectService<Bitstream>, DSpace
      * @throws IOException if the assetstore cannot be determined
      */
     boolean supportsRange(Bitstream bitstream) throws IOException;
+
+    /** Check READ once and bind a reader to this bitstream for the current request only. */
+    RangeReader prepareRangeReader(Context context, Bitstream bitstream)
+        throws IOException, SQLException, AuthorizeException;
 
     /**
      * Determine if this bitstream is registered (available elsewhere on

@@ -207,7 +207,31 @@ public class BitstreamStorageServiceImplIT extends AbstractIntegrationTestWithDa
         assertFalse(bitstreamStorageService.supportsRange(bitstream));
         assertFalse(bitstreamService.supportsRange(bitstream));
         assertThrows(UnsupportedOperationException.class,
+                     () -> bitstreamStorageService.prepareRangeReader(bitstream));
+        assertThrows(UnsupportedOperationException.class,
                      () -> bitstreamStorageService.retrieveRange(context, bitstream, 1, 3));
+    }
+
+    @Test
+    public void testPreparedReaderRoutesMultipleRangesToOneStore() throws Exception {
+        RangeReadableTempDSBitStoreService rangeStore = new RangeReadableTempDSBitStoreService(tempStoreDir);
+        bitstreamStorageService.getStores().put(SOURCE_STORE, rangeStore);
+        context.turnOffAuthorisationSystem();
+        Bitstream bitstream = createBitstream("0123456789");
+        context.restoreAuthSystemState();
+
+        RangeReadableBitStore.RangeReader reader = bitstreamService.prepareRangeReader(context, bitstream);
+        assertThat(rangeStore.prepareCount, is(1));
+        assertThat(rangeStore.openCount, is(0));
+        try (InputStream last = reader.open(7, 3)) {
+            assertThat(IOUtils.toString(last, UTF_8), is("789"));
+        }
+        try (InputStream first = reader.open(0, 2)) {
+            assertThat(IOUtils.toString(first, UTF_8), is("01"));
+        }
+        assertThat(rangeStore.prepareCount, is(1));
+        assertThat(rangeStore.openCount, is(2));
+        assertThat(rangeStore.getRangeCallCount, is(0));
     }
 
     /**
@@ -287,6 +311,8 @@ public class BitstreamStorageServiceImplIT extends AbstractIntegrationTestWithDa
         try {
             assertThrows(AuthorizeException.class,
                          () -> bitstreamService.retrieveRange(context, bitstream, 1, 3));
+            assertThrows(AuthorizeException.class, () -> bitstreamService.prepareRangeReader(context, bitstream));
+            assertThat(rangeStore.prepareCount, is(0));
             assertThat(rangeStore.getRangeCallCount, is(0));
         } finally {
             context.setCurrentUser(currentUser);
@@ -375,6 +401,8 @@ public class BitstreamStorageServiceImplIT extends AbstractIntegrationTestWithDa
     class RangeReadableTempDSBitStoreService extends DSBitStoreService implements RangeReadableBitStore {
         // The number of "getRange" method calls seen so far.
         protected int getRangeCallCount = 0;
+        private int prepareCount;
+        private int openCount;
 
         /**
          * Constructor.
@@ -385,6 +413,20 @@ public class BitstreamStorageServiceImplIT extends AbstractIntegrationTestWithDa
         public RangeReadableTempDSBitStoreService(TemporaryFolder tempStoreDir) throws IOException {
             super();
             setBaseDir(tempStoreDir.newFolder());
+        }
+
+        @Override
+        public RangeReader prepareRangeReader(Bitstream bitstream) throws IOException {
+            prepareCount++;
+            // Snapshot this small test fixture so the reader retains no database entity.
+            byte[] data;
+            try (InputStream input = get(bitstream)) {
+                data = IOUtils.toByteArray(input);
+            }
+            return (offset, length) -> {
+                openCount++;
+                return new ByteArrayInputStream(data, Math.toIntExact(offset), Math.toIntExact(length));
+            };
         }
 
         @Override

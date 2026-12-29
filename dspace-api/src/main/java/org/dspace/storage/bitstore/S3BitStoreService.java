@@ -18,6 +18,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -372,24 +373,33 @@ public class S3BitStoreService extends BaseBitStoreService implements RangeReada
     @Override
     public InputStream getRange(Bitstream bitstream, long offset, long length) throws IOException {
 
-        long totalSize = bitstream.getSizeBytes();
-        if (offset < 0 || length <= 0 || offset >= totalSize || length > totalSize - offset) {
-            throw new IllegalArgumentException("Invalid bitstream range");
-        }
-        long end = offset + length - 1;
+        return prepareRangeReader(bitstream).open(offset, length);
+    }
+
+    @Override
+    public RangeReader prepareRangeReader(Bitstream bitstream) {
+        final long totalSize = bitstream.getSizeBytes();
+        final UUID id = bitstream.getID();
         String key = getFullKey(bitstream.getInternalId());
         if (isRegisteredBitstream(key)) {
             key = key.substring(REGISTERED_FLAG.length());
         }
         final String objectKey = key;
-        final String range = "bytes=" + offset + "-" + end;
-        log.debug("Native S3 GET: bitstream={}, range={}", bitstream.getID(), range);
-        try {
-            return s3AsyncClient.getObject(r -> r.bucket(bucketName).key(objectKey).range(range),
-                                           AsyncResponseTransformer.toBlockingInputStream()).join();
-        } catch (CompletionException e) {
-            throw new IOException(e.getCause());
-        }
+        final String bucket = bucketName;
+        return (offset, length) -> {
+            if (offset < 0 || length <= 0 || offset >= totalSize || length > totalSize - offset) {
+                throw new IllegalArgumentException("Invalid bitstream range");
+            }
+            long end = offset + length - 1;
+            final String range = "bytes=" + offset + "-" + end;
+            log.debug("Native S3 GET: bitstream={}, range={}", id, range);
+            try {
+                return s3AsyncClient.getObject(r -> r.bucket(bucket).key(objectKey).range(range),
+                                               AsyncResponseTransformer.toBlockingInputStream()).join();
+            } catch (CompletionException e) {
+                throw new IOException(e.getCause());
+            }
+        };
     }
 
     /**

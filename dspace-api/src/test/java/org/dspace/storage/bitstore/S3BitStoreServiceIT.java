@@ -430,6 +430,45 @@ public class S3BitStoreServiceIT extends AbstractIntegrationTestWithDatabase {
     }
 
     @Test
+    public void testPreparedReaderOpensIndependentRangesOutOfOrder() throws IOException {
+        s3BitStoreService.init();
+        String content = "0123456789";
+        context.turnOffAuthorisationSystem();
+        Bitstream bitstream = createBitstream(content);
+        context.restoreAuthSystemState();
+        s3BitStoreService.put(bitstream, toInputStream(content));
+
+        RangeReadableBitStore.RangeReader reader = s3BitStoreService.prepareRangeReader(bitstream);
+        try (InputStream last = reader.open(8, 2)) {
+            assertThat(IOUtils.toString(last, UTF_8), is("89"));
+        }
+        try (InputStream first = reader.open(0, 2)) {
+            assertThat(IOUtils.toString(first, UTF_8), is("01"));
+        }
+        try (InputStream middle = reader.open(4, 2)) {
+            assertThat(IOUtils.toString(middle, UTF_8), is("45"));
+        }
+    }
+
+    @Test
+    public void testPreparedReaderValidatesEachRange() throws IOException {
+        s3BitStoreService.init();
+        context.turnOffAuthorisationSystem();
+        Bitstream bitstream = createBitstream("0123456789");
+        context.restoreAuthSystemState();
+        s3BitStoreService.put(bitstream, toInputStream("0123456789"));
+
+        RangeReadableBitStore.RangeReader reader = s3BitStoreService.prepareRangeReader(bitstream);
+        assertThrows(IllegalArgumentException.class, () -> reader.open(-1, 1));
+        assertThrows(IllegalArgumentException.class, () -> reader.open(0, 0));
+        assertThrows(IllegalArgumentException.class, () -> reader.open(10, 1));
+        assertThrows(IllegalArgumentException.class, () -> reader.open(9, Long.MAX_VALUE));
+        try (InputStream valid = reader.open(9, 1)) {
+            assertThat(IOUtils.toString(valid, UTF_8), is("9"));
+        }
+    }
+
+    @Test
     public void testGetRangeWithInvalidRange() throws IOException {
         s3BitStoreService.init();
 

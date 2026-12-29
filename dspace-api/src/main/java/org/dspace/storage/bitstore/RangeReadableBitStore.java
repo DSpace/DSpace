@@ -36,4 +36,15 @@ public interface RangeReadableBitStore {
      * @throws IllegalArgumentException if the requested range lies outside the bitstream
      */
     InputStream getRange(Bitstream bitstream, long offset, long length) throws IOException;
+
+    /** A request-scoped reader bound to one object. Close each returned stream before opening the next. */
+    @FunctionalInterface
+    interface RangeReader {
+        InputStream open(long offset, long length) throws IOException;
+    }
+
+    /** Resolve all entity-dependent data now. Never retain the Bitstream or its Context. */
+    default RangeReader prepareRangeReader(Bitstream bitstream) throws IOException {
+        throw new IOException("Assetstore does not support detached range reads");
+    }
 }
