@@ -12,6 +12,9 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+
 import org.dspace.xoai.tests.support.XmlMatcherBuilder;
 import org.junit.Test;
 
@@ -63,6 +66,44 @@ public class OpenAireXslTest extends AbstractXSLTest {
                 "/oaire:resource/datacite:creators/datacite:creator[5]/datacite:nameIdentifier" +
                         "[@schemeURI='http://orcid.org']", equalTo("")));
 
+    }
+
+    @Test
+    public void plainTextContributorsHaveTypes() throws Exception {
+        String metadata = """
+            <metadata xmlns="http://www.lyncode.com/xoai">
+              <element name="dc">
+                <element name="contributor">
+                  <element name="editor">
+                    <element name="none"><field name="value">editor name</field></element>
+                  </element>
+                  <element name="advisor">
+                    <element name="none"><field name="value">advisor name</field></element>
+                  </element>
+                  <element name="supervisor">
+                    <element name="none"><field name="value">supervisor name</field></element>
+                  </element>
+                  <element name="illustrator">
+                    <element name="none"><field name="value">illustrator name</field></element>
+                  </element>
+                  <element name="author">
+                    <element name="none"><field name="value">author name</field></element>
+                  </element>
+                </element>
+              </element>
+            </metadata>
+            """;
+        String result = apply("oai_openaire.xsl")
+                .to(new ByteArrayInputStream(metadata.getBytes(StandardCharsets.UTF_8)));
+        String contributor = "/oaire:resource/datacite:contributors/datacite:contributor";
+        assertThat(result, openAire().withXPath(
+                contributor + "[datacite:contributorName='editor name']/@contributorType", equalTo("Editor")));
+        assertThat(result, openAire().withXPath(
+                contributor + "[datacite:contributorName='advisor name']/@contributorType", equalTo("Supervisor")));
+        assertThat(result, openAire().withXPath(
+                contributor + "[datacite:contributorName='supervisor name']/@contributorType", equalTo("Supervisor")));
+        assertThat(result, openAire().withXPath(
+                contributor + "[datacite:contributorName='illustrator name']/@contributorType", equalTo("Other")));
     }
 
     private XmlMatcherBuilder openAire() {
