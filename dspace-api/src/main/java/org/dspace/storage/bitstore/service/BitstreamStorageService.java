@@ -17,6 +17,7 @@ import jakarta.annotation.Nullable;
 import org.dspace.authorize.AuthorizeException;
 import org.dspace.content.Bitstream;
 import org.dspace.core.Context;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 
 /**
  * <P>
@@ -125,6 +126,36 @@ public interface BitstreamStorageService {
      */
     public InputStream retrieve(Context context, Bitstream bitstream)
         throws SQLException, IOException;
+
+    /**
+     * Retrieve a byte range of a bitstream from an assetstore implementing
+     * {@link org.dspace.storage.bitstore.RangeReadableBitStore}.
+     * The caller is responsible for closing the returned stream.
+     *
+     * @param context   The current context
+     * @param bitstream The bitstream to retrieve
+     * @param offset    zero-based position of the first byte to return
+     * @param length    number of bytes to return, starting at {@code offset}
+     * @return an input stream containing exactly the requested bytes
+     * @throws IOException                   If a problem occurs while retrieving the bits
+     * @throws IllegalArgumentException      If the requested range lies outside the bitstream
+     * @throws UnsupportedOperationException If the assetstore does not support range retrieval
+     */
+    public InputStream retrieveRange(Context context, Bitstream bitstream, long offset, long length)
+        throws IOException;
+
+    /**
+     * Check whether the assetstore of the given bitstream supports native byte range
+     * retrieval, i.e. whether it implements {@link org.dspace.storage.bitstore.RangeReadableBitStore}.
+     *
+     * @param bitstream The bitstream to check
+     * @return true if {@link #retrieveRange} can be used for this bitstream, false otherwise
+     * @throws IOException If the assetstore cannot be determined
+     */
+    public boolean supportsRange(Bitstream bitstream) throws IOException;
+
+    /** Resolve the store for a previously authorized bitstream without opening a stream. */
+    RangeReader prepareRangeReader(Bitstream bitstream) throws IOException;
 
     /**
      * Clean up the bitstream storage area. This method deletes any bitstreams

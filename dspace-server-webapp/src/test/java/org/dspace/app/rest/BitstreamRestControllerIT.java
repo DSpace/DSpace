@@ -24,13 +24,17 @@ import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.springframework.data.rest.webmvc.RestMediaTypes.TEXT_URI_LIST_VALUE;
@@ -53,14 +57,17 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Period;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.catalina.connector.ClientAbortException;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.CharEncoding;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
@@ -72,6 +79,7 @@ import org.dspace.app.requestitem.service.RequestItemService;
 import org.dspace.app.rest.model.RequestItemRest;
 import org.dspace.app.rest.repository.WorkflowItemItemLinkRepository;
 import org.dspace.app.rest.test.AbstractControllerIntegrationTest;
+import org.dspace.app.rest.utils.ContextUtil;
 import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.authorize.service.ResourcePolicyService;
 import org.dspace.builder.BitstreamBuilder;
@@ -92,6 +100,7 @@ import org.dspace.content.service.BitstreamFormatService;
 import org.dspace.content.service.BitstreamService;
 import org.dspace.content.service.CollectionService;
 import org.dspace.core.Constants;
+import org.dspace.core.Context;
 import org.dspace.core.service.PluginService;
 import org.dspace.disseminate.CitationDocumentServiceImpl;
 import org.dspace.eperson.EPerson;
@@ -101,6 +110,7 @@ import org.dspace.statistics.ObjectCount;
 import org.dspace.statistics.SolrLoggerServiceImpl;
 import org.dspace.statistics.factory.StatisticsServiceFactory;
 import org.dspace.statistics.service.SolrLoggerService;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 import org.dspace.storage.bitstore.factory.StorageServiceFactory;
 import org.dspace.storage.bitstore.service.BitstreamStorageService;
 import org.junit.Before;
@@ -108,8 +118,11 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Integration test to test the /api/core/bitstreams/[id]/* endpoints
@@ -2116,6 +2129,468 @@ public class BitstreamRestControllerIT extends AbstractControllerIntegrationTest
                                .description("InputStream should have been closed after HEAD request"))
                        .close();
             }
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    /**
+     * Create a public bitstream with the content "0123456789" for the native range retrieval tests.
+     */
+    private Bitstream createRangeTestBitstream() throws Exception {
+        return createRangeTestBitstream("0123456789".getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private Bitstream createRangeTestBitstream(byte[] bytes) throws Exception {
+        context.turnOffAuthorisationSystem();
+        Community community = CommunityBuilder.createCommunity(context).build();
+        Collection collection = CollectionBuilder.createCollection(context, community).build();
+        Item item = ItemBuilder.createItem(context, collection).withTitle("Range item").build();
+        Bitstream rangeBitstream;
+        try (InputStream is = new ByteArrayInputStream(bytes)) {
+            rangeBitstream = BitstreamBuilder.createBitstream(context, item, is)
+                                             .withName("Range bitstream")
+                                             .withMimeType("text/plain")
+                                             .build();
+        }
+        context.restoreAuthSystemState();
+        return rangeBitstream;
+    }
+
+    /**
+     * Create a spy of the BitstreamStorageService which simulates an assetstore supporting native
+     * range retrieval (like S3) and install it in the BitstreamService.
+     */
+    private BitstreamStorageService installRangeReadableStorageServiceSpy(BitstreamStorageService originalService)
+        throws Exception {
+        byte[] content = "0123456789".getBytes(StandardCharsets.UTF_8);
+        BitstreamStorageService spyService = spy(originalService);
+        doReturn(true).when(spyService).supportsRange(any(Bitstream.class));
+        doAnswer(invocation -> {
+            long offset = invocation.getArgument(2);
+            long length = invocation.getArgument(3);
+            return new ByteArrayInputStream(Arrays.copyOfRange(content, (int) offset, (int) (offset + length)));
+        }).when(spyService).retrieveRange(any(), any(Bitstream.class), anyLong(), anyLong());
+        ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", spyService);
+        return spyService;
+    }
+
+    @Test
+    public void nativeRangeRetrievalSingleRangeTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        try {
+            // A range in the middle of the bitstream
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=1-3"))
+                       .andExpect(status().is(206))
+                       .andExpect(header().longValue("Content-Length", 3))
+                       .andExpect(header().string("Accept-Ranges", "bytes"))
+                       .andExpect(header().string("ETag", "\"" + rangeBitstream.getChecksum() + "\""))
+                       .andExpect(header().string("Content-Range", "bytes 1-3/10"))
+                       .andExpect(content().bytes("123".getBytes()));
+
+            // An open ended range
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=4-"))
+                       .andExpect(status().is(206))
+                       .andExpect(header().longValue("Content-Length", 6))
+                       .andExpect(header().string("Content-Range", "bytes 4-9/10"))
+                       .andExpect(content().bytes("456789".getBytes()));
+
+            // A suffix range (the last 4 bytes)
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=-4"))
+                       .andExpect(status().is(206))
+                       .andExpect(header().longValue("Content-Length", 4))
+                       .andExpect(header().string("Content-Range", "bytes 6-9/10"))
+                       .andExpect(content().bytes("6789".getBytes()));
+
+            // An end position beyond the end of the bitstream is limited to the bitstream size
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=8-100"))
+                       .andExpect(status().is(206))
+                       .andExpect(header().longValue("Content-Length", 2))
+                       .andExpect(header().string("Content-Range", "bytes 8-9/10"))
+                       .andExpect(content().bytes("89".getBytes()));
+
+            // Only the requested bytes were retrieved from the assetstore, never the complete file
+            Mockito.verify(spyService).retrieveRange(any(), eq(rangeBitstream), eq(1L), eq(3L));
+            Mockito.verify(spyService).retrieveRange(any(), eq(rangeBitstream), eq(4L), eq(6L));
+            Mockito.verify(spyService).retrieveRange(any(), eq(rangeBitstream), eq(6L), eq(4L));
+            Mockito.verify(spyService).retrieveRange(any(), eq(rangeBitstream), eq(8L), eq(2L));
+            Mockito.verify(spyService, never()).retrieve(any(), eq(rangeBitstream));
+
+            // No statistics record is logged for Range requests
+            checkNumberOfStatsRecords(rangeBitstream, 0);
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalUnsatisfiableRangeTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        try {
+            // Start position beyond the end of the bitstream
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=20-30"))
+                       .andExpect(status().is(416))
+                       .andExpect(header().string("Content-Range", "bytes */10"));
+
+            // End position before start position
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=5-2"))
+                       .andExpect(status().is(416))
+                       .andExpect(header().string("Content-Range", "bytes */10"));
+
+            // Malformed Range header
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=abc"))
+                       .andExpect(status().is(416))
+                       .andExpect(header().string("Content-Range", "bytes */10"));
+
+            Mockito.verify(spyService, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    private void assertMultipart(MockHttpServletResponse response, String etag, byte[] source,
+                                 int... bounds) {
+        var type = parseMediaType(response.getContentType());
+        assertEquals("multipart", type.getType());
+        assertEquals("byteranges", type.getSubtype());
+        String boundary = type.getParameter("boundary");
+        assertTrue(StringUtils.isNotBlank(boundary));
+        String delimiter = "--" + StringUtils.strip(boundary, "\"");
+        assertFalse(response.containsHeader("Content-Range"));
+        assertEquals(etag, response.getHeader("ETag"));
+        byte[] body = response.getContentAsByteArray();
+        assertEquals(String.valueOf(body.length), response.getHeader("Content-Length"));
+
+        // ISO-8859-1 preserves byte positions. Compare payload bytes separately from MIME headers.
+        String wire = new String(body, StandardCharsets.ISO_8859_1);
+        int cursor = 0;
+        for (int i = 0; i < bounds.length; i += 2) {
+            int start = bounds[i];
+            int end = bounds[i + 1];
+            assertTrue(wire.startsWith(delimiter + "\r\n", cursor));
+            int split = wire.indexOf("\r\n\r\n", cursor);
+            assertTrue(split > cursor);
+            String headers = wire.substring(cursor + delimiter.length() + 2, split);
+            String range = "Content-Range: bytes " + start + "-" + end + "/" + source.length;
+            assertTrue(headers.lines().anyMatch(range::equalsIgnoreCase));
+            assertTrue(headers.lines().anyMatch(line -> line.matches("(?i)Content-Type: text/plain(;.*)?")));
+            int data = split + 4;
+            int next = data + end - start + 1;
+            assertArrayEquals(Arrays.copyOfRange(source, start, end + 1), Arrays.copyOfRange(body, data, next));
+            assertTrue(wire.startsWith("\r\n", next));
+            cursor = next + 2;
+        }
+        assertEquals(delimiter + "--\r\n", wire.substring(cursor));
+    }
+
+    @Test
+    public void nativeMultipleRangesTest() throws Exception {
+        checkNativeMultipart(false);
+    }
+
+    @Test
+    public void nativeMultipleRangesOutOfOrderWithMatchingIfRangeTest() throws Exception {
+        checkNativeMultipart(true);
+    }
+
+    private void checkNativeMultipart(boolean conditional) throws Exception {
+        // Include NUL, CRLF and non-UTF-8 data to catch accidental text conversions.
+        byte[] source = {0, (byte) 0xff, 2, 3, 13, 10, 6, 7, (byte) 0x80, 9};
+        Bitstream bit = createRangeTestBitstream(source);
+        String etag = "\"" + bit.getChecksum() + "\"";
+        BitstreamStorageService original = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService storage = installRangeReadableStorageServiceSpy(original);
+        try {
+            RangeReader reader = Mockito.mock(RangeReader.class);
+            AtomicReference<Context> requestContext = new AtomicReference<>();
+            doAnswer(call -> {
+                var attributes = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
+                Context current = ContextUtil.obtainContext(attributes.getRequest());
+                assertTrue(current.isValid());
+                requestContext.set(current);
+                return reader;
+            }).when(storage).prepareRangeReader(bit);
+
+            AtomicReference<InputStream> previous = new AtomicReference<>();
+            doAnswer(call -> {
+                assertFalse(requestContext.get().isValid());
+                if (previous.get() != null) {
+                    Mockito.verify(previous.get()).close();
+                }
+                int offset = Math.toIntExact(call.<Long>getArgument(0));
+                int length = Math.toIntExact(call.<Long>getArgument(1));
+                InputStream stream = spy(new ByteArrayInputStream(source, offset, length));
+                previous.set(stream);
+                return stream;
+            }).when(reader).open(anyLong(), anyLong());
+
+            var request = get("/api/core/bitstreams/" + bit.getID() + "/content");
+            if (conditional) {
+                request.header("If-Range", etag);
+            }
+            request.header("Range", conditional ? "bytes=-2,0-1,4-5" : "bytes=0-1,4-5,8-");
+            var response = getClient().perform(request).andExpect(status().is(206))
+                                      .andReturn().getResponse();
+            int[] bounds = conditional ? new int[] {8, 9, 0, 1, 4, 5} : new int[] {0, 1, 4, 5, 8, 9};
+            assertMultipart(response, etag, source, bounds);
+            Mockito.verify(storage).prepareRangeReader(bit);
+            Mockito.verify(storage, never()).retrieve(any(), any());
+            Mockito.verify(storage, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+            var order = Mockito.inOrder(reader);
+            for (int i = 0; i < bounds.length; i += 2) {
+                order.verify(reader).open(bounds[i], bounds[i + 1] - bounds[i] + 1L);
+            }
+            Mockito.verifyNoMoreInteractions(reader);
+            Mockito.verify(previous.get()).close();
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", original);
+        }
+    }
+
+    @Test
+    public void nativeMultipleRangesSimulatedAbortClosesStreamTest() throws Exception {
+        Bitstream bit = createRangeTestBitstream();
+        BitstreamStorageService original = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService storage = installRangeReadableStorageServiceSpy(original);
+        try {
+            RangeReader reader = Mockito.mock(RangeReader.class);
+            doReturn(reader).when(storage).prepareRangeReader(bit);
+            InputStream stream = Mockito.mock(InputStream.class);
+            // Inject an abort during the first copy. No later range may be opened.
+            Mockito.when(stream.read(any(byte[].class), Mockito.anyInt(), Mockito.anyInt()))
+                   .thenThrow(new ClientAbortException("Simulated disconnect"));
+            doReturn(stream).when(reader).open(0L, 2L);
+            getClient().perform(get("/api/core/bitstreams/" + bit.getID() + "/content")
+                                    .header("Range", "bytes=0-1,4-5"));
+            Mockito.verify(stream).close();
+            Mockito.verify(reader).open(0L, 2L);
+            Mockito.verifyNoMoreInteractions(reader);
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", original);
+        }
+    }
+
+    @Test
+    public void nativeMultipleRangesFailedIfRangeReturnsFullBodyTest() throws Exception {
+        Bitstream bit = createRangeTestBitstream();
+        BitstreamStorageService original = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService storage = installRangeReadableStorageServiceSpy(original);
+        try {
+            for (String validator : new String[] {"\"stale\"", "W/\"" + bit.getChecksum() + "\""}) {
+                for (String range : new String[] {"bytes=0-1,4-5", "bytes=20-21,30-31"}) {
+                    getClient().perform(get("/api/core/bitstreams/" + bit.getID() + "/content")
+                                            .header("Range", range).header("If-Range", validator))
+                               .andExpect(status().isOk())
+                               .andExpect(header().doesNotExist("Content-Range"))
+                               .andExpect(header().longValue("Content-Length", 10))
+                               .andExpect(content().string("0123456789"));
+                }
+            }
+            Mockito.verify(storage, never()).prepareRangeReader(any());
+            Mockito.verify(storage, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", original);
+        }
+    }
+
+    @Test
+    public void nativeMultipleRangesInvalidOrExcessiveTest() throws Exception {
+        Bitstream bit = createRangeTestBitstream();
+        BitstreamStorageService original = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService storage = installRangeReadableStorageServiceSpy(original);
+        try {
+            for (String ranges : new String[] {"10-12,20-", "0-1,abc", "0-0,".repeat(16) + "0-0"}) {
+                getClient().perform(get("/api/core/bitstreams/" + bit.getID() + "/content")
+                                        .header("Range", "bytes=" + ranges))
+                           .andExpect(status().is(416))
+                           .andExpect(header().string("Content-Range", "bytes */10"));
+            }
+            Mockito.verify(storage, never()).prepareRangeReader(any());
+            Mockito.verify(storage, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+            Mockito.verify(storage, never()).retrieve(any(), any());
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", original);
+        }
+    }
+
+    @Test
+    public void nativeMultipleRangesOnlyOneSatisfiableTest() throws Exception {
+        Bitstream bit = createRangeTestBitstream();
+        BitstreamStorageService original = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService storage = installRangeReadableStorageServiceSpy(original);
+        try {
+            getClient().perform(get("/api/core/bitstreams/" + bit.getID() + "/content")
+                                    .header("Range", "bytes=10-12,1-3,20-"))
+                       .andExpect(status().is(206))
+                       .andExpect(header().string("Content-Range", "bytes 1-3/10"))
+                       .andExpect(header().longValue("Content-Length", 3))
+                       .andExpect(content().string("123"));
+            Mockito.verify(storage).retrieveRange(any(), eq(bit), eq(1L), eq(3L));
+            Mockito.verify(storage, never()).prepareRangeReader(any());
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", original);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalWithMatchingIfRangeHeaderTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        try {
+            // The strong ETag matches, so only the requested range is retrieved
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=1-3")
+                                    .header("If-Range", "\"" + rangeBitstream.getChecksum() + "\""))
+                       .andExpect(status().is(206))
+                       .andExpect(header().longValue("Content-Length", 3))
+                       .andExpect(header().string("ETag", "\"" + rangeBitstream.getChecksum() + "\""))
+                       .andExpect(header().string("Content-Range", "bytes 1-3/10"))
+                       .andExpect(content().bytes("123".getBytes()));
+
+            Mockito.verify(spyService).retrieveRange(any(), eq(rangeBitstream), eq(1L), eq(3L));
+            Mockito.verify(spyService, never()).retrieve(any(), eq(rangeBitstream));
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalNotUsedWhenIfRangeHeaderDoesNotMatchTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        String[] validators = {
+            "\"invalid-etag\"",
+            // Weak ETags never match, because If-Range requires a strong comparison
+            "W/\"" + rangeBitstream.getChecksum() + "\"",
+            // Dates are not accepted as validator
+            "Wed, 21 Oct 2065 07:28:00 GMT"
+        };
+        try {
+            for (String validator : validators) {
+                // The Range header is ignored and the complete bitstream is returned, even for an invalid range
+                for (String range : new String[] {"bytes=1-3", "bytes=20-30"}) {
+                    getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                            .header("Range", range)
+                                            .header("If-Range", validator))
+                               .andExpect(status().isOk())
+                               .andExpect(header().longValue("Content-Length", 10))
+                               .andExpect(header().doesNotExist("Content-Range"))
+                               .andExpect(content().bytes("0123456789".getBytes()));
+                }
+            }
+
+            Mockito.verify(spyService, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalNotUsedWithoutRangeHeaderOrForHeadRequestTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        try {
+            // A regular download returns the complete bitstream
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content"))
+                       .andExpect(status().isOk())
+                       .andExpect(content().bytes("0123456789".getBytes()));
+
+            // A HEAD request does not retrieve any content
+            getClient().perform(head("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=1-3"))
+                       .andExpect(status().isOk());
+
+            Mockito.verify(spyService, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalNotUsedWhenAssetstoreDoesNotSupportRangeTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = spy(originalService);
+        ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", spyService);
+        try {
+            // The default (file system) assetstore does not support native range retrieval
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=1-3"))
+                       .andExpect(status().is(206))
+                       .andExpect(header().string("Content-Range", "bytes 1-3/10"))
+                       .andExpect(content().bytes("123".getBytes()));
+
+            Mockito.verify(spyService, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+        } finally {
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalNotUsedWhenAuthorBypassIsEnabledTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        configurationService.setProperty("core.authorization.bitstream.author.bypass-restrictions", "true");
+        try {
+            // With the author bypass enabled, the default download mechanism is used
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=1-3"))
+                       .andExpect(status().is(206))
+                       .andExpect(header().string("Content-Range", "bytes 1-3/10"))
+                       .andExpect(content().bytes("123".getBytes()));
+
+            Mockito.verify(spyService, never()).retrieveRange(any(), any(), anyLong(), anyLong());
+        } finally {
+            configurationService.setProperty("core.authorization.bitstream.author.bypass-restrictions", "false");
+            ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
+        }
+    }
+
+    @Test
+    public void nativeRangeRetrievalOfRestrictedBitstreamTest() throws Exception {
+        Bitstream rangeBitstream = createRangeTestBitstream();
+        context.turnOffAuthorisationSystem();
+        // Restrict the bitstream to administrators
+        authorizeService.removeAllPolicies(context, rangeBitstream);
+        context.restoreAuthSystemState();
+
+        BitstreamStorageService originalService = StorageServiceFactory.getInstance().getBitstreamStorageService();
+        BitstreamStorageService spyService = installRangeReadableStorageServiceSpy(originalService);
+        try {
+            // Anonymous users cannot retrieve a range of a restricted bitstream
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=1-3"))
+                       .andExpect(status().isUnauthorized());
+
+            getClient().perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                    .header("Range", "bytes=0-1,4-5"))
+                       .andExpect(status().isUnauthorized());
+            Mockito.verify(spyService, never()).prepareRangeReader(any());
+
+            // Administrators can
+            String adminToken = getAuthToken(admin.getEmail(), password);
+            getClient(adminToken).perform(get("/api/core/bitstreams/" + rangeBitstream.getID() + "/content")
+                                              .header("Range", "bytes=1-3"))
+                                 .andExpect(status().is(206))
+                                 .andExpect(header().string("Content-Range", "bytes 1-3/10"))
+                                 .andExpect(content().bytes("123".getBytes()));
+
+            Mockito.verify(spyService, times(1)).retrieveRange(any(), eq(rangeBitstream), eq(1L), eq(3L));
         } finally {
             ReflectionTestUtils.setField(bitstreamService, "bitstreamStorageService", originalService);
         }

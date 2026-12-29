@@ -31,6 +31,7 @@ import org.dspace.content.service.BitstreamService;
 import org.dspace.core.Context;
 import org.dspace.core.Utils;
 import org.dspace.services.ConfigurationService;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 import org.dspace.storage.bitstore.service.BitstreamStorageService;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -223,6 +224,40 @@ public class BitstreamStorageServiceImpl implements BitstreamStorageService, Ini
         throws SQLException, IOException {
         Integer storeNumber = bitstream.getStoreNumber();
         return this.getStore(storeNumber).get(bitstream);
+    }
+
+    @Override
+    public InputStream retrieveRange(Context context, Bitstream bitstream, long offset, long length)
+        throws IOException {
+
+        long size = bitstream.getSizeBytes();
+        if (offset < 0 || length <= 0 || offset >= size || length > size - offset) {
+            throw new IllegalArgumentException("Invalid bitstream range");
+        }
+
+        int storeNumber = bitstream.getStoreNumber();
+        BitStoreService store = this.getStore(storeNumber);
+        if (store instanceof RangeReadableBitStore rangeStore) {
+            return rangeStore.getRange(bitstream, offset, length);
+        }
+
+        throw new UnsupportedOperationException("Range retrieval is not supported by assetstore " + storeNumber);
+    }
+
+    @Override
+    public RangeReader prepareRangeReader(Bitstream bitstream) throws IOException {
+        int storeNumber = bitstream.getStoreNumber();
+        BitStoreService store = this.getStore(storeNumber);
+        if (store instanceof RangeReadableBitStore rangeStore) {
+            return rangeStore.prepareRangeReader(bitstream);
+        }
+        throw new UnsupportedOperationException("Range retrieval is not supported by assetstore " + storeNumber);
+    }
+
+    @Override
+    public boolean supportsRange(Bitstream bitstream) throws IOException {
+        BitStoreService store = this.getStore(bitstream.getStoreNumber());
+        return store instanceof RangeReadableBitStore;
     }
 
     @Override

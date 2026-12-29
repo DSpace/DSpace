@@ -18,6 +18,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -65,7 +66,7 @@ import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
  * @author Mark Patton
  */
 
-public class S3BitStoreService extends BaseBitStoreService {
+public class S3BitStoreService extends BaseBitStoreService implements RangeReadableBitStore {
     protected static final String DEFAULT_BUCKET_PREFIX = "dspace-asset-";
     // Prefix indicating a registered bitstream
     protected final String REGISTERED_FLAG = "-R";
@@ -355,6 +356,50 @@ public class S3BitStoreService extends BaseBitStoreService {
         } catch (CompletionException e) {
             throw new IOException(e.getCause());
         }
+    }
+
+    /**
+     * Retrieve a byte range of a bitstream from S3 using a ranged GET request
+     * ({@code Range: bytes=offset-end}), so that only the requested bytes are
+     * transferred from the object store. Registered bitstreams are supported.
+     *
+     * @param bitstream the bitstream to read from
+     * @param offset    zero-based position of the first byte to return
+     * @param length    number of bytes to return, starting at {@code offset}
+     * @return an input stream containing exactly the requested bytes
+     * @throws IOException              if the S3 request fails
+     * @throws IllegalArgumentException if the requested range lies outside the bitstream
+     */
+    @Override
+    public InputStream getRange(Bitstream bitstream, long offset, long length) throws IOException {
+
+        return prepareRangeReader(bitstream).open(offset, length);
+    }
+
+    @Override
+    public RangeReader prepareRangeReader(Bitstream bitstream) {
+        final long totalSize = bitstream.getSizeBytes();
+        final UUID id = bitstream.getID();
+        String key = getFullKey(bitstream.getInternalId());
+        if (isRegisteredBitstream(key)) {
+            key = key.substring(REGISTERED_FLAG.length());
+        }
+        final String objectKey = key;
+        final String bucket = bucketName;
+        return (offset, length) -> {
+            if (offset < 0 || length <= 0 || offset >= totalSize || length > totalSize - offset) {
+                throw new IllegalArgumentException("Invalid bitstream range");
+            }
+            long end = offset + length - 1;
+            final String range = "bytes=" + offset + "-" + end;
+            log.debug("Native S3 GET: bitstream={}, range={}", id, range);
+            try {
+                return s3AsyncClient.getObject(r -> r.bucket(bucket).key(objectKey).range(range),
+                                               AsyncResponseTransformer.toBlockingInputStream()).join();
+            } catch (CompletionException e) {
+                throw new IOException(e.getCause());
+            }
+        };
     }
 
     /**

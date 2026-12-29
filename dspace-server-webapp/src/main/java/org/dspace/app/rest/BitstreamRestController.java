@@ -11,8 +11,14 @@ import static org.dspace.app.rest.utils.ContextUtil.obtainContext;
 import static org.dspace.app.rest.utils.RegexUtils.REGEX_REQUESTMAPPING_IDENTIFIER_AS_UUID;
 import static org.springframework.web.bind.annotation.RequestMethod.PUT;
 
+import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,10 +47,12 @@ import org.dspace.disseminate.service.CitationDocumentService;
 import org.dspace.eperson.EPerson;
 import org.dspace.services.ConfigurationService;
 import org.dspace.services.EventService;
+import org.dspace.storage.bitstore.RangeReadableBitStore.RangeReader;
 import org.dspace.usage.UsageEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRange;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -75,6 +83,9 @@ public class BitstreamRestController {
 
     private static final Logger log = org.apache.logging.log4j.LogManager
             .getLogger(BitstreamRestController.class);
+
+    // Bound the number of backend GETs triggered by one request.
+    private static final int MAX_NATIVE_RANGES = 16;
 
     //Most file systems are configured to use block sizes of 4096 or 8192 and our buffer should be a multiple of that.
     private static final int BUFFER_SIZE = 4096 * 10;
@@ -189,6 +200,9 @@ public class BitstreamRestController {
             // Generate a special bitstream resource stream depending on whether we are accessing by token
             // or eperson / group access
             org.dspace.app.rest.utils.BitstreamResource bitstreamResource;
+            // Check configuration to determine if authors can bypass authorization for restricted bitstreams
+            boolean skipAuth = configurationService.getBooleanProperty(
+                    "core.authorization.bitstream.author.bypass-restrictions", false);
             if (authorizedByAccessToken) {
                 // Get input stream using temporary privileged context
                 bitstreamResource = new org.dspace.app.rest.utils.BitstreamResourceAccessByToken(name, uuid,
@@ -196,18 +210,15 @@ public class BitstreamRestController {
                                 context.getSpecialGroupUuids(), citationEnabledForBitstream, accessToken);
             } else {
                 // Get input stream using default user/group authorization
-                // Check configuration to determine if authors can bypass authorization for restricted bitstreams
-                boolean skipAuth = configurationService.getBooleanProperty(
-                        "core.authorization.bitstream.author.bypass-restrictions", false);
                 bitstreamResource =
                         new org.dspace.app.rest.utils.BitstreamResource(name, uuid,
                                 currentUser != null ? currentUser.getID() : null,
                                 context.getSpecialGroupUuids(), citationEnabledForBitstream, skipAuth);
             }
 
-            // We have all the data we need, close the connection to the database so that it doesn't stay open during
-            // download/streaming
-            context.complete();
+            // The database connection is still needed below to check whether the assetstore supports native
+            // range retrieval. Each branch below completes the context before the data is streamed, so that the
+            // connection doesn't stay open during download/streaming.
 
             // Set http headers
             HttpHeadersInitializer httpHeadersInitializer = new HttpHeadersInitializer()
@@ -240,20 +251,254 @@ public class BitstreamRestController {
             // Send the data
             if (httpHeadersInitializer.isValid()) {
                 HttpHeaders httpHeaders = httpHeadersInitializer.initialiseHeaders();
-
+                // HEAD requests do not require an S3 input stream.
                 if (RequestMethod.HEAD.name().equals(request.getMethod())) {
                     log.debug("HEAD request - no response body");
+                    context.complete();
                     return ResponseEntity.ok().headers(httpHeaders).build();
                 }
+                String rangeHeader = request.getHeader(HttpHeaders.RANGE);
+                // Native range retrieval for supported assetstores. Requests authorized by access token, with
+                // citation cover page or with the author bypass enabled keep using the default mechanism below,
+                // because native range retrieval always performs a regular READ authorization check.
+                if (RequestMethod.GET.name().equals(request.getMethod())
+                    && !authorizedByAccessToken
+                    && !skipAuth
+                    && !Boolean.TRUE.equals(citationEnabledForBitstream)
+                    && StringUtils.isNotBlank(rangeHeader)
+                    && bitstreamService.supportsRange(bit)) {
 
+                    // Evaluate before parsing Range: a failed If-Range also suppresses a possible 416.
+                    String ifRange = request.getHeader(HttpHeaders.IF_RANGE);
+                    if (ifRange != null) {
+                        Enumeration<String> validators = request.getHeaders(HttpHeaders.IF_RANGE);
+                        boolean single = validators != null && validators.hasMoreElements()
+                            && ifRange.equals(validators.nextElement()) && !validators.hasMoreElements();
+                        if (!single || !matchesIfRange(ifRange, httpHeaders.getFirst(HttpHeaders.ETAG))) {
+                            context.complete();
+                            log.debug("If-Range mismatch or unusable validator: full response for {}", uuid);
+                            // A Resource response would let Spring MVC apply the original Range again.
+                            try (InputStream input = bitstreamResource.getInputStream()) {
+                                copyDownloadHeaders(httpHeaders, response);
+                                response.setStatus(HttpServletResponse.SC_OK);
+                                response.setContentLengthLong(filesize);
+                                OutputStream output = response.getOutputStream();
+                                input.transferTo(output);
+                                output.flush();
+                            }
+                            return null;
+                        }
+                        log.debug("If-Range strong ETag matched for {}", uuid);
+                    }
+
+                    List<HttpRange> ranges;
+                    try {
+                        ranges = HttpRange.parseRanges(rangeHeader);
+                    } catch (IllegalArgumentException e) {
+                        context.complete();
+                        return ResponseEntity.status(416).header(HttpHeaders.CONTENT_RANGE, "bytes */" + filesize)
+                                             .build();
+                    }
+                    List<ByteSpan> spans = new ArrayList<>();
+                    if (filesize > 0 && ranges.size() <= MAX_NATIVE_RANGES) {
+                        for (HttpRange range : ranges) {
+                            long start = range.getRangeStart(filesize);
+                            long end = range.getRangeEnd(filesize);
+                            if (start >= 0 && start <= end && end < filesize) {
+                                spans.add(new ByteSpan(start, end));
+                            }
+                        }
+                    }
+                    if (spans.isEmpty()) {
+                        context.complete();
+                        return ResponseEntity.status(416).header(HttpHeaders.CONTENT_RANGE, "bytes */" + filesize)
+                                             .build();
+                    }
+                    if (spans.size() == 1) {
+                        ByteSpan span = spans.get(0);
+                        sendNativeRange(context, bit, span.start(), span.length(), filesize, httpHeaders, response);
+                    } else {
+                        sendNativeMultipart(context, bit, spans, filesize, httpHeaders, response);
+                    }
+                    return null;
+                }
+                // Spring determines the final length when converting a Resource to regions.
+                if (StringUtils.isNotBlank(rangeHeader)) {
+                    httpHeaders.remove(HttpHeaders.CONTENT_LENGTH);
+                }
+                // Existing DSpace download mechanism.
+                context.complete();
                 return ResponseEntity.ok().headers(httpHeaders).body(bitstreamResource);
             }
+            context.complete();
 
         } catch (ClientAbortException ex) {
             log.debug("Client aborted the request before the download was completed. " +
                           "Client is probably switching to a Range request.", ex);
         }
         return null;
+    }
+
+    /**
+     * Stream a single byte range directly from a range-aware assetstore
+     * (see {@link org.dspace.storage.bitstore.RangeReadableBitStore}) as a
+     * {@code 206 Partial Content} response. The context is always completed by this method,
+     * so that the database connection is released before the data is streamed to the client.
+     *
+     * @param context   DSpace context, completed by this method
+     * @param bitstream the bitstream to stream
+     * @param offset    zero-based position of the first byte to send
+     * @param length    number of bytes to send
+     * @param totalSize total size of the bitstream in bytes, used for the {@code Content-Range} header
+     * @param headers   response headers prepared for the download; {@code Content-Length} and
+     *                  {@code Content-Range} are replaced by range specific values
+     * @param response  the HTTP response to write to
+     * @throws IOException        if reading from the assetstore or writing the response fails,
+     *                            including a premature end of the range stream
+     * @throws SQLException       if database error
+     * @throws AuthorizeException if the current user is not allowed to READ the bitstream
+     */
+    private void sendNativeRange(Context context, Bitstream bitstream, long offset, long length, long totalSize,
+                                 HttpHeaders headers, HttpServletResponse response)
+        throws IOException, SQLException, AuthorizeException {
+
+        long end = offset + length - 1;
+        log.debug("Native range retrieval: bitstream={}, offset={}, length={}, totalSize={}", bitstream.getID(),
+                  offset, length, totalSize);
+
+        InputStream rangeStream;
+        try {
+            rangeStream = bitstreamService.retrieveRange(context, bitstream, offset, length);
+        } finally {
+            // Release the database connection before streaming, also if the retrieval failed.
+            context.complete();
+        }
+
+        try (InputStream input = rangeStream) {
+            copyDownloadHeaders(headers, response);
+            response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+            response.setHeader(HttpHeaders.CONTENT_RANGE, "bytes " + offset + "-" + end + "/" + totalSize);
+            response.setContentLengthLong(length);
+            OutputStream output = response.getOutputStream();
+            copyRange(input, output, length, new byte[BUFFER_SIZE]);
+            output.flush();
+        }
+    }
+
+    private record ByteSpan(long start, long end) {
+        long length() {
+            return end - start + 1;
+        }
+    }
+
+    private static void copyRange(InputStream input, OutputStream output, long remaining, byte[] buffer)
+        throws IOException {
+        while (remaining > 0) {
+            int read = input.read(buffer, 0, (int) Math.min(buffer.length, remaining));
+            if (read < 0) {
+                throw new EOFException("Unexpected end of S3 range stream");
+            }
+            output.write(buffer, 0, read);
+            remaining -= read;
+        }
+    }
+
+    /**
+     * Stream one authorized range at a time. Count the same framing bytes that we write.
+     */
+    private void sendNativeMultipart(Context context, Bitstream bitstream, List<ByteSpan> spans, long size,
+                                     HttpHeaders headers, HttpServletResponse response)
+        throws IOException, SQLException, AuthorizeException {
+        final RangeReader reader;
+        final UUID id;
+        try {
+            id = bitstream.getID();
+            reader = bitstreamService.prepareRangeReader(context, bitstream);
+        } finally {
+            // Complete even if authorization or store resolution fails, before any S3 GET or client write.
+            context.complete();
+        }
+
+        String boundary = "dspace-" + UUID.randomUUID();
+        String type = headers.getFirst(HttpHeaders.CONTENT_TYPE);
+        if (StringUtils.isBlank(type) || type.contains("\r") || type.contains("\n")) {
+            type = "application/octet-stream";
+        }
+        byte[] closing = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
+        long length = closing.length;
+        List<byte[]> prefixes = new ArrayList<>();
+        for (ByteSpan span : spans) {
+            String delimiter = prefixes.isEmpty() ? "--" : "\r\n--";
+            byte[] prefix = (delimiter + boundary + "\r\nContent-Type: " + type
+                + "\r\nContent-Range: bytes " + span.start() + "-" + span.end() + "/" + size + "\r\n\r\n")
+                .getBytes(StandardCharsets.US_ASCII);
+            prefixes.add(prefix);
+            length = Math.addExact(Math.addExact(length, prefix.length), span.length());
+        }
+
+        byte[] buffer = new byte[BUFFER_SIZE];
+        for (int i = 0; i < spans.size(); i++) {
+            ByteSpan span = spans.get(i);
+            log.debug("Native multipart retrieval: bitstream={}, offset={}, length={}, totalSize={}",
+                      id, span.start(), span.length(), size);
+            try (InputStream input = reader.open(span.start(), span.length())) {
+                if (i == 0) {
+                    copyDownloadHeaders(headers, response);
+                    response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+                    response.setContentType("multipart/byteranges; boundary=" + boundary);
+                    response.setContentLengthLong(length);
+                }
+                OutputStream output = response.getOutputStream();
+                output.write(prefixes.get(i));
+                copyRange(input, output, span.length(), buffer);
+            }
+        }
+        OutputStream output = response.getOutputStream();
+        output.write(closing);
+        output.flush();
+    }
+
+    /**
+     * RFC 9110 section 13.1.5 requires strong comparison. A timestamp alone cannot establish
+     * that this asset was never modified twice in one second, so fail closed for HTTP dates.
+     * Compare against exactly the quoted ETag used when writing the response.
+     */
+    private static boolean matchesIfRange(String validator, String etag) {
+        if (StringUtils.isBlank(etag)) {
+            return false;
+        }
+        String tag = validator.trim();
+        if (tag.length() < 2 || tag.charAt(0) != '"' || tag.charAt(tag.length() - 1) != '"') {
+            return false;
+        }
+        return tag.equals(quoteETag(etag));
+    }
+
+    /**
+     * Copy all headers from the given {@link HttpHeaders} to the given {@link HttpServletResponse}
+     * @param headers
+     * @param response
+     */
+    private static void copyDownloadHeaders(HttpHeaders headers, HttpServletResponse response) {
+        headers.forEach((name, values) -> {
+            if (HttpHeaders.ETAG.equalsIgnoreCase(name)) {
+                // Written without Spring, so quote the ETag ourselves
+                values.forEach(value -> response.addHeader(name, quoteETag(value)));
+            } else if (!HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name) &&
+                !HttpHeaders.CONTENT_RANGE.equalsIgnoreCase(name)) {
+                values.forEach(value -> response.addHeader(name, value));
+            }
+        });
+    }
+
+    /**
+     * Add quotes to the ETag if missing.
+     */
+    private static String quoteETag(String etag) {
+        if (etag.startsWith("\"") || etag.startsWith("W/\"")) {
+            return etag;
+        }
+        return "\"" + etag + "\"";
     }
 
     /**
