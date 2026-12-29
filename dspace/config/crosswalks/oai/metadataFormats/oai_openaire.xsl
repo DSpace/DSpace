@@ -238,6 +238,11 @@
                 <!-- simple text metadata -->
                 <xsl:otherwise>
                     <datacite:contributor>
+                        <xsl:attribute name="contributorType">
+                            <xsl:call-template name="getContributorType">
+                                <xsl:with-param name="elementName" select="../../@name"/>
+                            </xsl:call-template>
+                        </xsl:attribute>
                         <datacite:contributorName>
                             <xsl:value-of select="./text()"/>
                         </datacite:contributorName>
