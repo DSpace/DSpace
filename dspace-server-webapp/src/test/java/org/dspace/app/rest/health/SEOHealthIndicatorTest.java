@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -120,6 +121,29 @@ public class SEOHealthIndicatorTest {
 
         verify(restTemplate).getForObject(BASE_URL + "/robots.txt", String.class);
         verifyNoMoreInteractions(restTemplate);
+    }
+
+    @Test
+    public void testWithMissingUiUrlSendsNoRequests() {
+        when(configurationService.getProperty("dspace.ui.url")).thenReturn(null);
+
+        assertIssuesReported(SEOHealthIndicator.UI_URL_MISSING, SEOHealthIndicator.UI_URL_MISSING,
+            SEOHealthIndicator.UI_URL_MISSING);
+
+        verifyNoInteractions(restTemplate);
+    }
+
+    @Test
+    public void testWithTrailingSlashInUiUrlReportsUp() {
+        when(configurationService.getProperty("dspace.ui.url")).thenReturn(BASE_URL + "/");
+        when(restTemplate.getForEntity(eq(BASE_URL + "/sitemap_index.xml"), eq(String.class)))
+            .thenReturn(ResponseEntity.ok(XML_SITEMAP));
+        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
+            .thenReturn("User-agent: *\nSitemap: " + BASE_URL + "/sitemap_index.xml");
+        when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
+            .thenReturn(SSR_PAGE);
+
+        assertThat(seoHealthIndicator.health().getStatus(), is(Status.UP));
     }
 
     @Test

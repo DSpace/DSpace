@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -59,6 +60,8 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         "connection refused, timeout or TLS error). Please check that 'dspace.ui.url' is correct and accessible from " +
         "the server running the backend.";
 
+    public static final String UI_URL_MISSING = "Could not be checked because 'dspace.ui.url' is not configured.";
+
     private static final Logger log = LogManager.getLogger(SEOHealthIndicator.class);
 
     /**
@@ -100,7 +103,11 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
 
     @Override
     protected void doHealthCheck(Health.Builder builder) {
-        String baseUrl = configurationService.getProperty("dspace.ui.url");
+        String baseUrl = StringUtils.stripEnd(configurationService.getProperty("dspace.ui.url"), "/");
+        if (StringUtils.isBlank(baseUrl)) {
+            report(builder, UI_URL_MISSING, UI_URL_MISSING, UI_URL_MISSING);
+            return;
+        }
 
         // The UI answers this request on its own, so a failure to connect means that the other checks would fail
         String robotsTxt = checkRobotsTxt(baseUrl);
@@ -109,6 +116,10 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         String sitemap = reachable ? checkSitemap(baseUrl) : UNREACHABLE;
         String ssr = reachable ? checkSSR(baseUrl) : UNREACHABLE;
 
+        report(builder, sitemap, robotsTxt, ssr);
+    }
+
+    private void report(Health.Builder builder, String sitemap, String robotsTxt, String ssr) {
         boolean allOk = Stream.of(sitemap, robotsTxt, ssr).allMatch(OK::equals);
         builder.status(allOk ? Status.UP : UP_WITH_ISSUES_STATUS)
                .withDetail(SITEMAP, sitemap)
