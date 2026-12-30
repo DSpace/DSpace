@@ -9,8 +9,10 @@ package org.dspace.app.configuration;
 
 import org.dspace.saml2.DSpaceSamlAuthenticationFailureHandler;
 import org.dspace.saml2.DSpaceSamlAuthenticationSuccessHandler;
+import org.dspace.saml2.SamlRelyingPartyConfiguredCondition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -31,11 +33,15 @@ import org.springframework.security.web.SecurityFilterChain;
  * This @Configuration class is automatically discovered by Spring Boot via a @ComponentScan
  * on the org.dspace.app.configuration package.
  * <p>
+ * It only applies when at least one relying party is configured for DSpace's built-in SAML service provider (see
+ * saml-relying-party.cfg). Without a relying party none of these endpoints exist, and the OpenSAML library is not
+ * initialized. This is unrelated to Shibboleth authentication through an external service provider (mod_shib).
  *
  * @author Ray Lee
  */
 @EnableWebSecurity
 @Configuration
+@Conditional(SamlRelyingPartyConfiguredCondition.class)
 @ComponentScan(basePackages = "org.dspace.saml2")
 public class SamlWebSecurityConfiguration {
 
