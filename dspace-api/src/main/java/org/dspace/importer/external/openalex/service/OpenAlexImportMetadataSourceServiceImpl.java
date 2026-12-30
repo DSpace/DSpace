@@ -29,6 +29,7 @@ import org.dspace.importer.external.liveimportclient.service.LiveImportClient;
 import org.dspace.importer.external.liveimportclient.service.LiveImportClientImpl;
 import org.dspace.importer.external.service.AbstractImportMetadataSourceService;
 import org.dspace.importer.external.service.DoiCheck;
+import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -44,16 +45,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class OpenAlexImportMetadataSourceServiceImpl extends AbstractImportMetadataSourceService<String>
     implements OpenAlexImportMetadataSourceService {
 
-    private final static Logger log = LogManager.getLogger();
+    private final static Logger log = LogManager.getLogger(OpenAlexImportMetadataSourceServiceImpl.class);
     private static final String URL_FILTER_AUTHORSHIPS_AUTHOR_ID = "?filter=authorships.author.id:";
     private static final String PARAM_FILTER_AUTHORSHIPS_AUTHOR_ID = "authorships.author.id:";
     private static final String URL_FILTER_DOI = "?filter=doi:";
     private static final String PARAM_FILTER_DOI = "doi:";
-    private final int timeout = 1000;
+
+    private int timeout;
     private String url;
 
     @Autowired
     private LiveImportClient liveImportClient;
+    @Autowired
+    private ConfigurationService configurationService;
 
     /**
      * Returns the source name of the metadata provider.
@@ -172,6 +176,7 @@ public class OpenAlexImportMetadataSourceServiceImpl extends AbstractImportMetad
         if (StringUtils.isBlank(url)) {
             throw new IllegalStateException("URL not properly configured");
         }
+        this.timeout = configurationService.getIntProperty("openalex.timeout", 3000);
     }
 
     private Integer count(String query) throws MetadataSourceException {
@@ -181,20 +186,10 @@ public class OpenAlexImportMetadataSourceServiceImpl extends AbstractImportMetad
         Map<String, Map<String, String>> params = new HashMap<>();
         Map<String, String> uriParams = new HashMap<>();
         params.put(LiveImportClientImpl.URI_PARAMETERS, uriParams);
-        String queryUrl = url;
         try {
-            if (queryUrl.contains(URL_FILTER_AUTHORSHIPS_AUTHOR_ID)) {
-                queryUrl = queryUrl.replace(URL_FILTER_AUTHORSHIPS_AUTHOR_ID, "");
-                uriParams.put("filter", PARAM_FILTER_AUTHORSHIPS_AUTHOR_ID + query);
-            } else if (queryUrl.contains(URL_FILTER_DOI)) {
-                queryUrl = queryUrl.replace(URL_FILTER_DOI, "");
-                if (DoiCheck.isDoi(query)) {
-                    uriParams.put("filter", PARAM_FILTER_DOI + DoiCheck.purgeDoiValue(query));
-                }
-            } else if (queryUrl.contains("sources")) {
-                uriParams.put("filter", "type:journal,default.search:" + query);
-            } else {
-                uriParams.put("search", query);
+            String queryUrl = resolveQueryUrl(query, uriParams);
+            if (queryUrl == null) {
+                return 0;
             }
             String resp = liveImportClient.executeHttpGetRequest(timeout, queryUrl, params);
             if (StringUtils.isEmpty(resp)) {
@@ -210,6 +205,39 @@ public class OpenAlexImportMetadataSourceServiceImpl extends AbstractImportMetad
             log.error("Error executing count query", e);
         }
         return 0;
+    }
+
+    /**
+     * Resolves the effective OpenAlex query URL for the given query and fills the
+     * provided URI parameters map according to the configured base {@link #url}.
+     *
+     * <p>Returns {@code null} to signal that the query must not be executed and the
+     * caller has to yield no result. This happens when the source is DOI-filtered
+     * (base url containing {@link #URL_FILTER_DOI}) but the query is not a valid DOI,
+     * so that a bare, unfiltered request to the {@code /works} endpoint (which would
+     * make OpenAlex return the whole corpus) is never issued.</p>
+     *
+     * @param query     the query to run
+     * @param uriParams the map to populate with the request URI parameters
+     * @return the base URL to call, or {@code null} if the query must return no result
+     */
+    private String resolveQueryUrl(String query, Map<String, String> uriParams) {
+        String queryUrl = url;
+        if (queryUrl.contains(URL_FILTER_AUTHORSHIPS_AUTHOR_ID)) {
+            queryUrl = queryUrl.replace(URL_FILTER_AUTHORSHIPS_AUTHOR_ID, "");
+            uriParams.put("filter", PARAM_FILTER_AUTHORSHIPS_AUTHOR_ID + query);
+        } else if (queryUrl.contains(URL_FILTER_DOI)) {
+            if (!DoiCheck.isDoi(query)) {
+                return null;
+            }
+            queryUrl = queryUrl.replace(URL_FILTER_DOI, "");
+            uriParams.put("filter", PARAM_FILTER_DOI + DoiCheck.purgeDoiValue(query));
+        } else if (queryUrl.contains("sources")) {
+            uriParams.put("filter", "type:journal,default.search:" + query);
+        } else {
+            uriParams.put("search", query);
+        }
+        return queryUrl;
     }
 
     /**
@@ -249,20 +277,10 @@ public class OpenAlexImportMetadataSourceServiceImpl extends AbstractImportMetad
         Map<String, Map<String, String>> params = new HashMap<>();
         Map<String, String> uriParams = new HashMap<>();
         params.put(LiveImportClientImpl.URI_PARAMETERS, uriParams);
-        String queryUrl = url;
         try {
-            if (queryUrl.contains(URL_FILTER_AUTHORSHIPS_AUTHOR_ID)) {
-                queryUrl = queryUrl.replace(URL_FILTER_AUTHORSHIPS_AUTHOR_ID, "");
-                uriParams.put("filter", PARAM_FILTER_AUTHORSHIPS_AUTHOR_ID + query);
-            } else if (queryUrl.contains(URL_FILTER_DOI)) {
-                queryUrl = queryUrl.replace(URL_FILTER_DOI, "");
-                if (DoiCheck.isDoi(query)) {
-                    uriParams.put("filter", PARAM_FILTER_DOI + DoiCheck.purgeDoiValue(query));
-                }
-            } else if (queryUrl.contains("sources")) {
-                uriParams.put("filter", "type:journal,default.search:" + query);
-            } else {
-                uriParams.put("search", query);
+            String queryUrl = resolveQueryUrl(query, uriParams);
+            if (queryUrl == null) {
+                return results;
             }
             if (page != null) {
                 uriParams.put("page", String.valueOf(page + 1));

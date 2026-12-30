@@ -14,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -81,18 +82,27 @@ public class OpenAlexPublicationByDOIExternalSourcesIT extends AbstractControlle
 
     @Test
     public void findOpenalexPublicationByDOIExternalSourceEntriesEmptyWithQueryTest() throws Exception {
-
         try (InputStream file = getClass().getResourceAsStream("openalex-empty.json")) {
             String jsonResponse = IOUtils.toString(file, Charset.defaultCharset());
             when(liveImportClient.executeHttpGetRequest(anyInt(), anyString(), anyMap()))
                 .thenReturn(jsonResponse);
 
-
             getClient(token).perform(get("/api/integration/externalsources/openalexPublicationByDOI/entries")
-                                    .param("query", "W1775749144"))
-                       .andExpect(status().isOk()).andExpect(jsonPath("$.page.number", is(0)));
+                            .param("query", "10.1016/s0021-9258(19)52451-6"))
+                            .andExpect(status().isOk()).andExpect(jsonPath("$.page.number", is(0)));
             verify(liveImportClient, times(2)).executeHttpGetRequest(anyInt(), anyString(), anyMap());
         }
+    }
+
+    @Test
+    public void findOpenalexPublicationByDOIExternalSourceEntriesWithNonDoiQueryReturnsEmptyTest() throws Exception {
+        getClient(token).perform(get("/api/integration/externalsources/openalexPublicationByDOI/entries")
+                        .param("query", "Covid-19 Vaccine"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.page.totalElements", is(0)))
+                        .andExpect(jsonPath("$.page.number", is(0)));
+
+        verify(liveImportClient, never()).executeHttpGetRequest(anyInt(), anyString(), anyMap());
     }
 
     @Test
