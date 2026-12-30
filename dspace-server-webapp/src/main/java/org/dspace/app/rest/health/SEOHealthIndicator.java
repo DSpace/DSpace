@@ -12,10 +12,12 @@ import static org.dspace.app.rest.configuration.ActuatorConfiguration.UP_WITH_IS
 import java.time.Duration;
 
 import org.apache.commons.lang3.StringUtils;
+import org.dspace.app.util.Util;
 import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.health.AbstractHealthIndicator;
 import org.springframework.boot.actuate.health.Health;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
@@ -55,6 +57,12 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
 
+    /**
+     * Identifies HTTP requests of this health check. The keyword "bot" lets the UI treat them like those of a crawler,
+     * so that the home page can be served from the bot cache.
+     */
+    private static final String USER_AGENT = "DSpace/" + Util.getSourceVersion() + " ( SEOHealthIndicator; bot )";
+
     @Autowired
     private ConfigurationService configurationService;
 
@@ -92,7 +100,10 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(connectTimeout);
         requestFactory.setReadTimeout(readTimeout);
-        return new RestTemplate(requestFactory);
+        RestTemplate restTemplate = new RestTemplate(requestFactory);
+        restTemplate.getClientHttpRequestInitializers()
+                    .add(request -> request.getHeaders().set(HttpHeaders.USER_AGENT, USER_AGENT));
+        return restTemplate;
     }
 
     private boolean checkUrl(String url) {

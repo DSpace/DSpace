@@ -8,19 +8,24 @@
 package org.dspace.app.rest.health;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.SocketTimeoutException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
+import com.sun.net.httpserver.HttpServer;
 import org.dspace.app.rest.configuration.ActuatorConfiguration;
 import org.dspace.services.ConfigurationService;
 import org.junit.Before;
@@ -31,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.Status;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
@@ -141,6 +147,30 @@ public class SEOHealthIndicatorTest {
 
             assertThat(exception.getCause(), instanceOf(SocketTimeoutException.class));
         }
+    }
+
+    @Test
+    public void testRequestsAreSentWithDSpaceUserAgent() throws Exception {
+        RestTemplate template = SEOHealthIndicator.createRestTemplate(Duration.ofSeconds(2), Duration.ofSeconds(5));
+        AtomicReference<String> userAgent = new AtomicReference<>();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            userAgent.set(exchange.getRequestHeaders().getFirst(HttpHeaders.USER_AGENT));
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            InetSocketAddress address = server.getAddress();
+            template.getForObject("http://" + address.getAddress().getHostAddress() + ":" + address.getPort(),
+                String.class);
+        } finally {
+            server.stop(0);
+        }
+
+        assertThat(userAgent.get(), startsWith("DSpace/"));
+        assertThat(userAgent.get(), endsWith(" ( SEOHealthIndicator; bot )"));
     }
 
     private void assertSsrReportedAsDisabled(String homePage) {
