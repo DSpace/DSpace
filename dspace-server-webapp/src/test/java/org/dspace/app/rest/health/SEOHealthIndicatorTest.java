@@ -58,6 +58,13 @@ public class SEOHealthIndicatorTest {
     private static final String SSR_PAGE = "<html><body><ds-app ng-version=\"20.3.16\" ng-server-context=\"ssr\">" +
         "<ds-root>Rendered content</ds-root></ds-app></body></html>";
 
+    private static final String XML_SITEMAP = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+        "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">" +
+        "<sitemap><loc>" + BASE_URL + "/sitemap0.xml</loc></sitemap></sitemapindex>";
+
+    private static final String HTML_SITEMAP = "<html><head><title>URL List</title></head><body><ul>" +
+        "<li><a href=\"" + BASE_URL + "/sitemap0.html\">sitemap 0</a></li></ul></body></html>";
+
     @Mock
     private ConfigurationService configurationService;
 
@@ -75,7 +82,7 @@ public class SEOHealthIndicatorTest {
     @Test
     public void testWithSeoConfiguredCorrectly() {
         when(restTemplate.getForEntity(anyString(), eq(String.class)))
-            .thenReturn(ResponseEntity.ok("<sitemap/>"));
+            .thenReturn(ResponseEntity.ok(XML_SITEMAP));
         when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
             .thenReturn("User-agent: *\nSitemap: " + BASE_URL + "/sitemap_index.xml");
         when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
@@ -135,7 +142,7 @@ public class SEOHealthIndicatorTest {
         when(restTemplate.getForEntity(eq(BASE_URL + "/sitemap_index.xml"), eq(String.class)))
             .thenThrow(new HttpClientErrorException(HttpStatus.NOT_FOUND));
         when(restTemplate.getForEntity(eq(BASE_URL + "/sitemap_index.html"), eq(String.class)))
-            .thenReturn(ResponseEntity.ok("<html></html>"));
+            .thenReturn(ResponseEntity.ok(HTML_SITEMAP));
         when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
             .thenReturn("User-agent: *");
         when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
@@ -145,9 +152,19 @@ public class SEOHealthIndicatorTest {
     }
 
     @Test
+    public void testWithEmptySitemapResponseReportsUpWithIssues() {
+        assertSitemapReportedAsMissing(ResponseEntity.accepted().build());
+    }
+
+    @Test
+    public void testWithOtherPageInsteadOfSitemapReportsUpWithIssues() {
+        assertSitemapReportedAsMissing(ResponseEntity.ok("<html><body><ds-app></ds-app></body></html>"));
+    }
+
+    @Test
     public void testWithRobotsTxtContainingLocalhostReportsUpWithIssues() {
         when(restTemplate.getForEntity(anyString(), eq(String.class)))
-            .thenReturn(ResponseEntity.ok("<sitemap/>"));
+            .thenReturn(ResponseEntity.ok(XML_SITEMAP));
         when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
             .thenReturn("Sitemap: http://localhost:8080/sitemap_index.xml");
         when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
@@ -216,9 +233,20 @@ public class SEOHealthIndicatorTest {
         assertThat(userAgent.get(), endsWith(" ( SEOHealthIndicator; bot )"));
     }
 
+    private void assertSitemapReportedAsMissing(ResponseEntity<String> sitemapResponse) {
+        when(restTemplate.getForEntity(anyString(), eq(String.class)))
+            .thenReturn(sitemapResponse);
+        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
+            .thenReturn("User-agent: *");
+        when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
+            .thenReturn(SSR_PAGE);
+
+        assertIssuesReported(SEOHealthIndicator.SITEMAP_MISSING, SEOHealthIndicator.OK, SEOHealthIndicator.OK);
+    }
+
     private void assertSsrReportedAsDisabled(String homePage) {
         when(restTemplate.getForEntity(anyString(), eq(String.class)))
-            .thenReturn(ResponseEntity.ok("<sitemap/>"));
+            .thenReturn(ResponseEntity.ok(XML_SITEMAP));
         when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
             .thenReturn("User-agent: *\nSitemap: " + BASE_URL + "/sitemap_index.xml");
         when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
