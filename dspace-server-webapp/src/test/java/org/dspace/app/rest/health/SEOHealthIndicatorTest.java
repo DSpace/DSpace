@@ -181,6 +181,12 @@ public class SEOHealthIndicatorTest {
     }
 
     @Test
+    public void testWithSitemapIndexWithoutEntriesReportsUpWithIssues() {
+        assertSitemapReportedAsMissing(ResponseEntity.ok("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n" +
+            "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n</sitemapindex>\n"));
+    }
+
+    @Test
     public void testWithOtherPageInsteadOfSitemapReportsUpWithIssues() {
         assertSitemapReportedAsMissing(ResponseEntity.ok("<html><body><ds-app></ds-app></body></html>"));
     }
