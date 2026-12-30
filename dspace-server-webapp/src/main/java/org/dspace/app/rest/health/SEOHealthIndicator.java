@@ -10,15 +10,20 @@ package org.dspace.app.rest.health;
 import static org.dspace.app.rest.configuration.ActuatorConfiguration.UP_WITH_ISSUES_STATUS;
 
 import java.time.Duration;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.dspace.app.util.Util;
 import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.health.AbstractHealthIndicator;
 import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.Status;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 /**
@@ -44,6 +49,13 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     public static final String SSR_DISABLED = "Server-side rendering (SSR) appears to be disabled.  Most " +
         "search engines require enabling SSR for proper indexing. Please see the DSpace Documentation on" +
         " Search Engine Optimization for more details.";
+    public static final String SSR_UNKNOWN = "SSR could not be checked because the home page of the DSpace UI could " +
+        "not be loaded.";
+    public static final String UNREACHABLE = "SSR could not be checked because the DSpace UI did not respond (e.g. " +
+        "connection refused, timeout or TLS error). Please check that 'dspace.ui.url' is correct and accessible from " +
+        "the server running the backend.";
+
+    private static final Logger log = LogManager.getLogger(SEOHealthIndicator.class);
 
     /**
      * Attribute which Angular adds to the root element of every page rendered on the server. It is never part of the
@@ -72,28 +84,18 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     protected void doHealthCheck(Health.Builder builder) {
         String baseUrl = configurationService.getProperty("dspace.ui.url");
 
-        boolean sitemapOk = checkUrl(baseUrl + "/sitemap_index.xml") || checkUrl(baseUrl + "/sitemap_index.html");
-        RobotsTxtStatus robotsTxtStatus = checkRobotsTxt(baseUrl + "/robots.txt");
-        boolean ssrOk = checkSSR(baseUrl);
+        // The UI answers this request on its own, so a failure to connect means that the other checks would fail
+        String robotsTxt = checkRobotsTxt(baseUrl + "/robots.txt");
+        boolean reachable = !UNREACHABLE.equals(robotsTxt);
 
-        if (sitemapOk && robotsTxtStatus == RobotsTxtStatus.VALID && ssrOk) {
-            builder.up()
-                   .withDetail(SITEMAP, OK)
-                   .withDetail(ROBOTS_TXT, OK)
-                   .withDetail(SSR, OK);
-        } else {
-            builder.status(UP_WITH_ISSUES_STATUS)
-                   .withDetail(SITEMAP, sitemapOk ? OK : SITEMAP_MISSING);
+        String sitemap = reachable ? checkSitemap(baseUrl) : UNREACHABLE;
+        String ssr = reachable ? checkSSR(baseUrl) : UNREACHABLE;
 
-            if (robotsTxtStatus == RobotsTxtStatus.MISSING) {
-                builder.withDetail(ROBOTS_TXT, ROBOTS_MISSING);
-            } else if (robotsTxtStatus == RobotsTxtStatus.INVALID) {
-                builder.withDetail(ROBOTS_TXT, ROBOTS_INVALID);
-            } else {
-                builder.withDetail(ROBOTS_TXT, OK);
-            }
-            builder.withDetail(SSR, ssrOk ? OK : SSR_DISABLED);
-        }
+        boolean allOk = Stream.of(sitemap, robotsTxt, ssr).allMatch(OK::equals);
+        builder.status(allOk ? Status.UP : UP_WITH_ISSUES_STATUS)
+               .withDetail(SITEMAP, sitemap)
+               .withDetail(ROBOTS_TXT, robotsTxt)
+               .withDetail(SSR, ssr);
     }
 
     static RestTemplate createRestTemplate(Duration connectTimeout, Duration readTimeout) {
@@ -106,41 +108,51 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         return restTemplate;
     }
 
-    private boolean checkUrl(String url) {
+    private String checkSitemap(String baseUrl) {
+        String result = checkSitemapUrl(baseUrl + "/sitemap_index.xml");
+        return SITEMAP_MISSING.equals(result) ? checkSitemapUrl(baseUrl + "/sitemap_index.html") : result;
+    }
+
+    private String checkSitemapUrl(String url) {
         try {
             restTemplate.getForEntity(url, String.class);
-            return true;
+            return OK;
         } catch (Exception e) {
-            return false;
+            return handleFailure(url, e, SITEMAP_MISSING);
         }
     }
 
-    private RobotsTxtStatus checkRobotsTxt(String url) {
+    private String checkRobotsTxt(String url) {
         try {
             String content = restTemplate.getForObject(url, String.class);
             if (StringUtils.isBlank(content)) {
-                return RobotsTxtStatus.MISSING;
+                return ROBOTS_MISSING;
             }
-            if (content.contains("localhost")) {
-                return RobotsTxtStatus.INVALID;
-            }
-            return RobotsTxtStatus.VALID;
+            return content.contains("localhost") ? ROBOTS_INVALID : OK;
         } catch (Exception e) {
-            return RobotsTxtStatus.MISSING;
+            return handleFailure(url, e, ROBOTS_MISSING);
         }
     }
 
-    private boolean checkSSR(String url) {
+    private String checkSSR(String url) {
         try {
             String content = restTemplate.getForObject(url, String.class);
-            return content != null && content.contains(SSR_MARKER);
+            return content != null && content.contains(SSR_MARKER) ? OK : SSR_DISABLED;
         } catch (Exception e) {
-            return false;
+            return handleFailure(url, e, SSR_UNKNOWN);
         }
     }
 
-    private enum RobotsTxtStatus {
-        VALID, MISSING, INVALID
+    /**
+     * Log the cause of a failed request and determine the message to report.
+     *
+     * @param url            the requested URL
+     * @param e              the cause of the failure
+     * @param defaultMessage the message to report if the UI did respond, e.g. with an HTTP error
+     * @return {@link #UNREACHABLE} if no response was received, the given default message otherwise
+     */
+    private String handleFailure(String url, Exception e, String defaultMessage) {
+        log.warn("SEO health check: request to {} failed: {}", url, e.toString());
+        return e instanceof ResourceAccessException ? UNREACHABLE : defaultMessage;
     }
 }
-

@@ -15,6 +15,9 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.net.InetAddress;
@@ -37,9 +40,11 @@ import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 /**
@@ -86,19 +91,57 @@ public class SEOHealthIndicatorTest {
     }
 
     @Test
-    public void testWithSeoChecksFailingReportsUpWithIssues() {
+    public void testWithHttpErrorsReportsUpWithIssues() {
         when(restTemplate.getForEntity(anyString(), eq(String.class)))
-            .thenThrow(new RestClientException("connection refused"));
-        when(restTemplate.getForObject(anyString(), eq(String.class)))
-            .thenThrow(new RestClientException("connection refused"));
+            .thenThrow(new HttpClientErrorException(HttpStatus.NOT_FOUND));
+        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
+            .thenThrow(new HttpClientErrorException(HttpStatus.NOT_FOUND));
+        when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
+            .thenThrow(new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR));
 
-        Health health = seoHealthIndicator.health();
+        assertIssuesReported(SEOHealthIndicator.SITEMAP_MISSING, SEOHealthIndicator.ROBOTS_MISSING,
+            SEOHealthIndicator.SSR_UNKNOWN);
+    }
 
-        assertThat(health.getStatus(), is(ActuatorConfiguration.UP_WITH_ISSUES_STATUS));
-        assertThat(health.getDetails(), is(Map.of(
-            SEOHealthIndicator.SITEMAP, SEOHealthIndicator.SITEMAP_MISSING,
-            SEOHealthIndicator.ROBOTS_TXT, SEOHealthIndicator.ROBOTS_MISSING,
-            SEOHealthIndicator.SSR, SEOHealthIndicator.SSR_DISABLED)));
+    @Test
+    public void testWithUnreachableUiSkipsRemainingRequests() {
+        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
+            .thenThrow(new ResourceAccessException("connection refused"));
+
+        assertIssuesReported(SEOHealthIndicator.UNREACHABLE, SEOHealthIndicator.UNREACHABLE,
+            SEOHealthIndicator.UNREACHABLE);
+
+        verify(restTemplate).getForObject(BASE_URL + "/robots.txt", String.class);
+        verifyNoMoreInteractions(restTemplate);
+    }
+
+    @Test
+    public void testWithSitemapAndHomePageTimingOutIsNotReportedAsMisconfiguration() {
+        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
+            .thenReturn("User-agent: *");
+        when(restTemplate.getForEntity(eq(BASE_URL + "/sitemap_index.xml"), eq(String.class)))
+            .thenThrow(new ResourceAccessException("read timed out"));
+        when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
+            .thenThrow(new ResourceAccessException("read timed out"));
+
+        assertIssuesReported(SEOHealthIndicator.UNREACHABLE, SEOHealthIndicator.OK, SEOHealthIndicator.UNREACHABLE);
+
+        // Do not wait for another timeout
+        verify(restTemplate, never()).getForEntity(BASE_URL + "/sitemap_index.html", String.class);
+    }
+
+    @Test
+    public void testWithOnlyHtmlSitemapReportsUp() {
+        when(restTemplate.getForEntity(eq(BASE_URL + "/sitemap_index.xml"), eq(String.class)))
+            .thenThrow(new HttpClientErrorException(HttpStatus.NOT_FOUND));
+        when(restTemplate.getForEntity(eq(BASE_URL + "/sitemap_index.html"), eq(String.class)))
+            .thenReturn(ResponseEntity.ok("<html></html>"));
+        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
+            .thenReturn("User-agent: *");
+        when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
+            .thenReturn(SSR_PAGE);
+
+        assertThat(seoHealthIndicator.health().getStatus(), is(Status.UP));
     }
 
     @Test
@@ -188,5 +231,15 @@ public class SEOHealthIndicatorTest {
             SEOHealthIndicator.SITEMAP, SEOHealthIndicator.OK,
             SEOHealthIndicator.ROBOTS_TXT, SEOHealthIndicator.OK,
             SEOHealthIndicator.SSR, SEOHealthIndicator.SSR_DISABLED)));
+    }
+
+    private void assertIssuesReported(String sitemap, String robotsTxt, String ssr) {
+        Health health = seoHealthIndicator.health();
+
+        assertThat(health.getStatus(), is(ActuatorConfiguration.UP_WITH_ISSUES_STATUS));
+        assertThat(health.getDetails(), is(Map.of(
+            SEOHealthIndicator.SITEMAP, sitemap,
+            SEOHealthIndicator.ROBOTS_TXT, robotsTxt,
+            SEOHealthIndicator.SSR, ssr)));
     }
 }
