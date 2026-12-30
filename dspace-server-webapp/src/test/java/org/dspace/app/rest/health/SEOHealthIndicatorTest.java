@@ -37,6 +37,9 @@ public class SEOHealthIndicatorTest {
 
     private static final String BASE_URL = "https://demo.dspace.org";
 
+    private static final String SSR_PAGE = "<html><body><ds-app ng-version=\"20.3.16\" ng-server-context=\"ssr\">" +
+        "<ds-root>Rendered content</ds-root></ds-app></body></html>";
+
     @Mock
     private ConfigurationService configurationService;
 
@@ -58,7 +61,7 @@ public class SEOHealthIndicatorTest {
         when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
             .thenReturn("User-agent: *\nSitemap: " + BASE_URL + "/sitemap_index.xml");
         when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
-            .thenReturn("<html><body>Rendered content</body></html>");
+            .thenReturn(SSR_PAGE);
 
         Health health = seoHealthIndicator.health();
 
@@ -92,7 +95,7 @@ public class SEOHealthIndicatorTest {
         when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
             .thenReturn("Sitemap: http://localhost:8080/sitemap_index.xml");
         when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
-            .thenReturn("<html><body>Rendered content</body></html>");
+            .thenReturn(SSR_PAGE);
 
         Health health = seoHealthIndicator.health();
 
@@ -105,12 +108,26 @@ public class SEOHealthIndicatorTest {
 
     @Test
     public void testWithSsrDisabledReportsUpWithIssues() {
+        assertSsrReportedAsDisabled("<html><body><ds-app></ds-app></body></html>");
+    }
+
+    @Test
+    public void testWithSsrDisabledAndDifferentlyFormattedRootElementReportsUpWithIssues() {
+        assertSsrReportedAsDisabled("<html><body><ds-app class=\"custom\">\n  Loading...\n</ds-app></body></html>");
+    }
+
+    @Test
+    public void testWithPageNotRenderedByAngularReportsUpWithIssues() {
+        assertSsrReportedAsDisabled("<html><body>Down for maintenance</body></html>");
+    }
+
+    private void assertSsrReportedAsDisabled(String homePage) {
         when(restTemplate.getForEntity(anyString(), eq(String.class)))
             .thenReturn(ResponseEntity.ok("<sitemap/>"));
         when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
             .thenReturn("User-agent: *\nSitemap: " + BASE_URL + "/sitemap_index.xml");
         when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
-            .thenReturn("<ds-app></ds-app>");
+            .thenReturn(homePage);
 
         Health health = seoHealthIndicator.health();
 

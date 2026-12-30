@@ -40,6 +40,12 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         "search engines require enabling SSR for proper indexing. Please see the DSpace Documentation on" +
         " Search Engine Optimization for more details.";
 
+    /**
+     * Attribute which Angular adds to the root element of every page rendered on the server. It is never part of the
+     * static index.html which is sent when SSR is disabled or has failed.
+     */
+    private static final String SSR_MARKER = "ng-server-context=\"ssr\"";
+
     @Autowired
     private ConfigurationService configurationService;
 
@@ -100,7 +106,7 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     private boolean checkSSR(String url) {
         try {
             String content = restTemplate.getForObject(url, String.class);
-            return content != null && !content.contains("<ds-app></ds-app>");
+            return content != null && content.contains(SSR_MARKER);
         } catch (Exception e) {
             return false;
         }
