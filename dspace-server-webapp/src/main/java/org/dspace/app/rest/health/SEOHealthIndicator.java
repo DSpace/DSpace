@@ -9,11 +9,14 @@ package org.dspace.app.rest.health;
 
 import static org.dspace.app.rest.configuration.ActuatorConfiguration.UP_WITH_ISSUES_STATUS;
 
+import java.time.Duration;
+
 import org.apache.commons.lang3.StringUtils;
 import org.dspace.services.ConfigurationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.health.AbstractHealthIndicator;
 import org.springframework.boot.actuate.health.Health;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 /**
@@ -46,10 +49,16 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
      */
     private static final String SSR_MARKER = "ng-server-context=\"ssr\"";
 
+    /**
+     * Timeouts applied to each single request
+     */
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+
     @Autowired
     private ConfigurationService configurationService;
 
-    private RestTemplate restTemplate = new RestTemplate();
+    private RestTemplate restTemplate = createRestTemplate(CONNECT_TIMEOUT, READ_TIMEOUT);
 
     @Override
     protected void doHealthCheck(Health.Builder builder) {
@@ -77,6 +86,13 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
             }
             builder.withDetail(SSR, ssrOk ? OK : SSR_DISABLED);
         }
+    }
+
+    static RestTemplate createRestTemplate(Duration connectTimeout, Duration readTimeout) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(connectTimeout);
+        requestFactory.setReadTimeout(readTimeout);
+        return new RestTemplate(requestFactory);
     }
 
     private boolean checkUrl(String url) {

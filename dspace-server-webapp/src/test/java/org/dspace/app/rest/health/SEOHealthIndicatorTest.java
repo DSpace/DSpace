@@ -8,11 +8,17 @@
 package org.dspace.app.rest.health;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.SocketTimeoutException;
+import java.time.Duration;
 import java.util.Map;
 
 import org.dspace.app.rest.configuration.ActuatorConfiguration;
@@ -26,6 +32,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -119,6 +126,21 @@ public class SEOHealthIndicatorTest {
     @Test
     public void testWithPageNotRenderedByAngularReportsUpWithIssues() {
         assertSsrReportedAsDisabled("<html><body>Down for maintenance</body></html>");
+    }
+
+    @Test(timeout = 10000) // fail instead of blocking the build if the request never times out
+    public void testRequestToUnresponsiveServerTimesOut() throws Exception {
+        RestTemplate template = SEOHealthIndicator.createRestTemplate(Duration.ofMillis(500), Duration.ofMillis(200));
+
+        // The server socket completes connections, but no response is ever sent
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            String url = "http://" + server.getInetAddress().getHostAddress() + ":" + server.getLocalPort();
+
+            ResourceAccessException exception = assertThrows(ResourceAccessException.class,
+                () -> template.getForObject(url, String.class));
+
+            assertThat(exception.getCause(), instanceOf(SocketTimeoutException.class));
+        }
     }
 
     private void assertSsrReportedAsDisabled(String homePage) {
