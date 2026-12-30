@@ -162,21 +162,67 @@ public class SEOHealthIndicatorTest {
     }
 
     @Test
-    public void testWithRobotsTxtContainingLocalhostReportsUpWithIssues() {
-        when(restTemplate.getForEntity(anyString(), eq(String.class)))
-            .thenReturn(ResponseEntity.ok(XML_SITEMAP));
-        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
-            .thenReturn("Sitemap: http://localhost:8080/sitemap_index.xml");
-        when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
-            .thenReturn(SSR_PAGE);
+    public void testWithRobotsTxtContainingLocalhostSitemapReportsUpWithIssues() {
+        assertRobotsTxtResult(BASE_URL, "User-agent: *\nSitemap: http://localhost:4000/sitemap_index.xml",
+            SEOHealthIndicator.ROBOTS_INVALID);
+    }
 
-        Health health = seoHealthIndicator.health();
+    @Test
+    public void testWithRobotsTxtContainingInternalHostReportsUpWithIssues() {
+        assertRobotsTxtResult(BASE_URL, "Sitemap: http://dspace_ui:4000/sitemap_index.xml\nUser-agent: *",
+            SEOHealthIndicator.ROBOTS_INVALID);
+    }
 
-        assertThat(health.getStatus(), is(ActuatorConfiguration.UP_WITH_ISSUES_STATUS));
-        assertThat(health.getDetails(), is(Map.of(
-            SEOHealthIndicator.SITEMAP, SEOHealthIndicator.OK,
-            SEOHealthIndicator.ROBOTS_TXT, SEOHealthIndicator.ROBOTS_INVALID,
-            SEOHealthIndicator.SSR, SEOHealthIndicator.OK)));
+    @Test
+    public void testWithRobotsTxtContainingWrongProtocolReportsUpWithIssues() {
+        assertRobotsTxtResult(BASE_URL, "User-agent: *\nSitemap: http://demo.dspace.org/sitemap_index.xml",
+            SEOHealthIndicator.ROBOTS_INVALID);
+    }
+
+    @Test
+    public void testWithRobotsTxtContainingOneWrongSitemapReportsUpWithIssues() {
+        assertRobotsTxtResult(BASE_URL, "Sitemap: " + BASE_URL + "/sitemap_index.xml\r\n" +
+            "Sitemap: https://demo.dspace.org.internal/sitemap_index.html\r\nUser-agent: *", SEOHealthIndicator.ROBOTS_INVALID);
+    }
+
+    @Test
+    public void testWithRobotsTxtContainingRelativeSitemapReportsUpWithIssues() {
+        assertRobotsTxtResult(BASE_URL,
+            "User-agent: *\nSitemap: /sitemap_index.xml", SEOHealthIndicator.ROBOTS_INVALID);
+    }
+
+    @Test
+    public void testWithOtherPageInsteadOfRobotsTxtReportsUpWithIssues() {
+        assertRobotsTxtResult(BASE_URL, "<html><body><ds-app></ds-app></body></html>",
+            SEOHealthIndicator.ROBOTS_MISSING);
+    }
+
+    @Test
+    public void testWithEmptyRobotsTxtReportsUpWithIssues() {
+        assertRobotsTxtResult(BASE_URL, null, SEOHealthIndicator.ROBOTS_MISSING);
+    }
+
+    @Test
+    public void testWithRobotsTxtMentioningLocalhostInCommentReportsUp() {
+        assertRobotsTxtResult(BASE_URL, "# Sitemap: http://localhost:4000/sitemap_index.xml\nUser-agent: *",
+            SEOHealthIndicator.OK);
+    }
+
+    @Test
+    public void testWithRobotsTxtWithoutSitemapReportsUp() {
+        assertRobotsTxtResult(BASE_URL, "User-agent: *\nDisallow: /search", SEOHealthIndicator.OK);
+    }
+
+    @Test
+    public void testWithRobotsTxtUsingDifferentCaseAndDefaultPortReportsUp() {
+        assertRobotsTxtResult(BASE_URL, "user-agent: *\nSITEMAP: HTTPS://Demo.DSpace.org:443/sitemap_index.xml",
+            SEOHealthIndicator.OK);
+    }
+
+    @Test
+    public void testWithUiRunningOnLocalhostReportsUp() {
+        assertRobotsTxtResult("http://localhost:4000",
+            "User-agent: *\nSitemap: http://localhost:4000/sitemap_index.xml", SEOHealthIndicator.OK);
     }
 
     @Test
@@ -231,6 +277,25 @@ public class SEOHealthIndicatorTest {
 
         assertThat(userAgent.get(), startsWith("DSpace/"));
         assertThat(userAgent.get(), endsWith(" ( SEOHealthIndicator; bot )"));
+    }
+
+    private void assertRobotsTxtResult(String uiUrl, String robotsTxt, String expected) {
+        when(configurationService.getProperty("dspace.ui.url")).thenReturn(uiUrl);
+        when(restTemplate.getForEntity(anyString(), eq(String.class)))
+            .thenReturn(ResponseEntity.ok(XML_SITEMAP));
+        when(restTemplate.getForObject(eq(uiUrl + "/robots.txt"), eq(String.class)))
+            .thenReturn(robotsTxt);
+        when(restTemplate.getForObject(eq(uiUrl), eq(String.class)))
+            .thenReturn(SSR_PAGE);
+
+        Health health = seoHealthIndicator.health();
+
+        boolean ok = SEOHealthIndicator.OK.equals(expected);
+        assertThat(health.getStatus(), is(ok ? Status.UP : ActuatorConfiguration.UP_WITH_ISSUES_STATUS));
+        assertThat(health.getDetails(), is(Map.of(
+            SEOHealthIndicator.SITEMAP, SEOHealthIndicator.OK,
+            SEOHealthIndicator.ROBOTS_TXT, expected,
+            SEOHealthIndicator.SSR, SEOHealthIndicator.OK)));
     }
 
     private void assertSitemapReportedAsMissing(ResponseEntity<String> sitemapResponse) {

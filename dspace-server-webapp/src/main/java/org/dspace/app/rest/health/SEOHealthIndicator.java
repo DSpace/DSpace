@@ -10,9 +10,12 @@ package org.dspace.app.rest.health;
 import static org.dspace.app.rest.configuration.ActuatorConfiguration.UP_WITH_ISSUES_STATUS;
 
 import java.time.Duration;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.dspace.app.util.Util;
@@ -44,9 +47,9 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         "Sitemaps.";
     public static final String ROBOTS_MISSING = "Missing or inaccessible. Please see the DSpace Documentation on " +
         "Search Engine Optimization for how to create a robots.txt.";
-    public static final String ROBOTS_INVALID = "Invalid because it contains localhost URLs. This is often a sign " +
-        "that a proxy is failing to pass X-Forwarded headers to DSpace. Please see the DSpace " +
-        "Documentation on Search Engine Optimization for how to pass X-Forwarded headers.";
+    public static final String ROBOTS_INVALID = "Invalid because it contains Sitemap URLs which do not match " +
+        "'dspace.ui.url'. This is often a sign that a proxy is failing to pass X-Forwarded headers to DSpace. " +
+        "Please see the DSpace Documentation on Search Engine Optimization for how to pass X-Forwarded headers.";
     public static final String SSR_DISABLED = "Server-side rendering (SSR) appears to be disabled.  Most " +
         "search engines require enabling SSR for proper indexing. Please see the DSpace Documentation on" +
         " Search Engine Optimization for more details.";
@@ -71,6 +74,14 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     private static final String HTML_SITEMAP_MARKER = "sitemap0.html";
 
     /**
+     * Lines of the robots.txt. Field names are case-insensitive.
+     */
+    private static final Pattern ROBOTS_USER_AGENT = Pattern.compile("(?im)^\\h*user-agent\\h*:");
+    private static final Pattern ROBOTS_SITEMAP = Pattern.compile("(?im)^\\h*sitemap\\h*:\\h*(\\S+)");
+
+    private static final Pattern ORIGIN = Pattern.compile("^https?://[^/?#]+");
+
+    /**
      * Timeouts applied to each single request
      */
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
@@ -92,7 +103,7 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         String baseUrl = configurationService.getProperty("dspace.ui.url");
 
         // The UI answers this request on its own, so a failure to connect means that the other checks would fail
-        String robotsTxt = checkRobotsTxt(baseUrl + "/robots.txt");
+        String robotsTxt = checkRobotsTxt(baseUrl);
         boolean reachable = !UNREACHABLE.equals(robotsTxt);
 
         String sitemap = reachable ? checkSitemap(baseUrl) : UNREACHABLE;
@@ -136,16 +147,47 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
         }
     }
 
-    private String checkRobotsTxt(String url) {
+    private String checkRobotsTxt(String baseUrl) {
+        String url = baseUrl + "/robots.txt";
         try {
             String content = restTemplate.getForObject(url, String.class);
-            if (StringUtils.isBlank(content)) {
+            if (content == null || !ROBOTS_USER_AGENT.matcher(content).find()) {
+                log.warn("SEO health check: response to {} is not a robots.txt", url);
                 return ROBOTS_MISSING;
             }
-            return content.contains("localhost") ? ROBOTS_INVALID : OK;
+            return hasValidSitemapUrls(content, baseUrl) ? OK : ROBOTS_INVALID;
         } catch (Exception e) {
             return handleFailure(url, e, ROBOTS_MISSING);
         }
+    }
+
+    /**
+     * The UI derives the Sitemap URLs from the received request, so they reveal whether a proxy passes on the original
+     * protocol and host. Sitemap lines are optional.
+     */
+    private boolean hasValidSitemapUrls(String robotsTxt, String baseUrl) {
+        String expected = getOrigin(baseUrl);
+        Matcher matcher = ROBOTS_SITEMAP.matcher(robotsTxt);
+        while (matcher.find()) {
+            if (!expected.equals(getOrigin(matcher.group(1)))) {
+                log.warn("SEO health check: Sitemap URL {} in robots.txt does not start with {}", matcher.group(1),
+                    expected);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Get the normalized origin (protocol, host and port unless it is the default) of a URL.
+     */
+    private static String getOrigin(String url) {
+        Matcher matcher = ORIGIN.matcher(url.toLowerCase(Locale.ROOT));
+        if (!matcher.find()) {
+            return url;
+        }
+        String origin = matcher.group();
+        return Strings.CS.removeEnd(origin, origin.startsWith("https:") ? ":443" : ":80");
     }
 
     private String checkSSR(String url) {
