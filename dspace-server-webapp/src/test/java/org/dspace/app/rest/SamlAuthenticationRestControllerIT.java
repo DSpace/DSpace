@@ -37,8 +37,12 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 
+// SAML support is only initialized when a relying party is configured at startup. The full configuration of this
+// relying party is set in beforeEach().
+@TestPropertySource(properties = "saml-relying-party.testrp.asserting-party.entity-id=urn:idp.example.com")
 public class SamlAuthenticationRestControllerIT extends AbstractControllerIntegrationTest {
 
     @Autowired
