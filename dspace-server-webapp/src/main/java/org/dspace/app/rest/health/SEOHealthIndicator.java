@@ -105,6 +105,7 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     protected void doHealthCheck(Health.Builder builder) {
         String baseUrl = StringUtils.stripEnd(configurationService.getProperty("dspace.ui.url"), "/");
         if (StringUtils.isBlank(baseUrl)) {
+            log.warn("SEO health check: 'dspace.ui.url' is not configured");
             report(builder, UI_URL_MISSING, UI_URL_MISSING, UI_URL_MISSING);
             return;
         }
@@ -204,7 +205,11 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     private String checkSSR(String url) {
         try {
             String content = restTemplate.getForObject(url, String.class);
-            return content != null && content.contains(SSR_MARKER) ? OK : SSR_DISABLED;
+            if (content != null && content.contains(SSR_MARKER)) {
+                return OK;
+            }
+            log.warn("SEO health check: response to {} was not rendered on the server ({} not found)", url, SSR_MARKER);
+            return SSR_DISABLED;
         } catch (Exception e) {
             return handleFailure(url, e, SSR_UNKNOWN);
         }
