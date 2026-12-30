@@ -22,6 +22,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.logging.log4j.Logger;
 import org.dspace.content.dao.pojo.ItemUuidAndRelationshipId;
+import org.dspace.content.dao.pojo.LatestItemRelationship;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.MetadataFieldService;
 import org.dspace.content.service.RelationshipService;
@@ -103,6 +104,13 @@ public class RelationshipMetadataServiceImpl implements RelationshipMetadataServ
 
         List<RelationshipMetadataValue> mdvs = new LinkedList<>();
 
+        // NOTE: Fetch the relationships of all types at once instead of issuing one query per relationship type.
+        //       Exclude tilted relationships at the database level so large tilted entity types are not loaded.
+        List<LatestItemRelationship> latestRelationships = relationshipService.findByLatestItem(context, item, true);
+        if (latestRelationships.isEmpty()) {
+            return mdvs;
+        }
+
         List<RelationshipType> relationshipTypes = relationshipTypeService.findByEntityType(context, itemEntityType);
         for (RelationshipType relationshipType : relationshipTypes) {
             // item is on left side of this relationship type
@@ -114,9 +122,11 @@ public class RelationshipMetadataServiceImpl implements RelationshipMetadataServ
             if (relationshipType.getTilted() != RIGHT
                     && Objects.equals(relationshipType.getLeftType(), itemEntityType)) {
                 String element = relationshipType.getLeftwardType();
-                List<ItemUuidAndRelationshipId> data = relationshipService
-                    .findByLatestItemAndRelationshipType(context, item, relationshipType, true);
-                mdvs.addAll(constructLatestForDiscoveryMetadataValues(context, schema, element, qualifier, data));
+                List<ItemUuidAndRelationshipId> data =
+                    filterByTypeAndSide(latestRelationships, relationshipType, true);
+                if (!data.isEmpty()) {
+                    mdvs.addAll(constructLatestForDiscoveryMetadataValues(context, schema, element, qualifier, data));
+                }
             }
 
             // item is on right side of this relationship type
@@ -125,15 +135,35 @@ public class RelationshipMetadataServiceImpl implements RelationshipMetadataServ
             //       on the right item as a storage/performance improvement.
             //       As a consequence, when searching for related items (using discovery)
             //       on the pages of the left items you won't be able to find the right item.
-            if (relationshipType.getTilted() != LEFT && relationshipType.getRightType().equals(itemEntityType)) {
+            if (relationshipType.getTilted() != LEFT
+                    && Objects.equals(relationshipType.getRightType(), itemEntityType)) {
                 String element = relationshipType.getRightwardType();
-                List<ItemUuidAndRelationshipId> data = relationshipService
-                    .findByLatestItemAndRelationshipType(context, item, relationshipType, false);
-                mdvs.addAll(constructLatestForDiscoveryMetadataValues(context, schema, element, qualifier, data));
+                List<ItemUuidAndRelationshipId> data =
+                    filterByTypeAndSide(latestRelationships, relationshipType, false);
+                if (!data.isEmpty()) {
+                    mdvs.addAll(constructLatestForDiscoveryMetadataValues(context, schema, element, qualifier, data));
+                }
             }
         }
 
         return mdvs;
+    }
+
+    /**
+     * Select the relationships with the given type, where the item occurs on the given side.
+     * @param relationships    the relationships of the item.
+     * @param relationshipType the relationship type to select.
+     * @param isLeft           whether the item should be the left or the right item.
+     * @return a list (may be empty) of matching relationships.
+     */
+    private List<ItemUuidAndRelationshipId> filterByTypeAndSide(
+        List<LatestItemRelationship> relationships, RelationshipType relationshipType, boolean isLeft
+    ) {
+        int expectedTypeId = relationshipType.getID();
+        return relationships.stream()
+                            .filter(relationship -> relationship.isLeft() == isLeft
+                                && relationship.getRelationshipTypeId() == expectedTypeId)
+                            .collect(Collectors.toList());
     }
 
     /**

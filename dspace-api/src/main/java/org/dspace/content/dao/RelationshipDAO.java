@@ -15,6 +15,7 @@ import org.dspace.content.Item;
 import org.dspace.content.Relationship;
 import org.dspace.content.RelationshipType;
 import org.dspace.content.dao.pojo.ItemUuidAndRelationshipId;
+import org.dspace.content.dao.pojo.LatestItemRelationship;
 import org.dspace.core.Context;
 import org.dspace.core.GenericDAO;
 
@@ -157,6 +158,22 @@ public interface RelationshipDAO extends GenericDAO<Relationship> {
     public List<ItemUuidAndRelationshipId> findByLatestItemAndRelationshipType(
         Context context, Item latestItem, RelationshipType relationshipType, boolean isLeft
     ) throws SQLException;
+
+    /**
+     * This method does the same as {@link #findByLatestItemAndRelationshipType}, but for all relationship types and
+     * both sides at once. Use it instead of calling that method for every relationship type of an entity type,
+     * which gets slow when there are many relationship types.
+     *
+     * @param context the DSpace context.
+     * @param latestItem the target item; only relationships where this item has "latest status" should be considered.
+     * @param excludeTilted if true, exclude relationships whose type is tilted right when the given item is the left
+     *                      item, and relationships whose type is tilted left when the given item is the right item.
+     * @return a list containing the relationship id, relationship type id, side of the given item
+     *         and the uuid of the other item.
+     * @throws SQLException if something goes wrong.
+     */
+    public List<LatestItemRelationship> findByLatestItem(Context context, Item latestItem, boolean excludeTilted)
+        throws SQLException;
 
     /**
      * This method returns a list of Relationship objects for the given typeName
