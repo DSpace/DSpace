@@ -49,14 +49,14 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     public static final String ROBOTS_MISSING = "Missing or inaccessible. Please see the DSpace Documentation on " +
         "Search Engine Optimization for how to create a robots.txt.";
     public static final String ROBOTS_INVALID = "Invalid because it contains Sitemap URLs which do not match " +
-        "'dspace.ui.url'. This is often a sign that a proxy is failing to pass X-Forwarded headers to DSpace. " +
-        "Please see the DSpace Documentation on Search Engine Optimization for how to pass X-Forwarded headers.";
+        "'dspace.ui.url'. Please check that 'ui.baseUrl' in the configuration of the DSpace UI and 'dspace.ui.url' " +
+        "are both set to the public URL of the DSpace UI.";
     public static final String SSR_DISABLED = "Server-side rendering (SSR) appears to be disabled.  Most " +
         "search engines require enabling SSR for proper indexing. Please see the DSpace Documentation on" +
         " Search Engine Optimization for more details.";
     public static final String SSR_UNKNOWN = "SSR could not be checked because the home page of the DSpace UI could " +
         "not be loaded.";
-    public static final String UNREACHABLE = "SSR could not be checked because the DSpace UI did not respond (e.g. " +
+    public static final String UNREACHABLE = "Could not be checked because the DSpace UI did not respond (e.g. " +
         "connection refused, timeout or TLS error). Please check that 'dspace.ui.url' is correct and accessible from " +
         "the server running the backend.";
 
@@ -173,8 +173,8 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     }
 
     /**
-     * The UI derives the Sitemap URLs from the received request, so they reveal whether a proxy passes on the original
-     * protocol and host. Sitemap lines are optional.
+     * The UI derives the Sitemap URLs from its own setting "ui.baseUrl", so they reveal whether it is consistent with
+     * "dspace.ui.url". Sitemap lines are optional.
      */
     private boolean hasValidSitemapUrls(String robotsTxt, String baseUrl) {
         String expected = getOrigin(baseUrl);
