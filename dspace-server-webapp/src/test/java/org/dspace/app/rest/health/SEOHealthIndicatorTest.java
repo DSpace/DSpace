@@ -260,6 +260,20 @@ public class SEOHealthIndicatorTest {
     }
 
     @Test
+    public void testWithEmptyHomePageIsNotReportedAsSsrDisabled() {
+        when(restTemplate.getForEntity(anyString(), eq(String.class)))
+            .thenReturn(ResponseEntity.ok(XML_SITEMAP));
+        when(restTemplate.getForObject(eq(BASE_URL + "/robots.txt"), eq(String.class)))
+            .thenReturn("User-agent: *");
+        when(restTemplate.getForObject(eq(BASE_URL), eq(String.class)))
+            .thenReturn(null, "");
+
+        // RestTemplate returns null if the response has no body
+        assertIssuesReported(SEOHealthIndicator.OK, SEOHealthIndicator.OK, SEOHealthIndicator.SSR_UNKNOWN);
+        assertIssuesReported(SEOHealthIndicator.OK, SEOHealthIndicator.OK, SEOHealthIndicator.SSR_UNKNOWN);
+    }
+
+    @Test
     public void testWithPageNotRenderedByAngularReportsUpWithIssues() {
         assertSsrReportedAsDisabled("<html><body>Down for maintenance</body></html>");
     }

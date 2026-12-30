@@ -205,7 +205,11 @@ public class SEOHealthIndicator extends AbstractHealthIndicator {
     private String checkSSR(String url) {
         try {
             String content = restTemplate.getForObject(url, String.class);
-            if (content != null && content.contains(SSR_MARKER)) {
+            if (StringUtils.isBlank(content)) {
+                log.warn("SEO health check: response to {} is empty", url);
+                return SSR_UNKNOWN;
+            }
+            if (content.contains(SSR_MARKER)) {
                 return OK;
             }
             log.warn("SEO health check: response to {} was not rendered on the server ({} not found)", url, SSR_MARKER);
