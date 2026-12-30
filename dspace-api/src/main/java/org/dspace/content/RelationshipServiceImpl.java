@@ -27,6 +27,7 @@ import org.dspace.authorize.service.AuthorizeService;
 import org.dspace.content.Relationship.LatestVersionStatus;
 import org.dspace.content.dao.RelationshipDAO;
 import org.dspace.content.dao.pojo.ItemUuidAndRelationshipId;
+import org.dspace.content.dao.pojo.LatestItemRelationship;
 import org.dspace.content.service.EntityTypeService;
 import org.dspace.content.service.ItemService;
 import org.dspace.content.service.RelationshipService;
@@ -1032,6 +1033,12 @@ public class RelationshipServiceImpl implements RelationshipService {
     ) throws SQLException {
         return relationshipDAO
             .findByLatestItemAndRelationshipType(context, latestItem, relationshipType, isLeft);
+    }
+
+    @Override
+    public List<LatestItemRelationship> findByLatestItem(Context context, Item latestItem, boolean excludeTilted)
+        throws SQLException {
+        return relationshipDAO.findByLatestItem(context, latestItem, excludeTilted);
     }
 
     @Override

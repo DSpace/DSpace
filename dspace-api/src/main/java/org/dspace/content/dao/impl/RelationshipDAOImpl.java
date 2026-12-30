@@ -15,8 +15,10 @@ import java.util.stream.Collectors;
 
 import jakarta.persistence.Query;
 import jakarta.persistence.Tuple;
+import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import org.dspace.content.Item;
@@ -27,6 +29,7 @@ import org.dspace.content.RelationshipType_;
 import org.dspace.content.Relationship_;
 import org.dspace.content.dao.RelationshipDAO;
 import org.dspace.content.dao.pojo.ItemUuidAndRelationshipId;
+import org.dspace.content.dao.pojo.LatestItemRelationship;
 import org.dspace.content.factory.ContentServiceFactory;
 import org.dspace.content.service.RelationshipTypeService;
 import org.dspace.core.AbstractHibernateDAO;
@@ -326,6 +329,87 @@ public class RelationshipDAOImpl extends AbstractHibernateDAO<Relationship> impl
                 (Integer) t.get(relationshipIdAlias)
             ))
             .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<LatestItemRelationship> findByLatestItem(Context context, Item latestItem, boolean excludeTilted)
+        throws SQLException {
+        UUID latestItemId = latestItem.getID();
+
+        CriteriaBuilder criteriaBuilder = getCriteriaBuilder(context);
+        CriteriaQuery<Tuple> criteriaQuery = criteriaBuilder.createTupleQuery();
+        Root<Relationship> relationshipRoot = criteriaQuery.from(Relationship.class);
+
+        // only select ids, to avoid fetching the items on both sides
+        Path<Integer> relationshipId = relationshipRoot.get(Relationship_.id);
+        Path<Integer> relationshipTypeId = relationshipRoot.get(Relationship_.relationshipType)
+                                                           .get(RelationshipType_.id);
+        Path<UUID> leftItemUuid = relationshipRoot.get(Relationship_.leftItem).get(Item_.id);
+        Path<UUID> rightItemUuid = relationshipRoot.get(Relationship_.rightItem).get(Item_.id);
+        Path<Relationship.LatestVersionStatus> latestVersionStatus =
+            relationshipRoot.get(Relationship_.latestVersionStatus);
+
+        Predicate leftMatch = criteriaBuilder.and(
+            criteriaBuilder.equal(leftItemUuid, latestItemId),
+            criteriaBuilder.notEqual(latestVersionStatus, Relationship.LatestVersionStatus.RIGHT_ONLY)
+        );
+        Predicate rightMatch = criteriaBuilder.and(
+            criteriaBuilder.equal(rightItemUuid, latestItemId),
+            criteriaBuilder.notEqual(latestVersionStatus, Relationship.LatestVersionStatus.LEFT_ONLY)
+        );
+        Path<RelationshipType.Tilted> tiltedPath = null;
+
+        if (excludeTilted) {
+            tiltedPath = relationshipRoot.get(Relationship_.relationshipType).get(RelationshipType_.tilted);
+            leftMatch = criteriaBuilder.and(
+                leftMatch,
+                criteriaBuilder.or(
+                    criteriaBuilder.isNull(tiltedPath),
+                    criteriaBuilder.notEqual(tiltedPath, RelationshipType.Tilted.RIGHT)
+                )
+            );
+            rightMatch = criteriaBuilder.and(
+                rightMatch,
+                criteriaBuilder.or(
+                    criteriaBuilder.isNull(tiltedPath),
+                    criteriaBuilder.notEqual(tiltedPath, RelationshipType.Tilted.LEFT)
+                )
+            );
+            criteriaQuery.multiselect(
+                relationshipId, relationshipTypeId, leftItemUuid, rightItemUuid, latestVersionStatus, tiltedPath);
+        } else {
+            criteriaQuery.multiselect(
+                relationshipId, relationshipTypeId, leftItemUuid, rightItemUuid, latestVersionStatus);
+        }
+
+        criteriaQuery.where(criteriaBuilder.or(leftMatch, rightMatch));
+        criteriaQuery.orderBy(criteriaBuilder.asc(relationshipId));
+
+        TypedQuery<Tuple> query = this.getHibernateSession(context).createQuery(criteriaQuery);
+        query.setHint("org.hibernate.cacheable", true);
+
+        List<LatestItemRelationship> results = new ArrayList<>();
+        for (Tuple tuple : query.getResultList()) {
+            Relationship.LatestVersionStatus status = tuple.get(latestVersionStatus);
+            RelationshipType.Tilted tilted = excludeTilted ? tuple.get(tiltedPath) : null;
+
+            // NOTE: Re-check status and tilted per side because a self-relation (left_id == right_id)
+            //       may have matched the SQL WHERE clause through the opposite side's predicate.
+            if (latestItemId.equals(tuple.get(leftItemUuid))
+                && status != Relationship.LatestVersionStatus.RIGHT_ONLY
+                && (!excludeTilted || tilted != RelationshipType.Tilted.RIGHT)) {
+                results.add(new LatestItemRelationship(
+                    tuple.get(rightItemUuid), tuple.get(relationshipId), tuple.get(relationshipTypeId), true));
+            }
+
+            if (latestItemId.equals(tuple.get(rightItemUuid))
+                && status != Relationship.LatestVersionStatus.LEFT_ONLY
+                && (!excludeTilted || tilted != RelationshipType.Tilted.LEFT)) {
+                results.add(new LatestItemRelationship(
+                    tuple.get(leftItemUuid), tuple.get(relationshipId), tuple.get(relationshipTypeId), false));
+            }
+        }
+        return results;
     }
 
     @Override
